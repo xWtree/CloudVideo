@@ -24,23 +24,33 @@ public abstract class BiliBiliProvider implements IVideoProvider {
     public static volatile String biliTicket;
     public static volatile long expireTime;
     private static final AtomicBoolean ticketRefreshInFlight = new AtomicBoolean();
-    private static Supplier<String> cookieSupplier = () -> "";
+    private static volatile Supplier<String> cookieSupplier = () -> "";
 
     public static void setCookieSupplier(Supplier<String> supplier) {
         cookieSupplier = supplier == null ? () -> "" : supplier;
     }
 
     protected static HttpRequest makeRequest(String url) {
+        return makeRequest(url, true);
+    }
+
+    // 服务端解析禁止隐式创建公共线程池任务；客户端继续沿用原有票据刷新。
+    protected static HttpRequest makeRequest(String url, boolean refreshTicket) {
+        return makeRequest(url, refreshTicket, clientCookie());
+    }
+
+    protected static HttpRequest makeRequest(String url, boolean refreshTicket, String cookie) {
         HttpRequest.Builder builder = HttpRequest.newBuilder().uri(URI.create(url))
                 .timeout(Duration.ofSeconds(15))
                 .header("User-Agent", UA)
-                .header("Referer", "https://www.bilibili.com");
-        String cookie = clientCookie();
+                .header("Referer", "https://www.bilibili.com/")
+                .header("Accept", "application/json, text/plain, */*")
+                .header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8");
         if (biliTicket != null && System.currentTimeMillis() < expireTime) {
             builder.header("Cookie", withTicket(cookie, biliTicket));
         } else if (!cookie.isBlank()) {
             builder.header("Cookie", cookie);
-        } else if (System.currentTimeMillis() > expireTime && ticketRefreshInFlight.compareAndSet(false, true)) {
+        } else if (refreshTicket && System.currentTimeMillis() > expireTime && ticketRefreshInFlight.compareAndSet(false, true)) {
             CompletableFuture.runAsync(() -> {
                 try {
                     biliTicket = JsonParser.parseString(BiliTicket.getBiliTicket("")).getAsJsonObject().getAsJsonObject("data").get("ticket").getAsString();
@@ -60,7 +70,7 @@ public abstract class BiliBiliProvider implements IVideoProvider {
         return !clientCookie().isBlank();
     }
 
-    private static String clientCookie() {
+    protected static String clientCookie() {
         try {
             String cookie = cookieSupplier.get();
             return cookie == null ? "" : cookie.trim().replace("\r", "").replace("\n", "");

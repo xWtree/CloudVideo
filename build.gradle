@@ -38,6 +38,9 @@ tasks.named('build') {
 	dependsOn ':mcng-fabric-client:build'
 	dependsOn ':mcng-fabric-client-26.2:build'
 	dependsOn ':neoforge-1.21.1:build'
+	dependsOn ':fabric-26.3:build'
+	dependsOn ':paper-plugin-26.3:build'
+	dependsOn ':mcng-fabric-client-26.3:build'
 }
 
 def releaseVersion = project.version.toString()
@@ -131,14 +134,42 @@ def releaseArtifacts = [
 	]
 ]
 
+// 26.3 复用既有发布校验，保留其他版本的产物定义。
+releaseArtifacts.addAll([
+	[
+		fileName: "VideoPlayer-${releaseVersion}-26.3.jar",
+		source: file("fabric-26.3/build/libs/VideoPlayer-${releaseVersion}-26.3.jar"),
+		type: 'fabric',
+		minecraft: '~26.3',
+		javaDependency: '>=25',
+		classEntry: 'com/github/squi2rel/vp/VideoPlayerMain.class',
+		classMajor: 69,
+		requiredEntries: ['fabric.mod.json', 'videoplayer.client.mixins.json',
+			'com/github/squi2rel/vp/render/WorldRenderBatch.class',
+			'com/github/squi2rel/vp/network/VideoProtocol.class']
+	],
+	[
+		fileName: "VideoPlayer-Paper-${releaseVersion}-26.3.jar",
+		source: file("paper-plugin-26.3/build/libs/VideoPlayer-Paper-${releaseVersion}-26.3.jar"),
+		type: 'paper',
+		apiVersion: '26.3',
+		classEntry: 'com/github/squi2rel/vp/VideoPlayerPaperPlugin.class',
+		classMajor: 69,
+		requiredEntries: ['plugin.yml', 'com/github/squi2rel/vp/FoliaScheduler.class',
+			'com/github/squi2rel/vp/network/VideoProtocol.class']
+	]
+])
+
 tasks.register('assembleRelease') {
 	group = 'build'
-	description = 'Builds and copies the five supported release archives.'
+	description = 'Builds and copies the seven supported release archives.'
 	dependsOn ':neoforge-1.21.1:build'
 	dependsOn ':fabric-1.21.11:build'
 	dependsOn ':fabric-26.2:build'
 	dependsOn ':paper-plugin:build'
 	dependsOn ':paper-plugin-26.2:build'
+	dependsOn ':fabric-26.3:build'
+	dependsOn ':paper-plugin-26.3:build'
 	inputs.files(releaseArtifacts.collect { it.source })
 	outputs.dir(releaseDirectory)
 	outputs.upToDateWhen { false }

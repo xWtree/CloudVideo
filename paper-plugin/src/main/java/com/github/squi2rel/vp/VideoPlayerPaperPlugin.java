@@ -5,6 +5,7 @@ import com.github.squi2rel.vp.command.VlcVersionCommand;
 import com.github.squi2rel.vp.network.ServerPacketHandler;
 import com.github.squi2rel.vp.provider.VideoProviders;
 import com.github.squi2rel.vp.provider.paper.PaperVideoProviders;
+import com.github.squi2rel.vp.provider.paper.PaperBiliBiliConfig;
 import com.github.squi2rel.vp.permission.ResidencePermissionBridge;
 import com.github.squi2rel.vp.permission.VideoPermissions;
 import io.netty.buffer.ByteBuf;
@@ -62,7 +63,7 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
         PaperNativeConfig nativeConfig = PaperNativeConfig.load(this);
         nativeConfig.apply();
         VideoProviders.register();
-        PaperVideoProviders.initialize(nativeConfig.downloadProxy());
+        PaperVideoProviders.initialize(nativeConfig.downloadProxy(), PaperBiliBiliConfig.load(this).cookie());
         getServer().getMessenger().registerIncomingPluginChannel(this, CHANNEL, this);
         getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
         getServer().getPluginManager().registerEvents(this, this);

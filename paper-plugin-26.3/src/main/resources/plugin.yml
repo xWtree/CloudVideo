@@ -1,0 +1,170 @@
+# 插件名称：固定 VideoPlayer，用于命令命名空间。
+name: VideoPlayer
+# 入口类：固定为现有插件主类。
+main: com.github.squi2rel.vp.VideoPlayerPaperPlugin
+# 插件版本：由 Gradle 构建自动填充。
+version: ${version}
+# 最低服务端 API：26.3。
+api-version: '${apiVersion}'
+# 允许 Folia 加载：true；不代表已完成实服验证。
+folia-supported: true
+# 可选前置插件名称列表：有 Residence 时启用领地权限适配。
+softdepend: [Residence]
+# 保留上游作者署名。
+authors: [squi2rel, cloudfl4re]
+# 插件说明文本。
+description: VideoPlayer server plugin bridge for the Fabric client mod.
+# 命令定义：键为主命令，保持现有命令名。
+commands:
+  # 条目 vlc：沿用上游命令或权限定义。
+  vlc:
+    # 插件说明文本。
+    description: Manage VideoPlayer server notifications.
+    # 命令用法：显示给缺少参数的使用者。
+    usage: /videoplayer:vlc joinmessage
+    # 执行所需权限节点。
+    permission: videoplayer.joinmessage
+  # 条目 vlcversion：沿用上游命令或权限定义。
+  vlcversion:
+    # 插件说明文本。
+    description: Show connected VideoPlayer client versions.
+    # 命令用法：显示给缺少参数的使用者。
+    usage: /vlcversion
+    # 执行所需权限节点。
+    permission: videoplayer.version
+# 权限节点：default 允许 true、false、op、not op。
+permissions:
+  # 条目 videoplayer.admin：沿用上游命令或权限定义。
+  videoplayer.admin:
+    # 插件说明文本。
+    description: Allows VideoPlayer plugin administration and custom metadata changes.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: op
+    # 子权限节点及其布尔授权值。
+    children:
+      # 条目 videoplayer.version：沿用上游命令或权限定义。
+      videoplayer.version: true
+      # 条目 videoplayer.joinmessage：沿用上游命令或权限定义。
+      videoplayer.joinmessage: true
+  # 条目 videoplayer.version：沿用上游命令或权限定义。
+  videoplayer.version:
+    # 插件说明文本。
+    description: Allows viewing connected VideoPlayer client versions.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: op
+  # 条目 videoplayer.joinmessage：沿用上游命令或权限定义。
+  videoplayer.joinmessage:
+    # 插件说明文本。
+    description: Allows toggling VideoPlayer join-version notifications.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: op
+  # 条目 videoplayer.action.play：沿用上游命令或权限定义。
+  videoplayer.action.play:
+    # 插件说明文本。
+    description: Allows queueing videos.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.seek：沿用上游命令或权限定义。
+  videoplayer.action.seek:
+    # 插件说明文本。
+    description: Allows dragging playback progress to seek videos.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: op
+  # 条目 videoplayer.action.sync：沿用上游命令或权限定义。
+  videoplayer.action.sync:
+    # 插件说明文本。
+    description: Allows syncing video progress.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.vote_skip：沿用上游命令或权限定义。
+  videoplayer.action.vote_skip:
+    # 插件说明文本。
+    description: Allows voting to skip.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.force_skip：沿用上游命令或权限定义。
+  videoplayer.action.force_skip:
+    # 插件说明文本。
+    description: Allows force skipping.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.set_skip_percent：沿用上游命令或权限定义。
+  videoplayer.action.set_skip_percent:
+    # 插件说明文本。
+    description: Allows changing skip vote percent.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.create_area：沿用上游命令或权限定义。
+  videoplayer.action.create_area:
+    # 插件说明文本。
+    description: Allows creating video areas. Inside Residence this still requires owner/padd flags.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.remove_area：沿用上游命令或权限定义。
+  videoplayer.action.remove_area:
+    # 插件说明文本。
+    description: Allows removing video areas. Inside Residence this still requires owner/padd flags.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: op
+  # 条目 videoplayer.action.create_screen：沿用上游命令或权限定义。
+  videoplayer.action.create_screen:
+    # 插件说明文本。
+    description: Allows creating video screens. Inside Residence this still requires owner/padd flags.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.remove_screen：沿用上游命令或权限定义。
+  videoplayer.action.remove_screen:
+    # 插件说明文本。
+    description: Allows removing video screens. Inside Residence this still requires owner/padd flags.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: op
+  # 条目 videoplayer.action.update_screen：沿用上游命令或权限定义。
+  videoplayer.action.update_screen:
+    # 插件说明文本。
+    description: Allows updating video screens.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.set_uv：沿用上游命令或权限定义。
+  videoplayer.action.set_uv:
+    # 插件说明文本。
+    description: Allows changing screen UVs.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.set_scale：沿用上游命令或权限定义。
+  videoplayer.action.set_scale:
+    # 插件说明文本。
+    description: Allows changing screen scale.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.set_metadata：沿用上游命令或权限定义。
+  videoplayer.action.set_metadata:
+    # 插件说明文本。
+    description: Allows changing screen metadata.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.set_idle_play：沿用上游命令或权限定义。
+  videoplayer.action.set_idle_play:
+    # 插件说明文本。
+    description: Allows changing IdlePlay.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.auto_sync：沿用上游命令或权限定义。
+  videoplayer.action.auto_sync:
+    # 插件说明文本。
+    description: Allows auto sync requests.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+  # 条目 videoplayer.action.open_menu：沿用上游命令或权限定义。
+  videoplayer.action.open_menu:
+    # 插件说明文本。
+    description: Allows opening the management UI.
+    # 默认授权：true 为所有人，op 为管理员。
+    default: true
+# 公共依赖：Maven 坐标列表，由服务端自动下载到 plugins/libraries。
+# 仅打包自身业务代码；依赖下载失败时由服务端加载器报告失败。
+libraries:
+  - io.netty:netty-buffer:4.1.118.Final
+  - org.joml:joml:1.10.8
+  - com.google.code.gson:gson:2.11.0
+  - net.java.dev.jna:jna:5.17.0
+  - org.brotli:dec:0.1.2

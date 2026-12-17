@@ -66,3 +66,15 @@ jobs:
             paper-plugin-26.2/build/libs/VideoPlayer-Paper-*-26.2.jar
             !paper-plugin-26.2/build/libs/*-plain.jar
           if-no-files-found: error
+      - name: capture Fabric 26.3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VideoPlayer-Fabric-26.3
+          path: fabric-26.3/build/libs/VideoPlayer-*-26.3.jar
+          if-no-files-found: error
+      - name: capture Paper Folia 26.3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VideoPlayer-Paper-Folia-26.3
+          path: paper-plugin-26.3/build/libs/VideoPlayer-Paper-*-26.3.jar
+          if-no-files-found: error

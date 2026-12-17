@@ -1,0 +1,143 @@
+plugins {
+    id 'java'
+}
+
+base {
+    archivesName = "${rootProject.archives_base_name}-Paper"
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'Paper'
+        url = 'https://repo.papermc.io/repository/maven-public/'
+    }
+}
+
+sourceSets {
+    main {
+        java.setSrcDirs([rootProject.file('paper-plugin/src/main/java')])
+        resources.setSrcDirs([file('src/main/resources')])
+    }
+    test {
+        java.setSrcDirs([rootProject.file('paper-plugin/src/test/java')])
+        resources.setSrcDirs([rootProject.file('paper-plugin/src/test/resources')])
+    }
+}
+
+def sharedMainSources = fileTree("${rootProject.projectDir}/src/main/java") {
+    exclude 'android/**'
+    exclude 'com/github/squi2rel/vp/VideoPlayerMain.java'
+    exclude 'com/github/squi2rel/vp/DataHolder.java'
+    exclude 'com/github/squi2rel/vp/network/ServerPacketHandler.java'
+    exclude 'com/github/squi2rel/vp/network/VideoPayload.java'
+    exclude 'com/github/squi2rel/vp/network/ClientMessageBridge.java'
+    exclude 'com/github/squi2rel/vp/provider/PlayerProviderSource.java'
+    exclude 'com/github/squi2rel/vp/permission/VideoPermissions.java'
+    exclude 'com/github/squi2rel/vp/video/ScreenBroadcaster.java'
+    exclude 'com/github/squi2rel/vp/video/VideoArea.java'
+    exclude 'com/github/squi2rel/vp/i18n/MinecraftTexts.java'
+}
+
+dependencies {
+    compileOnly "dev.folia:folia-api:${rootProject.folia_api_26_3_version}"
+    compileOnly 'org.jetbrains:annotations:26.0.2'
+    compileOnly 'org.slf4j:slf4j-api:2.0.16'
+    implementation 'io.netty:netty-buffer:4.1.118.Final'
+    implementation 'org.joml:joml:1.10.8'
+    implementation 'com.google.code.gson:gson:2.11.0'
+    implementation 'net.java.dev.jna:jna:5.17.0'
+    implementation 'org.brotli:dec:0.1.2'
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation "org.mockito:mockito-core:${rootProject.mockito_version}"
+    testImplementation "dev.folia:folia-api:${rootProject.folia_api_26_3_version}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.test {
+    useJUnitPlatform()
+    workingDir rootProject.file('paper-plugin')
+}
+
+tasks.processResources {
+    from("${rootProject.projectDir}/src/main/resources/assets/videoplayer/bilibili-messages.properties") {
+        into 'assets/videoplayer'
+    }
+    from(rootProject.file('paper-plugin/src/main/resources')) {
+        exclude 'plugin.yml', 'config.yml'
+    }
+    doFirst {
+        java.nio.file.Files.deleteIfExists(destinationDir.toPath().resolve('assets/videoplayer/native/libmpv-windows-x64.zip'))
+    }
+    inputs.property 'version', project.version
+    inputs.property 'apiVersion', '26.3'
+    from("${rootProject.projectDir}/src/main/resources/assets/videoplayer/native-downloads.json") {
+        into 'assets/videoplayer'
+    }
+    filesMatching('plugin.yml') {
+        expand 'version': project.version, 'apiVersion': '26.3'
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('compileJava', JavaCompile) {
+    source sharedMainSources
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+tasks.jar {
+    archiveClassifier = ''
+    archiveVersion = "${project.version}-26.3"
+}
+
+def pluginJarTask = tasks.named('jar')
+
+tasks.register('verifyPaperPluginDescriptor') {
+    dependsOn pluginJarTask
+    inputs.file(pluginJarTask.flatMap { it.archiveFile })
+    doLast {
+        def archive = pluginJarTask.get().archiveFile.get().asFile
+        java.util.jar.JarFile jar = new java.util.jar.JarFile(archive)
+        try {
+            if (jar.getJarEntry('plugin.yml') == null) {
+                throw new GradleException("Paper plugin archive does not contain plugin.yml: ${archive}")
+            }
+            // 防止后续构建配置误把公共依赖重新打进服务器插件。
+            def externalPrefixes = ['com/google/gson/', 'com/sun/jna/', 'io/netty/', 'org/joml/', 'org/brotli/']
+            def bundled = jar.entries().find { entry ->
+                entry.name.endsWith('.class') && externalPrefixes.any { entry.name.startsWith(it) }
+            }
+            if (bundled != null) {
+                throw new GradleException("Plugin must download external libraries at runtime: ${bundled.name}")
+            }
+            String descriptor = jar.getInputStream(jar.getJarEntry('plugin.yml')).withCloseable {
+                new String(it.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+            }
+            for (String dependency : ['io.netty:netty-buffer:4.1.118.Final', 'org.joml:joml:1.10.8',
+                                     'com.google.code.gson:gson:2.11.0', 'net.java.dev.jna:jna:5.17.0',
+                                     'org.brotli:dec:0.1.2']) {
+                if (!descriptor.contains('  - ' + dependency)) {
+                    throw new GradleException("Missing runtime library: ${dependency}")
+                }
+            }
+        } finally {
+            jar.close()
+        }
+    }
+}
+
+tasks.build {
+    dependsOn tasks.verifyPaperPluginDescriptor
+}

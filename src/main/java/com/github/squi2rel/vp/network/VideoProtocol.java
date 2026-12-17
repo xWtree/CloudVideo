@@ -13,7 +13,7 @@ public final class VideoProtocol {
     }
 
     public static String token(String version) {
-        String token = safe(version) + "|" + WIRE_REVISION;
+        String token = wireRelease(safe(version)) + "|" + WIRE_REVISION;
         int length = token.getBytes(StandardCharsets.UTF_8).length;
         if (length > MAX_TOKEN_BYTES) {
             throw new IllegalArgumentException("VideoPlayer protocol token exceeds " + MAX_TOKEN_BYTES + " UTF-8 bytes");
@@ -30,8 +30,8 @@ public final class VideoProtocol {
     }
 
     public static boolean compatible(String localVersion, String remoteToken) {
-        String localRelease = releaseVersion(localVersion);
-        String remoteRelease = releaseVersion(remoteToken);
+        String localRelease = wireRelease(releaseVersion(localVersion));
+        String remoteRelease = wireRelease(releaseVersion(remoteToken));
         if (localRelease.isEmpty() || remoteRelease.isEmpty() || !supportedWireRevision(remoteToken)) return false;
         return localRelease.equals(remoteRelease)
                 || optionalUpdateRelease(localRelease) && optionalUpdateRelease(remoteRelease);
@@ -83,6 +83,11 @@ public final class VideoProtocol {
     private static boolean optionalUpdateRelease(String release) {
         return "2.0.1".equals(release) || "2.0.2".equals(release)
                 || "2.0.3".equals(release) || "2.0.4".equals(release);
+    }
+
+    private static String wireRelease(String release) {
+        // B站服务端修复没有数据包变更，继续声明 2.0.8 协议。
+        return "2.0.9".equals(release) || "2.0.10".equals(release) ? "2.0.8" : release;
     }
 
     private static String releaseVersion(String token) {
