@@ -9,12 +9,14 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.net.URI;
 import java.util.Locale;
+import java.util.ResourceBundle;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Semaphore;
 
 public class VideoProviders {
     private static final int MAX_IN_FLIGHT_RESOLUTIONS = 64;
     private static final Semaphore RESOLUTION_LIMIT = new Semaphore(MAX_IN_FLIGHT_RESOLUTIONS);
+    private static final ResourceBundle MESSAGES = ResourceBundle.getBundle("assets.videoplayer.bilibili-messages");
     public static CopyOnWriteArrayList<IVideoProvider> providers = new CopyOnWriteArrayList<>();
 
     public static void register() {
@@ -47,6 +49,9 @@ public class VideoProviders {
                             }
                         } else if (resolved == null) {
                             VideoPlayerMain.LOGGER.warn("Provider {} produced no playable result for {}", provider.getClass().getSimpleName(), redactedSource(str));
+                        } else if (resolved.path().isBlank() && BiliBiliVideoProvider.isBiliVideoRawPath(resolved.rawPath())) {
+                            VideoPlayerMain.LOGGER.debug("{} [{}; {}]", MESSAGES.getString("deferred"),
+                                    provider.getClass().getSimpleName(), redactedSource(str));
                         } else {
                             VideoPlayerMain.LOGGER.info("Provider {} resolved {} as '{}'", provider.getClass().getSimpleName(), redactedSource(str), resolved.name());
                         }

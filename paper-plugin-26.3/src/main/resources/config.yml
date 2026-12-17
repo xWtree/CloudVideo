@@ -1,0 +1,27 @@
+# VideoPlayer 26.3 服务端配置：首次启动自动生成；键名与旧版兼容。
+native:
+  # 播放后端：mpv、vlc；空字符串表示默认 mpv。
+  backend: ""
+  # 系统覆盖：windows、macos、linux、android；空字符串自动检测。
+  os: ""
+  # CPU 架构：windows 为 x86/x64/arm64，macos 为 x64/arm64，
+  # linux 为 x86/x64/arm32/arm64，android 仅支持 vlc + arm64-v8a。
+  # 空字符串表示自动检测。
+  arch: ""
+  # 运行库下载及流播放代理：空字符串直连，或有效的 http(s)://主机:端口。
+  download-proxy: ""
+  # yt-dlp 可执行文件路径：空字符串使用托管版本、PATH 或自动下载。
+  mpv-ytdl-path: ""
+youtube:
+  # YouTube Cookie 文件路径：空字符串表示不指定文件。
+  cookies-file: ""
+  # yt-dlp 浏览器 Cookie 来源：空字符串禁用，或 yt-dlp 支持的浏览器名称。
+  cookies-from-browser: ""
+
+bilibili:
+  # 可选服务端认证 Cookie：空字符串使用访客请求；只接受单行 Cookie 值。
+  # 示例格式：SESSDATA=值; bili_jct=值; buvid3=值; buvid4=值，不含 Cookie: 前缀。
+  # 取值为 0～16384 个 ASCII 可打印字符；无效值禁用并提示，不记录原文。
+  # 不会发送给玩家客户端；仅用于 B站 API / 页面，修改后重启插件生效。
+  # B站请求沿用 native.download-proxy；填写 Cookie 不能保证解除出口风控。
+  cookie: ""

@@ -60,15 +60,17 @@ class B23VideoProviderTest {
     }
 
     @Test
-    void rejectsClientSideFallback() throws Exception {
+    void preservesClientSideFallback() throws Exception {
         B23VideoProvider provider = new B23VideoProvider(
                 DIRECT,
                 uri -> URI.create("https://www.bilibili.com/video/BV1p98q6dErq"),
                 delegate("")
         );
         TestSource source = new TestSource();
-        assertNull(provider.from("https://b23.tv/example", source).get());
-        assertTrue(source.messages.stream().anyMatch(message -> message.contains("could not be resolved on the server")));
+        VideoInfo info = provider.from("https://b23.tv/example", source).get();
+        assertEquals("", info.path());
+        assertEquals("BV1p98q6dErq", info.rawPath());
+        assertTrue(source.messages.isEmpty());
         provider.close();
     }
 

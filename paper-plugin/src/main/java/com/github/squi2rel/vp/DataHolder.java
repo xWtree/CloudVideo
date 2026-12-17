@@ -784,7 +784,8 @@ public final class DataHolder {
             handshakes.put(uuid, VideoHandshakeState.RESET_SENT);
             handshakeNonces.put(uuid, nonce);
             allPlayers.remove(uuid);
-            String token = handshakeTokens.computeIfAbsent(uuid, ignored -> VideoProtocol.legacyToken());
+            // 尚未收到客户端版本时发送真实服务端版本，不能伪装成旧版导致客户端提前拒绝握手。
+            String token = handshakeTokens.computeIfAbsent(uuid, ignored -> VideoProtocol.token(VideoPlayerMain.version));
             reset = VideoPackets.resetClient(token, config, nonce);
         }
         sendTo(player, reset);

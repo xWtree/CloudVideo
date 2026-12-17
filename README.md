@@ -11,7 +11,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0--only-blue" alt="AGPL-3.0-only"></a>
 </p>
 
-VideoPlayer 支持 Minecraft 1.21.1 NeoForge，以及 1.21.11 和 26.2 Fabric，配套提供 Paper/Folia 服务端桥接插件。客户端负责解码与渲染，服务端负责区域、屏幕、权限、持久化和玩家间同步；多人服务器中的观看者需要安装相同兼容版本的客户端模组。
+VideoPlayer 支持 Minecraft 1.21.1 NeoForge，以及 1.21.11、26.2 和 26.3 Fabric，配套提供 Paper/Folia 服务端桥接插件。客户端负责解码与渲染，服务端负责区域、屏幕、权限、持久化和玩家间同步；多人服务器中的观看者需要安装相同兼容版本的客户端模组。
 
 ## 特性
 
@@ -28,8 +28,12 @@ VideoPlayer 支持 Minecraft 1.21.1 NeoForge，以及 1.21.11 和 26.2 Fabric，
 | 组件 | 要求 |
 | --- | --- |
 | NeoForge 客户端 / 服务端模组 | Minecraft 1.21.1、NeoForge 21.1（构建验证版本 21.1.259）、Java 21 |
-| Fabric 客户端 / 服务端模组 | Minecraft 1.21.11/26.2、Fabric Loader、Fabric API、Java 21/25 |
-| 服务端桥接 | Paper/folia 1.21.11/26.2、Java 21/25 |
+| Fabric 客户端 / 服务端模组 | Minecraft 1.21.11/26.2/26.3、Fabric Loader、Fabric API、Java 21/25 |
+| 服务端桥接 | Paper/Folia 1.21.11/26.2/26.3、Java 21/25 |
+
+26.3 使用 Java 25、Fabric Loader 0.20.1 或更新版本、Fabric API 0.166.2+26.3 或更新的 26.3 版本。
+可选集成按 Mod Menu 21.0.1、Iris 1.11.7+26.3-fabric、Vivecraft 26.3-1.3.18-fabric 编译。
+26.3 服务端插件使用 Folia API 26.3.build.26-stable 编译，公共 Java 依赖由服务端通过 `plugin.yml` 的 `libraries` 下载；首次启动需要能够访问 Maven Central。
 
 运行库下载源覆盖 Windows、Linux、macOS 和 Android 的常见架构。MPV 与 VLC 的实际可用性取决于所选平台和本机运行库；可通过启动向导安装或改用已有运行库。
 
@@ -94,6 +98,15 @@ Paper 插件提供的管理命令如下：
 
 构建产物：
 
+单独构建 26.3 两端（Java 25）：
+
+```powershell
+.\gradlew.bat :fabric-26.3:build :paper-plugin-26.3:build --configure-on-demand
+```
+
+26.3 产物为 `fabric-26.3/build/libs/VideoPlayer-2.0.6-26.3.jar` 和
+`paper-plugin-26.3/build/libs/VideoPlayer-Paper-2.0.6-26.3.jar`。
+
 | 模块 | 产物路径 |
 | --- | --- |
 | 1.21.1 NeoForge 模组 | `neoforge-1.21.1/build/libs/VideoPlayer-NeoForge-1.21.1-<版本>.jar` |
@@ -102,7 +115,7 @@ Paper 插件提供的管理命令如下：
 | 26.2Fabric 客户端模组 | `build/libs/VideoPlayer-Fabric-26.2.jar` |
 | 26.2Paper/Folia 服务端插件 | `paper-plugin/build/libs/VideoPlayer-Paper-26.2.jar` |
 
-GitHub Actions 会在每次推送后使用 Java 25 执行构建，并上传这五个产物。
+GitHub Actions 会在每次推送后使用 Java 25 执行构建，并上传这七个产物。
 
 ## 开源协议与作者
 

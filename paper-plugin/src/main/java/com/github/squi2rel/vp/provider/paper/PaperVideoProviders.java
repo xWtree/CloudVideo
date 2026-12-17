@@ -16,15 +16,22 @@ public final class PaperVideoProviders {
     }
 
     public static synchronized void initialize(String proxy) {
+        initialize(proxy, "");
+    }
+
+    public static synchronized void initialize(String proxy, String bilibiliCookie) {
         shutdown();
         HttpProxyConfig proxyConfig = HttpProxyConfig.parse(proxy);
         ProviderAsyncExecutor executor = runnable -> {
             FoliaScheduler.TaskHandle task = FoliaScheduler.runAsync(runnable);
             return task::cancel;
         };
-        B23VideoProvider b23 = new B23VideoProvider(executor, proxyConfig, new BiliBiliVideoProvider());
+        PaperBiliBiliVideoProvider bilibili = new PaperBiliBiliVideoProvider(executor, proxyConfig, bilibiliCookie);
+        B23VideoProvider b23 = new B23VideoProvider(executor, proxyConfig, bilibili);
         DouyinProvider douyin = new DouyinProvider(executor, proxyConfig);
-        registered = List.of(b23, douyin);
+        // 替换默认公共线程池实现，直链和 b23 短链共用同一退避与生命周期。
+        VideoProviders.providers.removeIf(provider -> provider instanceof BiliBiliVideoProvider);
+        registered = List.of(b23, bilibili, douyin);
         VideoProviders.providers.addAll(0, registered);
     }
 

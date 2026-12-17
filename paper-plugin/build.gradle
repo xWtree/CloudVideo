@@ -70,6 +70,9 @@ tasks.processResources {
         into 'META-INF'
         rename { 'LICENSE_CloudVideo' }
     }
+    from("${rootProject.projectDir}/src/main/resources/assets/videoplayer/bilibili-messages.properties") {
+        into 'assets/videoplayer'
+    }
     doFirst {
         java.nio.file.Files.deleteIfExists(destinationDir.toPath().resolve('assets/videoplayer/native/libmpv-windows-x64.zip'))
     }

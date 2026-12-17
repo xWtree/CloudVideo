@@ -63,12 +63,12 @@ final class B23VideoProvider extends AsyncVideoProvider implements IVideoProvide
         if (delegated == null) return null;
         VideoInfo info;
         try {
-            info = delegated.get(30, TimeUnit.SECONDS);
-        } catch (InterruptedException error) {
+            info = delegated.get(45, TimeUnit.SECONDS);
+        } catch (Exception error) {
             delegated.cancel(true);
             throw error;
         }
-        if (info == null || info.path().isBlank()) {
+        if (info == null) {
             source.reply(VpTranslation.of(
                     "message.videoplayer.b23_resolution_failed",
                     "The Bilibili short link could not be resolved on the server"

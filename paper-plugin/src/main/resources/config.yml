@@ -46,3 +46,11 @@ native:
 youtube:
   cookies-file: ""
   cookies-from-browser: ""
+
+bilibili:
+  # 可选服务端认证 Cookie：空字符串使用访客请求；只接受单行 Cookie 值。
+  # 示例格式：SESSDATA=值; bili_jct=值; buvid3=值; buvid4=值，不含 Cookie: 前缀。
+  # 取值为 0～16384 个 ASCII 可打印字符；无效值禁用并提示，不记录原文。
+  # 不会发送给玩家客户端；仅用于 B站 API / 页面，修改后重启插件生效。
+  # B站请求沿用 native.download-proxy；填写 Cookie 不能保证解除出口风控。
+  cookie: ""
