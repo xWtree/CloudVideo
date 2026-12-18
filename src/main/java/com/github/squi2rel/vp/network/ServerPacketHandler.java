@@ -20,6 +20,7 @@ import com.github.squi2rel.vp.video.MetaValue;
 import com.github.squi2rel.vp.video.OrderedPlayAdmissions;
 import com.github.squi2rel.vp.video.ScreenGeometry;
 import com.github.squi2rel.vp.video.ScreenMetadata;
+import com.github.squi2rel.vp.video.PlaybackMode;
 import com.github.squi2rel.vp.video.ScreenSurface;
 import com.github.squi2rel.vp.video.VideoArea;
 import com.github.squi2rel.vp.video.VideoAreaNames;
@@ -68,7 +69,7 @@ public class ServerPacketHandler {
                         sendTo(player, VideoPackets.protocolReject(VideoPlayerMain.version));
                         reject(player, VpTranslation.of(
                                 "error.videoplayer.protocol_mismatch",
-                                "VideoPlayer client version %s is not compatible with server %s",
+                                "CloudVideo client version %s is not compatible with server %s",
                                 VideoProtocol.displayVersion(remoteToken), VideoPlayerMain.version
                         ));
                     }
@@ -211,7 +212,7 @@ public class ServerPacketHandler {
                 String dim = player.level().dimension().identifier().toString();
                 DataHolder.loadWorld(player.level().getServer(), player.level());
                 if (!DataHolder.worldConfigValid(dim)) {
-                    requestError(player, requestId, VpTranslation.of("error.videoplayer.world_config_invalid", "The VideoPlayer configuration for this world is invalid and must be repaired before it can be modified"));
+                    requestError(player, requestId, VpTranslation.of("error.videoplayer.world_config_invalid", "The CloudVideo configuration for this world is invalid and must be repaired before it can be modified"));
                     return;
                 }
                 if (!requirePermission(player, requestId, VideoPermissionAction.CREATE_AREA, VideoPermissionContext.global(dim))) return;
@@ -762,7 +763,7 @@ public class ServerPacketHandler {
 
     private static boolean isUserMetadataOption(String key) {
         return switch (key) {
-            case "mute", "interactable", "autoSync", ScreenMetadata.KEY_DANMAKU_ENABLED,
+            case "mute", "interactable", "autoSync", ScreenMetadata.KEY_DANMAKU_ENABLED, ScreenMetadata.KEY_PLAYBACK_MODE,
                     ScreenMetadata.KEY_SHOW_IDLE_IMAGE, ScreenMetadata.KEY_DEFAULT_VOLUME,
                     ScreenMetadata.KEY_BILIBILI_QUALITY,
                     ScreenMetadata.KEY_YOUTUBE_QUALITY -> true;
@@ -778,6 +779,7 @@ public class ServerPacketHandler {
         switch (key) {
             case "mute", "interactable", "autoSync", "debug", ScreenMetadata.KEY_DANMAKU_ENABLED,
                     ScreenMetadata.KEY_SHOW_IDLE_IMAGE -> requireType(key, value, MetaType.BOOL);
+            case ScreenMetadata.KEY_PLAYBACK_MODE -> PlaybackMode.validate(value);
             case ScreenMetadata.KEY_DEFAULT_VOLUME -> {
                 requireType(key, value, MetaType.INT);
                 int volume = value.intValue(-1);
@@ -937,7 +939,7 @@ public class ServerPacketHandler {
     public static void sendTo(ServerPlayer player, byte[] bytes) {
         if (player == null || bytes == null) return;
         if (bytes.length > VideoPackets.MAX_PAYLOAD_BYTES) {
-            LOGGER.warn("Dropped oversized VideoPlayer payload: {} bytes", bytes.length);
+            LOGGER.warn("Dropped oversized CloudVideo payload: {} bytes", bytes.length);
             return;
         }
         ServerPlayNetworking.send(player, new VideoPayload(bytes));

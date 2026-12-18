@@ -169,7 +169,7 @@ public class DataHolder {
         boolean flushed = flushWorldWrites(STOP_PERSISTENCE_TIMEOUT_MILLIS);
         Set<String> unsaved = unsavedWorlds();
         if (!flushed || !unsaved.isEmpty()) {
-            VideoPlayerMain.LOGGER.warn("Fabric VideoPlayer shutdown left unsaved worlds: {}", unsaved);
+            VideoPlayerMain.LOGGER.warn("Fabric CloudVideo shutdown left unsaved worlds: {}", unsaved);
         }
         shutdownPersistenceExecutor();
         unload(server);
@@ -192,7 +192,7 @@ public class DataHolder {
                 saveWorld(dim);
             } catch (RuntimeException error) {
                 recordFailedWorld(dim, nextSaveGeneration);
-                VideoPlayerMain.LOGGER.error("Failed to capture VideoPlayer world save for {}", dim, error);
+                VideoPlayerMain.LOGGER.error("Failed to capture CloudVideo world save for {}", dim, error);
             }
         }
     }
@@ -234,7 +234,7 @@ public class DataHolder {
         } catch (RuntimeException error) {
             invalidWorldConfigs.add(dim);
             areas.put(dim, new HashMap<>());
-            VideoPlayerMain.LOGGER.warn("Rejected invalid VideoPlayer world config {}; original file will not be modified", path, error);
+            VideoPlayerMain.LOGGER.warn("Rejected invalid CloudVideo world config {}; original file will not be modified", path, error);
             return;
         }
         if (existingConfig) applySharedConfig(loaded);
@@ -250,7 +250,7 @@ public class DataHolder {
             }
         }
         areas.put(dim, map);
-        VideoPlayerMain.LOGGER.info("Loaded {} VideoPlayer areas for world {} from {}", map.size(), dim, path);
+        VideoPlayerMain.LOGGER.info("Loaded {} CloudVideo areas for world {} from {}", map.size(), dim, path);
     }
 
     public static void unloadWorld(MinecraftServer server, ServerLevel world) {
@@ -260,7 +260,7 @@ public class DataHolder {
             saveWorld(dim);
         } catch (RuntimeException error) {
             recordFailedWorld(dim, nextSaveGeneration);
-            VideoPlayerMain.LOGGER.error("Failed to capture final VideoPlayer world save for {}", dim, error);
+            VideoPlayerMain.LOGGER.error("Failed to capture final CloudVideo world save for {}", dim, error);
         }
         HashMap<String, VideoArea> map = areas.remove(dim);
         if (map != null) {
@@ -273,7 +273,7 @@ public class DataHolder {
         worldFiles.remove(dim);
         invalidWorldConfigs.remove(dim);
         playerDim.entrySet().removeIf(entry -> dim.equals(entry.getValue()));
-        VideoPlayerMain.LOGGER.info("Unloaded VideoPlayer world {}", dim);
+        VideoPlayerMain.LOGGER.info("Unloaded CloudVideo world {}", dim);
     }
 
     public static void saveWorld(String dim) {
@@ -284,7 +284,7 @@ public class DataHolder {
     private static void submitWorldSave(String dim, boolean allowRetry, boolean allowStopped) {
         if (!allowStopped && !running) return;
         if (invalidWorldConfigs.contains(dim)) {
-            VideoPlayerMain.LOGGER.warn("Skipped saving VideoPlayer world {} because its loaded config was invalid", dim);
+            VideoPlayerMain.LOGGER.warn("Skipped saving CloudVideo world {} because its loaded config was invalid", dim);
             return;
         }
         Path path = worldFiles.get(dim);
@@ -301,7 +301,7 @@ public class DataHolder {
             submitWorldSave(dim, false, true);
         } catch (RuntimeException error) {
             recordFailedWorld(dim, nextSaveGeneration);
-            VideoPlayerMain.LOGGER.error("Failed to capture final VideoPlayer world save for {}", dim, error);
+            VideoPlayerMain.LOGGER.error("Failed to capture final CloudVideo world save for {}", dim, error);
         }
     }
 
@@ -329,7 +329,7 @@ public class DataHolder {
                 );
             } catch (RuntimeException error) {
                 scheduledWorldSaves.remove(dim, scheduled);
-                VideoPlayerMain.LOGGER.error("Failed to schedule VideoPlayer world save for {}", dim, error);
+                VideoPlayerMain.LOGGER.error("Failed to schedule CloudVideo world save for {}", dim, error);
             }
         }
     }
@@ -347,7 +347,7 @@ public class DataHolder {
                 submitWorldSave(dim, scheduled.allowRetry, false);
             } catch (RuntimeException error) {
                 recordFailedWorld(dim, nextSaveGeneration);
-                VideoPlayerMain.LOGGER.error("Failed to capture VideoPlayer world save for {}", dim, error);
+                VideoPlayerMain.LOGGER.error("Failed to capture CloudVideo world save for {}", dim, error);
             }
         });
     }
@@ -389,7 +389,7 @@ public class DataHolder {
                 );
             } catch (RuntimeException error) {
                 failedWorldWrites.merge(dim, generation, Math::max);
-                VideoPlayerMain.LOGGER.error("Failed to submit VideoPlayer world save for {}", dim, error);
+                VideoPlayerMain.LOGGER.error("Failed to submit CloudVideo world save for {}", dim, error);
                 return;
             }
             pendingWorldWrites.put(write, dim);
@@ -410,7 +410,7 @@ public class DataHolder {
                 persistenceLock.notifyAll();
             }
             if (error == null) return;
-            VideoPlayerMain.LOGGER.error("Failed to persist VideoPlayer world {} to {}", dim, path, error);
+            VideoPlayerMain.LOGGER.error("Failed to persist CloudVideo world {} to {}", dim, path, error);
             if (!allowRetry || !active) return;
             MinecraftServer target = server;
             if (target == null) return;
@@ -458,7 +458,7 @@ public class DataHolder {
         shutdownPersistenceExecutor();
         synchronized (persistenceLock) {
             persistenceExecutor = Executors.newSingleThreadScheduledExecutor(task -> {
-                Thread thread = new Thread(task, "VideoPlayer-world-save-" + persistenceThreadIds.incrementAndGet());
+                Thread thread = new Thread(task, "CloudVideo-world-save-" + persistenceThreadIds.incrementAndGet());
                 thread.setDaemon(true);
                 return thread;
             });
@@ -484,9 +484,9 @@ public class DataHolder {
             acquired = worldFileLock.tryLock(FILE_LOCK_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while acquiring Fabric VideoPlayer world lock", interrupted);
+            throw new IllegalStateException("Interrupted while acquiring Fabric CloudVideo world lock", interrupted);
         }
-        if (!acquired) throw new IllegalStateException("Timed out acquiring Fabric VideoPlayer world lock");
+        if (!acquired) throw new IllegalStateException("Timed out acquiring Fabric CloudVideo world lock");
         try {
             if (persistedGeneration(path) > generation) return;
             writeString(path, serialized);
@@ -567,7 +567,7 @@ public class DataHolder {
             VideoConfigValidator.validate(read);
             return read;
         } catch (Exception e) {
-            throw new IllegalStateException("Failed to read VideoPlayer world config " + path, e);
+            throw new IllegalStateException("Failed to read CloudVideo world config " + path, e);
         }
     }
 

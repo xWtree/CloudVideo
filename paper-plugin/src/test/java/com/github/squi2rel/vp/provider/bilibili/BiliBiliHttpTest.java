@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class BiliBiliHttpTest {
     @Test
     void responseBodyRejectsOversizedPayloadAndCancelsSubscription() {
-        BiliBiliResponseBody body = new BiliBiliResponseBody();
+        var body = BiliBiliResponseBody.create();
         AtomicBoolean cancelled = new AtomicBoolean();
         body.onSubscribe(new Flow.Subscription() {
             public void request(long count) {}

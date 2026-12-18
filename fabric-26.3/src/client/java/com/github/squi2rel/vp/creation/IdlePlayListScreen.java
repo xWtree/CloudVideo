@@ -21,7 +21,7 @@ public class IdlePlayListScreen extends Screen implements ServerStateScreen {
     private static final int CONTROL_HEIGHT = 18;
     private static final int ROW_HEIGHT = 32;
     private static final int LABEL_OFFSET = 11;
-    private static final VpUiTheme THEME = VpUiTheme.classic();
+    private static final VpUiTheme THEME = CloudVideoSkin.panelTheme();
 
     private final Screen parent;
     private final ClientVideoScreen screen;
@@ -93,7 +93,8 @@ public class IdlePlayListScreen extends Screen implements ServerStateScreen {
     @Override
     public void onClose() {
         if (minecraft != null) {
-            minecraft.gui.setScreen(parent);
+            if (parent instanceof CloudVideoScreen menu) menu.closeEditorTool();
+            else minecraft.gui.setScreen(parent);
         }
     }
 
@@ -105,12 +106,12 @@ public class IdlePlayListScreen extends Screen implements ServerStateScreen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         computeLayout();
-        extractBackground(context, mouseX, mouseY, delta);
+        if (!(parent instanceof CloudVideoScreen)) extractBackground(context, mouseX, mouseY, delta);
         int panelX = 18;
         int panelY = 18;
         int panelW = Math.max(260, width - 36);
         int panelH = Math.max(120, height - 36);
-        VpUiRenderer.drawBox(context, panelX, panelY, panelW, panelH, THEME.panelBackgroundColor(), THEME.panelBorderColor());
+        CloudVideoSkin.card(context, panelX, panelY, panelW, panelH, CloudVideoSkin.SIDEBAR);
 
         drawCenteredText(context, title, width / 2, 28, THEME.primaryTextColor());
         drawLabel(context, "URL", listX, 54 - LABEL_OFFSET, THEME.secondaryTextColor());
@@ -332,7 +333,7 @@ public class IdlePlayListScreen extends Screen implements ServerStateScreen {
         sender.accept(result -> {
             requestPending = false;
             if (ClientPacketHandler.denied(result) && button != null) button.showPermissionDenied();
-            if (minecraft != null && minecraft.gui.screen() == this) {
+            if (minecraft != null && (minecraft.gui.screen() == this || minecraft.gui.screen() == parent && parent instanceof CloudVideoScreen)) {
                 listScroll = Math.clamp(listScroll, 0, maxListScroll());
                 rebuildWidgets();
             }

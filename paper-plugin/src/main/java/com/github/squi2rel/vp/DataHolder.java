@@ -140,7 +140,7 @@ public final class DataHolder {
                     if (snapshot != null) finalWorldSnapshots.add(snapshot);
                 } catch (RuntimeException error) {
                     finalCaptureFailures.add(dim);
-                    VideoPlayerMain.LOGGER.error("Failed to capture final VideoPlayer world save for {}", dim, error);
+                    VideoPlayerMain.LOGGER.error("Failed to capture final CloudVideo world save for {}", dim, error);
                 }
             }
         }
@@ -165,7 +165,7 @@ public final class DataHolder {
         boolean legacyFailed = !legacyConfigSaveQueue.failedDimensions().isEmpty();
         if (!worldsPersisted || !legacyPersisted || !dirty.isEmpty() || legacyFailed) {
             VideoPlayerMain.LOGGER.warn(
-                    "VideoPlayer shutdown persistence incomplete; worlds persisted: {}, legacy queue drained: {}, unsaved worlds: {}, legacy config failed: {}",
+                    "CloudVideo shutdown persistence incomplete; worlds persisted: {}, legacy queue drained: {}, unsaved worlds: {}, legacy config failed: {}",
                     worldsPersisted, legacyPersisted, dirty, legacyFailed
             );
         }
@@ -225,9 +225,9 @@ public final class DataHolder {
                 try {
                     runnable.run();
                 } catch (RuntimeException error) {
-                    VideoPlayerMain.LOGGER.warn("VideoPlayer state task failed", error);
+                    VideoPlayerMain.LOGGER.warn("CloudVideo state task failed", error);
                 } catch (Error error) {
-                    VideoPlayerMain.LOGGER.error("VideoPlayer state task encountered an unrecoverable error", error);
+                    VideoPlayerMain.LOGGER.error("CloudVideo state task encountered an unrecoverable error", error);
                     throw error;
                 }
             }
@@ -244,7 +244,7 @@ public final class DataHolder {
     private static WorldDescriptor describeWorld(World world) {
         java.io.File folder = world.getWorldFolder();
         if (folder == null) {
-            VideoPlayerMain.LOGGER.warn("Skipped VideoPlayer world load for {} because world folder is unavailable", worldKey(world));
+            VideoPlayerMain.LOGGER.warn("Skipped CloudVideo world load for {} because world folder is unavailable", worldKey(world));
             return null;
         }
         return new WorldDescriptor(worldKey(world), folder.toPath().resolve("videoplayer.json"));
@@ -299,7 +299,7 @@ public final class DataHolder {
                     worldLoadRequests.remove(descriptor.dimension());
                 }
             }
-            VideoPlayerMain.LOGGER.warn("Failed to schedule VideoPlayer world config load for {}", descriptor.path(), error);
+            VideoPlayerMain.LOGGER.warn("Failed to schedule CloudVideo world config load for {}", descriptor.path(), error);
         }
     }
 
@@ -319,7 +319,7 @@ public final class DataHolder {
             try {
                 backup = backup(descriptor.path(), ".1.6.5.bak");
             } catch (IOException error) {
-                throw new IllegalStateException("Failed to back up legacy VideoPlayer world data " + descriptor.path(), error);
+                throw new IllegalStateException("Failed to back up legacy CloudVideo world data " + descriptor.path(), error);
             }
         }
         return new WorldLoadResult(descriptor, existingConfig, result, backup, null, false);
@@ -340,7 +340,7 @@ public final class DataHolder {
             areas.put(dim, new HashMap<>());
             bindWorldPersistenceLocked(dim, load.descriptor().path());
             invalidateWorldTracking(dim);
-            VideoPlayerMain.LOGGER.warn("Rejected invalid VideoPlayer world config {}; original file will not be modified", load.descriptor().path(), load.error());
+            VideoPlayerMain.LOGGER.warn("Rejected invalid CloudVideo world config {}; original file will not be modified", load.descriptor().path(), load.error());
             return;
         }
         ReadResult result = load.result();
@@ -357,7 +357,7 @@ public final class DataHolder {
             invalidWorldConfigs.add(dim);
             areas.put(dim, new HashMap<>());
             bindWorldPersistenceLocked(dim, load.descriptor().path());
-            VideoPlayerMain.LOGGER.warn("Rejected invalid VideoPlayer world config {}; original file will not be modified", load.descriptor().path(), error);
+            VideoPlayerMain.LOGGER.warn("Rejected invalid CloudVideo world config {}; original file will not be modified", load.descriptor().path(), error);
             return;
         }
         areas.put(dim, map);
@@ -369,19 +369,19 @@ public final class DataHolder {
         if (result.migrated() || imported > 0 || load.retryPersistence()) queueWorldSaveLocked(dim, false);
         if (result.migrated()) {
             VideoPlayerMain.LOGGER.info(
-                    "Migrated VideoPlayer 1.6.5 world data at {}: {} areas, {} screens; backup: {}",
+                    "Migrated CloudVideo 1.6.5 world data at {}: {} areas, {} screens; backup: {}",
                     load.descriptor().path(), result.areaCount(), result.screenCount(), load.backup()
             );
         }
         if (imported > 0) persistLegacyPluginConfigAsync();
-        VideoPlayerMain.LOGGER.info("Loaded {} VideoPlayer areas for world {} from {}", map.size(), dim, load.descriptor().path());
+        VideoPlayerMain.LOGGER.info("Loaded {} CloudVideo areas for world {} from {}", map.size(), dim, load.descriptor().path());
     }
 
     private static HashMap<String, VideoArea> createWorldAreas(String dim, ServerConfig loaded) {
         HashMap<String, VideoArea> map = new HashMap<>();
         if (loaded.areas == null) return map;
         if (loaded.areas.size() > VideoArea.MAX_AREAS_PER_WORLD) {
-            throw new IllegalArgumentException("VideoPlayer world contains more than " + VideoArea.MAX_AREAS_PER_WORLD + " areas");
+            throw new IllegalArgumentException("CloudVideo world contains more than " + VideoArea.MAX_AREAS_PER_WORLD + " areas");
         }
         for (VideoArea area : loaded.areas) {
             area.dim = dim;
@@ -433,9 +433,9 @@ public final class DataHolder {
         playerDim.entrySet().removeIf(entry -> dim.equals(entry.getValue()));
         playerPositions.entrySet().removeIf(entry -> dim.equals(entry.getValue().dimension()));
         if (map != null) {
-            VideoPlayerMain.LOGGER.info("Unloaded VideoPlayer world {}", dim);
+            VideoPlayerMain.LOGGER.info("Unloaded CloudVideo world {}", dim);
         } else if (loadCancelled) {
-            VideoPlayerMain.LOGGER.info("Cancelled pending VideoPlayer world load for {}", dim);
+            VideoPlayerMain.LOGGER.info("Cancelled pending CloudVideo world load for {}", dim);
         }
     }
 
@@ -468,7 +468,7 @@ public final class DataHolder {
 
     private static void queueWorldSaveLocked(String dim, boolean finalSave) {
         if (invalidWorldConfigs.contains(dim)) {
-            VideoPlayerMain.LOGGER.warn("Skipped saving VideoPlayer world {} because its loaded config was invalid", dim);
+            VideoPlayerMain.LOGGER.warn("Skipped saving CloudVideo world {} because its loaded config was invalid", dim);
             return;
         }
         if (finalSave) {
@@ -491,13 +491,13 @@ public final class DataHolder {
                         try {
                             submitWorldSaveLocked(dim, false);
                         } catch (RuntimeException error) {
-                            VideoPlayerMain.LOGGER.error("Failed to capture VideoPlayer world save for {}", dim, error);
+                            VideoPlayerMain.LOGGER.error("Failed to capture CloudVideo world save for {}", dim, error);
                         }
                     }
                 }
             }, WORLD_SAVE_DEBOUNCE_TICKS);
         } catch (RuntimeException error) {
-            VideoPlayerMain.LOGGER.error("Failed to schedule VideoPlayer world save for {}", dim, error);
+            VideoPlayerMain.LOGGER.error("Failed to schedule CloudVideo world save for {}", dim, error);
             return;
         }
         scheduled.set(task);
@@ -508,7 +508,7 @@ public final class DataHolder {
         try {
             submitWorldSaveLocked(dim, true);
         } catch (RuntimeException error) {
-            VideoPlayerMain.LOGGER.error("Failed to capture final VideoPlayer world save for {}", dim, error);
+            VideoPlayerMain.LOGGER.error("Failed to capture final CloudVideo world save for {}", dim, error);
         }
     }
 
@@ -620,12 +620,12 @@ public final class DataHolder {
                 try {
                     scheduleWorldSaveRetryLocked(snapshot);
                 } catch (RuntimeException retryError) {
-                    VideoPlayerMain.LOGGER.error("Failed to schedule VideoPlayer world retry for {}", snapshot.dimension(), retryError);
+                    VideoPlayerMain.LOGGER.error("Failed to schedule CloudVideo world retry for {}", snapshot.dimension(), retryError);
                 }
             }
         }
         VideoPlayerMain.LOGGER.error(
-                "Failed to persist VideoPlayer world {} to {}; changes remain queued for the next save",
+                "Failed to persist CloudVideo world {} to {}; changes remain queued for the next save",
                 snapshot.dimension(), snapshot.path(), error
         );
     }
@@ -644,7 +644,7 @@ public final class DataHolder {
                 try {
                     submitWorldSaveLocked(failed.dimension(), false, true);
                 } catch (RuntimeException error) {
-                    VideoPlayerMain.LOGGER.error("Failed to capture VideoPlayer world retry for {}", failed.dimension(), error);
+                    VideoPlayerMain.LOGGER.error("Failed to capture CloudVideo world retry for {}", failed.dimension(), error);
                 }
             }
         }, WORLD_SAVE_RETRY_TICKS);
@@ -691,20 +691,20 @@ public final class DataHolder {
                         }
                     }
                     if (System.nanoTime() >= deadline) {
-                        throw new IllegalStateException("Timed out acquiring VideoPlayer world lock " + lockPath);
+                        throw new IllegalStateException("Timed out acquiring CloudVideo world lock " + lockPath);
                     }
                     try {
                         Thread.sleep(FILE_LOCK_RETRY_MILLIS);
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
-                        throw new IllegalStateException("Interrupted while acquiring VideoPlayer world lock " + lockPath, interrupted);
+                        throw new IllegalStateException("Interrupted while acquiring CloudVideo world lock " + lockPath, interrupted);
                     }
                 }
             }
         } catch (RuntimeException error) {
             throw error;
         } catch (Exception error) {
-            throw new IllegalStateException("Failed to access VideoPlayer world file " + path, error);
+            throw new IllegalStateException("Failed to access CloudVideo world file " + path, error);
         }
     }
 
@@ -748,7 +748,7 @@ public final class DataHolder {
                 handshakeTokens.remove(uuid);
                 onlinePlayerIds.remove(uuid);
                 onlinePlayerNames.remove(uuid);
-                VideoPlayerMain.LOGGER.warn("Failed to start VideoPlayer tracking for {}", player.getName(), error);
+                VideoPlayerMain.LOGGER.warn("Failed to start CloudVideo tracking for {}", player.getName(), error);
                 return;
             }
             if (task == null || task == FoliaScheduler.TaskHandle.NONE) {
@@ -821,7 +821,7 @@ public final class DataHolder {
                     reloadHandshakeRequests.remove(uuid);
                 }
             }
-            VideoPlayerMain.LOGGER.warn("Failed to schedule VideoPlayer reload handshake for {}", player.getName(), error);
+            VideoPlayerMain.LOGGER.warn("Failed to schedule CloudVideo reload handshake for {}", player.getName(), error);
             return false;
         }
         if (task == null || task == FoliaScheduler.TaskHandle.NONE) {
@@ -1017,7 +1017,7 @@ public final class DataHolder {
     public static void sendTo(Player player, byte[] bytes) {
         if (player == null || bytes == null) return;
         if (bytes.length > VideoPackets.MAX_PAYLOAD_BYTES) {
-            VideoPlayerMain.LOGGER.warn("Dropped oversized VideoPlayer payload: {} bytes", bytes.length);
+            VideoPlayerMain.LOGGER.warn("Dropped oversized CloudVideo payload: {} bytes", bytes.length);
             return;
         }
         runForPlayer(player, () -> {
@@ -1031,7 +1031,7 @@ public final class DataHolder {
         if (uuid == null || bytes == null) return;
         if (!isOnlineTracked(uuid)) return;
         if (bytes.length > VideoPackets.MAX_PAYLOAD_BYTES) {
-            VideoPlayerMain.LOGGER.warn("Dropped oversized VideoPlayer payload: {} bytes", bytes.length);
+            VideoPlayerMain.LOGGER.warn("Dropped oversized CloudVideo payload: {} bytes", bytes.length);
             return;
         }
         runForPlayer(uuid, player -> {
@@ -1044,7 +1044,7 @@ public final class DataHolder {
     public static void sendToCurrentThread(Player player, byte[] bytes) {
         if (player == null || bytes == null || plugin == null || !plugin.isEnabled()) return;
         if (bytes.length > VideoPackets.MAX_PAYLOAD_BYTES) {
-            VideoPlayerMain.LOGGER.warn("Dropped oversized VideoPlayer payload: {} bytes", bytes.length);
+            VideoPlayerMain.LOGGER.warn("Dropped oversized CloudVideo payload: {} bytes", bytes.length);
             return;
         }
         if (player.isOnline()) {
@@ -1354,7 +1354,7 @@ public final class DataHolder {
             RecoveryResult recovery = recoverIncorrectLegacyMigration(path, root);
             return parseConfig(recovery.root(), recovery.recovered());
         } catch (Exception e) {
-            throw new IllegalStateException("Failed to read VideoPlayer world config " + path + "; original file was not modified", e);
+            throw new IllegalStateException("Failed to read CloudVideo world config " + path + "; original file was not modified", e);
         }
     }
 
@@ -1362,7 +1362,7 @@ public final class DataHolder {
         try {
             return parseConfig(JsonParser.parseString(serialized), false);
         } catch (Exception error) {
-            throw new IllegalStateException("Failed to restore queued VideoPlayer world config " + path, error);
+            throw new IllegalStateException("Failed to restore queued CloudVideo world config " + path, error);
         }
     }
 
@@ -1406,11 +1406,11 @@ public final class DataHolder {
             for (VideoScreen screen : area.screens) {
                 screen.ensureValidState();
                 if (screen.surface != ScreenSurface.SPHERE_360 && screen.vertices.size() < 3) {
-                    throw new IllegalArgumentException("VideoPlayer flat screen must contain at least three vertices");
+                    throw new IllegalArgumentException("CloudVideo flat screen must contain at least three vertices");
                 }
                 for (var vertex : screen.vertices) {
                     if (vertex == null || !finite(vertex.x, vertex.y, vertex.z)) {
-                        throw new IllegalArgumentException("VideoPlayer screen contains an invalid vertex");
+                        throw new IllegalArgumentException("CloudVideo screen contains an invalid vertex");
                     }
                 }
             }
@@ -1435,7 +1435,7 @@ public final class DataHolder {
         validateConfig(legacy);
         legacyConfigAreas.addAll(legacy.areas);
         VideoPlayerMain.LOGGER.info(
-                "Found {} legacy VideoPlayer areas with {} screens in plugin config.yml",
+                "Found {} legacy CloudVideo areas with {} screens in plugin config.yml",
                 migration.areas(), migration.screens()
         );
     }
@@ -1508,7 +1508,7 @@ public final class DataHolder {
         }
         try {
             writeString(snapshot.path(), snapshot.serialized());
-            VideoPlayerMain.LOGGER.info("Updated legacy VideoPlayer config areas; backup: {}", backup);
+            VideoPlayerMain.LOGGER.info("Updated legacy CloudVideo config areas; backup: {}", backup);
             return WorldSaveQueue.WriteOutcome.WRITTEN;
         } catch (Throwable error) {
             if (error instanceof IOException io) throw io;
@@ -1518,7 +1518,7 @@ public final class DataHolder {
     }
 
     private static void legacyConfigSaveFailed(WorldSaveQueue.Snapshot snapshot, Throwable error) {
-        VideoPlayerMain.LOGGER.error("Failed to update legacy VideoPlayer config.yml", error);
+        VideoPlayerMain.LOGGER.error("Failed to update legacy CloudVideo config.yml", error);
     }
 
     private static Path backup(Path path, String suffix) throws IOException {

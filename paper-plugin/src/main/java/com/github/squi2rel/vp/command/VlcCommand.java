@@ -20,7 +20,7 @@ public final class VlcCommand implements CommandExecutor, TabCompleter {
         if (args.length != 1 || !args[0].equalsIgnoreCase("joinmessage")) {
             sender.sendMessage(PaperTexts.text(VpTranslation.of(
                     "message.videoplayer.joinmessage_usage",
-                    "Usage: /videoplayer:vlc joinmessage"
+                    "Usage: /cloudvideo:vlc joinmessage"
             )).color(NamedTextColor.AQUA));
             return true;
         }
@@ -41,7 +41,7 @@ public final class VlcCommand implements CommandExecutor, TabCompleter {
         boolean enabled = ClientVersionTracker.toggleSubscription(player);
         sender.sendMessage(PaperTexts.text(VpTranslation.of(
                 enabled ? "message.videoplayer.joinmessage_enabled" : "message.videoplayer.joinmessage_disabled",
-                enabled ? "VideoPlayer join-version notifications enabled" : "VideoPlayer join-version notifications disabled"
+                enabled ? "CloudVideo join-version notifications enabled" : "CloudVideo join-version notifications disabled"
         )).color(enabled ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
         return true;
     }

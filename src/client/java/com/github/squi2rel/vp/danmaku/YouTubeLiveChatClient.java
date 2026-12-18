@@ -61,7 +61,7 @@ final class YouTubeLiveChatClient {
         Thread current = worker;
         if (current != null && current.isAlive()) return;
         stopped = false;
-        Thread created = new Thread(this::run, "VideoPlayer-youtube-live-chat");
+        Thread created = new Thread(this::run, "CloudVideo-youtube-live-chat");
         created.setDaemon(true);
         worker = created;
         created.start();

@@ -211,7 +211,7 @@ public class BiliLoginScreen extends Screen {
         DynamicTexture texture = null;
         boolean registered = false;
         try {
-            texture = new DynamicTexture(() -> "VideoPlayer Bilibili QR", image);
+            texture = new DynamicTexture(() -> "CloudVideo Bilibili QR", image);
             Minecraft.getInstance().getTextureManager().register(identifier, texture);
             registered = true;
             qrIdentifier = identifier;

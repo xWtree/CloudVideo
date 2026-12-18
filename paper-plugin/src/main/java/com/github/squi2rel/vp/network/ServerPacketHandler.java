@@ -27,6 +27,7 @@ import com.github.squi2rel.vp.video.NativeDependencyDiagnostics;
 import com.github.squi2rel.vp.video.OrderedPlayAdmissions;
 import com.github.squi2rel.vp.video.ScreenGeometry;
 import com.github.squi2rel.vp.video.ScreenMetadata;
+import com.github.squi2rel.vp.video.PlaybackMode;
 import com.github.squi2rel.vp.video.ScreenSurface;
 import com.github.squi2rel.vp.video.VideoArea;
 import com.github.squi2rel.vp.video.VideoAreaNames;
@@ -102,7 +103,7 @@ public class ServerPacketHandler {
                         sendTo(player, VideoPackets.protocolReject(VideoPlayerMain.version));
                         reject(player, VpTranslation.of(
                                 "error.videoplayer.protocol_mismatch",
-                                "VideoPlayer client version %s is not compatible with server %s",
+                                "CloudVideo client version %s is not compatible with server %s",
                                 VideoProtocol.displayVersion(remoteToken), VideoPlayerMain.version
                         ));
                     }
@@ -186,7 +187,7 @@ public class ServerPacketHandler {
                         if (state != null) {
                             reply.error(state == PaperNativeRuntime.State.UNAVAILABLE || state == PaperNativeRuntime.State.STOPPED
                                  ? nativeBackendUnavailableMessage(PaperNativeRuntime.currentError())
-                                 : VpTranslation.of("error.videoplayer.native_backend_initializing", "VideoPlayer server playback backend is still initializing; try again later"));
+                                 : VpTranslation.of("error.videoplayer.native_backend_initializing", "CloudVideo server playback backend is still initializing; try again later"));
                         } else {
                             reply.error(VpTranslation.of("message.videoplayer.source_unresolved", "Unable to resolve video source"));
                         }
@@ -283,11 +284,11 @@ public class ServerPacketHandler {
                 DataHolder.ensureWorldLoaded(player.getWorld());
                 String dim = DataHolder.worldKey(player.getWorld());
                 if (!DataHolder.worldConfigValid(dim)) {
-                    reply.error(VpTranslation.of("error.videoplayer.world_config_invalid", "The VideoPlayer configuration for this world is invalid and must be repaired before it can be modified"));
+                    reply.error(VpTranslation.of("error.videoplayer.world_config_invalid", "The CloudVideo configuration for this world is invalid and must be repaired before it can be modified"));
                     return;
                 }
                 if (!DataHolder.isWorldTrackingReady(dim)) {
-                    reply.error(VpTranslation.of("error.videoplayer.world_not_ready", "VideoPlayer has not finished loading this world"));
+                    reply.error(VpTranslation.of("error.videoplayer.world_not_ready", "CloudVideo has not finished loading this world"));
                     return;
                 }
                 if (!validAreaBounds(reply, p1, p2)) return;
@@ -296,7 +297,7 @@ public class ServerPacketHandler {
                 if (!requireCandidatePermission(player, reply, VideoPermissionAction.CREATE_AREA, context)) return;
                 HashMap<String, VideoArea> map = DataHolder.areas.get(dim);
                 if (map == null) {
-                    reply.error(VpTranslation.of("error.videoplayer.world_not_ready", "VideoPlayer has not finished loading this world"));
+                    reply.error(VpTranslation.of("error.videoplayer.world_not_ready", "CloudVideo has not finished loading this world"));
                     return;
                 }
                 if (map.size() >= VideoArea.MAX_AREAS_PER_WORLD) {
@@ -780,10 +781,10 @@ public class ServerPacketHandler {
                 throw error;
             }
             reply.error(VpTranslations.from(error, "error.videoplayer.request_failed", "Request failed: %s", errorMessage(error)));
-            LOGGER.warn("VideoPlayer request failed for {}", player.getName(), error);
+            LOGGER.warn("CloudVideo request failed for {}", player.getName(), error);
         } catch (Error error) {
             if (reply.decoding()) reply.abandon();
-            LOGGER.error("VideoPlayer request encountered an unrecoverable error for {}", player.getName(), error);
+            LOGGER.error("CloudVideo request encountered an unrecoverable error for {}", player.getName(), error);
             throw error;
         } finally {
             reply.finish();
@@ -1043,7 +1044,7 @@ public class ServerPacketHandler {
 
     private static boolean isUserMetadataOption(String key) {
         return switch (key) {
-            case "mute", "interactable", "autoSync", ScreenMetadata.KEY_DANMAKU_ENABLED,
+            case "mute", "interactable", "autoSync", ScreenMetadata.KEY_DANMAKU_ENABLED, ScreenMetadata.KEY_PLAYBACK_MODE,
                     ScreenMetadata.KEY_DEFAULT_VOLUME, ScreenMetadata.KEY_BILIBILI_QUALITY,
                     ScreenMetadata.KEY_YOUTUBE_QUALITY, ScreenMetadata.KEY_SHOW_IDLE_IMAGE -> true;
             default -> false;
@@ -1058,6 +1059,7 @@ public class ServerPacketHandler {
         switch (key) {
             case "mute", "interactable", "autoSync", "debug", ScreenMetadata.KEY_DANMAKU_ENABLED,
                     ScreenMetadata.KEY_SHOW_IDLE_IMAGE -> requireType(key, value, MetaType.BOOL);
+            case ScreenMetadata.KEY_PLAYBACK_MODE -> PlaybackMode.validate(value);
             case ScreenMetadata.KEY_DEFAULT_VOLUME -> {
                 requireType(key, value, MetaType.INT);
                 int volume = value.intValue(-1);

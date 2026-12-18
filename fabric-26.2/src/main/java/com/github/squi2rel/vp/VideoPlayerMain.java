@@ -62,7 +62,7 @@ public class VideoPlayerMain implements ModInitializer {
             long receivedAt = System.currentTimeMillis();
             byte[] copy = p.data().clone();
             if (copy.length > VideoPackets.MAX_PAYLOAD_BYTES) {
-                c.player().connection.disconnect(Component.nullToEmpty("VideoPlayer payload is too large"));
+                c.player().connection.disconnect(Component.nullToEmpty("CloudVideo payload is too large"));
                 return;
             }
             c.server().execute(() -> {

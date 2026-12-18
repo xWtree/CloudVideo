@@ -152,7 +152,7 @@ public class MpvVideoBackend implements VideoBackend {
     @Override
     public void init() {
         CompletableFuture<Pointer> created = new CompletableFuture<>();
-        eventThread = new Thread(() -> eventLoop(created), "VideoPlayer-MPV");
+        eventThread = new Thread(() -> eventLoop(created), "CloudVideo-MPV");
         eventThread.setDaemon(true);
         eventThread.start();
 
@@ -176,7 +176,7 @@ public class MpvVideoBackend implements VideoBackend {
         }
         CompletableFuture<Void> rendererReady = new CompletableFuture<>();
         renderThreadStopped.set(false);
-        renderThread = new Thread(() -> renderLoop(rendererReady), "VideoPlayer-MPV-GL");
+        renderThread = new Thread(() -> renderLoop(rendererReady), "CloudVideo-MPV-GL");
         renderThread.setDaemon(true);
         renderThread.start();
         rendererReady.join();
@@ -371,14 +371,8 @@ public class MpvVideoBackend implements VideoBackend {
 
     void setScreenAudioFilter(int balance, ScreenAudio.Mode mode) {
         String filter = AUDIO_METER_FILTER;
+        if (mode.requiresMpv()) filter += ",lavfi=[" + mode.filter() + "]";
         if (balance != 0) filter += ",lavfi=[aformat=channel_layouts=stereo,stereotools=balance_out=" + (balance * 0.1875) + "]";
-        filter += switch (mode) {
-            case UNDERWATER -> ",lavfi=[lowpass=f=650]";
-            case DIALOGUE -> ",lavfi=[highpass=f=100,equalizer=f=2200:t=o:w=1.2:g=4]";
-            case BASS -> ",lavfi=[bass=f=90:g=5]";
-            case ROOM -> ",lavfi=[aecho=0.8:0.85:42|82:0.18|0.11]";
-            default -> "";
-        };
         String chain = filter;
         submit(ctx -> setString(ctx, "af", chain));
     }
@@ -736,7 +730,7 @@ public class MpvVideoBackend implements VideoBackend {
         try {
             // SDL 创建共享上下文时会切换当前上下文，离开前必须恢复游戏上下文。
             if (!SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1)) throw new IllegalStateException(SDL_GetError());
-            window = SDL_CreateWindow("VideoPlayer MPV", 1, 1, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+            window = SDL_CreateWindow("CloudVideo MPV", 1, 1, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
             if (window == NULL) throw new IllegalStateException(SDL_GetError());
             context = SDL_GL_CreateContext(window);
             if (context == NULL) throw new IllegalStateException(SDL_GetError());

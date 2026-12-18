@@ -154,7 +154,7 @@ public final class VideoCreationEditor {
     }
 
     public boolean active() {
-        return selecting || CLIENT.gui.screen() instanceof VideoManagementScreen || !points.isEmpty();
+        return selecting || (CLIENT.gui.screen() instanceof CloudVideoScreen menu && menu.editingAdvanced()) || !points.isEmpty();
     }
 
     public Component openKeyText() {
@@ -253,11 +253,6 @@ public final class VideoCreationEditor {
 
     public void openConfigScreen(ClientVideoScreen selectedScreen) {
         CLIENT.gui.setScreen(new CloudVideoScreen(this, selectedScreen));
-    }
-
-    void openBuildConfigScreen(ClientVideoScreen selectedScreen) {
-        ensureDefaults();
-        CLIENT.gui.setScreen(new VideoManagementScreen(this, selectedScreen, true));
     }
 
     public void beginSelection(Draft updated) {

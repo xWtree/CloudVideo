@@ -18,7 +18,7 @@ public final class VideoProtocol {
         String token = (supportsAreaDisplayNames(release) ? "2.0.21" : wireRelease(release)) + "|" + WIRE_REVISION;
         int length = token.getBytes(StandardCharsets.UTF_8).length;
         if (length > MAX_TOKEN_BYTES) {
-            throw new IllegalArgumentException("VideoPlayer protocol token exceeds " + MAX_TOKEN_BYTES + " UTF-8 bytes");
+            throw new IllegalArgumentException("CloudVideo protocol token exceeds " + MAX_TOKEN_BYTES + " UTF-8 bytes");
         }
         return token;
     }
@@ -65,7 +65,7 @@ public final class VideoProtocol {
     public static boolean supportsAreaDisplayNames(String token) {
         String release = releaseVersion(token);
         return switch (release) {
-            case "2.0.21", "2.0.22", "2.0.23", "2.0.24", "2.0.25", "2.0.26", "2.0.27" -> true;
+            case "2.0.21", "2.0.22", "2.0.23", "2.0.24", "2.0.25", "2.0.26", "2.0.27", "2.0.28", "2.0.29", "2.0.30", "2.0.31", "2.0.32", "2.0.33", "2.0.34" -> true;
             default -> false;
         };
     }
@@ -98,7 +98,7 @@ public final class VideoProtocol {
     private static String wireRelease(String release) {
         // CloudVideo 界面改版沿用 2.0.11 握手和数据包。
         return switch (release) {
-            case "2.0.12", "2.0.13", "2.0.14", "2.0.15", "2.0.16", "2.0.17", "2.0.18", "2.0.19", "2.0.20", "2.0.21", "2.0.22", "2.0.23", "2.0.24", "2.0.25", "2.0.26", "2.0.27" -> "2.0.11";
+            case "2.0.12", "2.0.13", "2.0.14", "2.0.15", "2.0.16", "2.0.17", "2.0.18", "2.0.19", "2.0.20", "2.0.21", "2.0.22", "2.0.23", "2.0.24", "2.0.25", "2.0.26", "2.0.27", "2.0.28", "2.0.29", "2.0.30", "2.0.31", "2.0.32", "2.0.33", "2.0.34" -> "2.0.11";
             // B站服务端修复没有数据包变更，继续声明 2.0.8 协议。
             case "2.0.9", "2.0.10" -> "2.0.8";
             default -> release;

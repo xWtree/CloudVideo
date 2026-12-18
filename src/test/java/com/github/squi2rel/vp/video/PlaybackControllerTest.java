@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -36,6 +37,63 @@ class PlaybackControllerTest {
         assertSame(second, fixture.controller.currentInfo());
         assertEquals(1, fixture.queue.size());
         assertEquals(3, fixture.broadcaster.syncs);
+    }
+
+    @Test
+    void repeatsCurrentAndManualSkipStillAdvances() {
+        Fixture fixture = new Fixture();
+        VideoInfo first = info("A", "https://example.com/a.mp4", "");
+        VideoInfo second = info("B", "https://example.com/b.mp4", "");
+        fixture.mode(PlaybackMode.REPEAT_ONE);
+        fixture.add(first);
+        fixture.add(second);
+
+        fixture.listener("A").finish();
+        assertSame(first, fixture.controller.currentInfo());
+        assertEquals(List.of(first, second), fixture.queue.snapshot());
+
+        fixture.controller.skip();
+        assertSame(second, fixture.controller.currentInfo());
+        assertEquals(List.of(second), fixture.queue.snapshot());
+    }
+
+    @Test
+    void repeatQueueRotatesCompletedItems() {
+        Fixture fixture = new Fixture();
+        VideoInfo first = info("A", "https://example.com/a.mp4", "");
+        VideoInfo second = info("B", "https://example.com/b.mp4", "");
+        fixture.mode(PlaybackMode.REPEAT_ALL);
+        fixture.add(first);
+        fixture.add(second);
+
+        fixture.listener("A").finish();
+        assertSame(second, fixture.controller.currentInfo());
+        assertEquals(List.of(second, first), fixture.queue.snapshot());
+
+        fixture.listener("B").finish();
+        assertSame(first, fixture.controller.currentInfo());
+        assertEquals(List.of(first, second), fixture.queue.snapshot());
+    }
+
+    @Test
+    void shuffleOnlyDrawsFromTheRemainingQueue() {
+        Fixture fixture = new Fixture();
+        VideoInfo first = info("A", "https://example.com/a.mp4", "");
+        VideoInfo second = info("B", "https://example.com/b.mp4", "");
+        VideoInfo third = info("C", "https://example.com/c.mp4", "");
+        fixture.mode(PlaybackMode.SHUFFLE);
+        fixture.add(first);
+        fixture.add(second);
+        fixture.add(third);
+
+        fixture.listener("A").finish();
+        VideoInfo picked = fixture.controller.currentInfo();
+        assertTrue(picked == second || picked == third);
+        assertSame(picked, fixture.queue.peek());
+
+        fixture.listener(picked.name()).finish();
+        assertSame(picked == second ? third : second, fixture.controller.currentInfo());
+        assertEquals(1, fixture.queue.size());
     }
 
     @Test
@@ -258,6 +316,7 @@ class PlaybackControllerTest {
 
     private static final class Fixture {
         private final VideoArea area;
+        private final VideoScreen screen;
         private final PlaybackQueue queue;
         private final RecordingBroadcaster broadcaster;
         private final Map<String, FakeListener> listeners = new HashMap<>();
@@ -267,7 +326,7 @@ class PlaybackControllerTest {
             area = new VideoArea(new Vector3f(), new Vector3f(1), "area", "world");
             area.initServer();
             area.addPlayer(UUID.randomUUID());
-            VideoScreen screen = new VideoScreen(area, "screen", new Vector3f(), new Vector3f(1, 0, 0),
+            screen = new VideoScreen(area, "screen", new Vector3f(), new Vector3f(1, 0, 0),
                     new Vector3f(1, 1, 0), new Vector3f(0, 1, 0), "");
             area.addScreen(screen);
             queue = new PlaybackQueue(screen);
@@ -286,6 +345,10 @@ class PlaybackControllerTest {
                     Runnable::run,
                     (command, delay) -> command.run()
             );
+        }
+
+        private void mode(PlaybackMode mode) {
+            screen.metadata.set(ScreenMetadata.KEY_PLAYBACK_MODE, MetaValue.ofString(mode.name()));
         }
 
         private void add(VideoInfo info) {

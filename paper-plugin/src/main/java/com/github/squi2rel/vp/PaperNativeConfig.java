@@ -73,7 +73,7 @@ final class PaperNativeConfig {
         YouTubeProvider.configureMissingYtdlHandler(this::ensureYtdlForResolution);
         validateYtdlPath();
         StreamListener.resetLoadState();
-        VideoPlayerMain.LOGGER.info("VideoPlayer native backend={} platform={} dataDir={}",
+        VideoPlayerMain.LOGGER.info("CloudVideo native backend={} platform={} dataDir={}",
                 backend, platform, System.getProperty("videoplayer.configDir", ""));
     }
 
@@ -174,17 +174,17 @@ final class PaperNativeConfig {
             return;
         }
 
-        VideoPlayerMain.LOGGER.info("Downloading VideoPlayer native package {} {}", backend, platform);
+        VideoPlayerMain.LOGGER.info("Downloading CloudVideo native package {} {}", backend, platform);
         NativePackageManager.DownloadResult result = NativePackageManager.downloadAndInstall(
                 backend, platform, sources, downloadProxy, null, active
         );
         if (!active.getAsBoolean()) return;
         if (result.success()) {
-            VideoPlayerMain.LOGGER.info("Installed VideoPlayer native package {} {} from {}", backend, platform, result.sourceName());
+            VideoPlayerMain.LOGGER.info("Installed CloudVideo native package {} {} from {}", backend, platform, result.sourceName());
             return;
         }
 
-        VideoPlayerMain.LOGGER.warn("Failed to download VideoPlayer native package {} {}; trying system libraries: {}",
+        VideoPlayerMain.LOGGER.warn("Failed to download CloudVideo native package {} {}; trying system libraries: {}",
                 backend, platform, message(result.message()), result.error());
     }
 

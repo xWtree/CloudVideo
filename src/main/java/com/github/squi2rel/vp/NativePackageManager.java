@@ -256,8 +256,13 @@ public final class NativePackageManager {
                 Path zip = download(http, temporaryDownloadName(normalizedBackend, normalizedPlatform, ".zip.tmp"), source,
                         i, usableSources.size(), listener, active, proxyConfigured);
                 checkActive(active);
+                long downloadedBytes = Files.size(zip);
+                notify(listener, new DownloadProgress(i + 1, usableSources.size(), downloadedBytes, downloadedBytes,
+                        sourceName, VpTranslation.of("message.videoplayer.native.verifying", "Verifying download")));
                 verify(source, zip, active);
                 checkActive(active);
+                notify(listener, new DownloadProgress(i + 1, usableSources.size(), downloadedBytes, downloadedBytes,
+                        sourceName, VpTranslation.of("message.videoplayer.native.installing", "Installing")));
                 installZip(normalizedBackend, normalizedPlatform, zip, active);
                 VpTranslation complete = VpTranslation.of("message.videoplayer.native.install_complete_source",
                         "安装完成，来源：%s", sourceName);
@@ -354,8 +359,13 @@ public final class NativePackageManager {
                 Path downloaded = download(http, temporaryDownloadName(name, platform, ".tmp"), source,
                         i, usableSources.size(), listener, guard, proxyConfigured);
                 checkActive(guard);
+                long downloadedBytes = Files.size(downloaded);
+                notify(listener, new DownloadProgress(i + 1, usableSources.size(), downloadedBytes, downloadedBytes,
+                        selectedSource, VpTranslation.of("message.videoplayer.native.verifying", "Verifying download")));
                 verify(source, downloaded, guard);
                 checkActive(guard);
+                notify(listener, new DownloadProgress(i + 1, usableSources.size(), downloadedBytes, downloadedBytes,
+                        selectedSource, VpTranslation.of("message.videoplayer.native.installing", "Installing")));
                 installFile(downloaded, destination, executable, validator, guard);
                 VpTranslation complete = VpTranslation.of("message.videoplayer.native.install_complete_source",
                         "安装完成，来源：%s", selectedSource);
@@ -750,7 +760,7 @@ public final class NativePackageManager {
             for (int redirect = 0; ; redirect++) {
                 HttpRequest request = HttpRequest.newBuilder(uri)
                         .timeout(Duration.ofMinutes(5))
-                        .header("User-Agent", "VideoPlayer/" + VideoPlayerMain.version)
+                        .header("User-Agent", "CloudVideo/" + VideoPlayerMain.version)
                         .GET()
                         .build();
                 HttpResponse<InputStream> response = awaitDownloadFuture(
@@ -890,7 +900,7 @@ public final class NativePackageManager {
 
     private static ExecutorService newDownloadReadExecutor() {
         return Executors.newCachedThreadPool(task -> {
-            Thread thread = new Thread(task, "VideoPlayer-native-download-read");
+            Thread thread = new Thread(task, "CloudVideo-native-download-read");
             thread.setDaemon(true);
             thread.setContextClassLoader(ClassLoader.getPlatformClassLoader());
             return thread;
@@ -1190,7 +1200,7 @@ public final class NativePackageManager {
     private static String nativeCompatibilityVersion(String version) {
         // 界面迭代沿用 2.0.12 的本地运行库和校验记录。
         return switch (version) {
-            case "2.0.13", "2.0.14", "2.0.15", "2.0.16", "2.0.17", "2.0.18", "2.0.19", "2.0.20", "2.0.21", "2.0.22", "2.0.23", "2.0.24", "2.0.25", "2.0.26", "2.0.27" -> "2.0.12";
+            case "2.0.13", "2.0.14", "2.0.15", "2.0.16", "2.0.17", "2.0.18", "2.0.19", "2.0.20", "2.0.21", "2.0.22", "2.0.23", "2.0.24", "2.0.25", "2.0.26", "2.0.27", "2.0.28", "2.0.29", "2.0.30", "2.0.31", "2.0.32", "2.0.33", "2.0.34" -> "2.0.12";
             default -> version;
         };
     }

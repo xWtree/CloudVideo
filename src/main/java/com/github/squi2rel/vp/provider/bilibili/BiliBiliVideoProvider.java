@@ -202,7 +202,7 @@ public class BiliBiliVideoProvider extends BiliBiliProvider implements AutoClose
             if (remaining < 1L) throw new TimeoutException("Bilibili resolution deadline exceeded");
             timeoutMillis = Math.min(timeoutMillis, remaining);
         }
-        CompletableFuture<HttpResponse<String>> pending = client.sendAsync(request, ignored -> new BiliBiliResponseBody());
+        CompletableFuture<HttpResponse<String>> pending = client.sendAsync(request, ignored -> BiliBiliResponseBody.create());
         HttpResponse<String> response;
         try {
             // 此方法只在受限 Async 解析任务中调用，绝不在区域线程等待网络。

@@ -4,10 +4,15 @@ import org.bukkit.command.Command;
 import org.bukkit.command.PluginIdentifiableCommand;
 import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,7 +23,7 @@ import static org.mockito.Mockito.withSettings;
 class VideoPlayerPaperPluginCommandTest {
     @Test
     void restoresMappingsRemovedByAPluginReload() {
-        Plugin plugin = plugin("VideoPlayer");
+        Plugin plugin = plugin("CloudVideo");
         Command vlc = mock(Command.class);
         Command version = mock(Command.class);
         Command staleVlc = pluginCommand("VideoPlayer");
@@ -35,14 +40,16 @@ class VideoPlayerPaperPluginCommandTest {
 
         assertFalse(commands.containsKey("vlc"));
         assertSame(vlc, commands.get("videoplayer:vlc"));
+        assertSame(vlc, commands.get("cloudvideo:vlc"));
         assertSame(version, commands.get("vlcversion"));
         assertSame(version, commands.get("videoplayer:vlcversion"));
+        assertSame(version, commands.get("cloudvideo:vlcversion"));
         assertSame(other, commands.get("other:vlc"));
     }
 
     @Test
     void preservesAnotherPluginsBareVersionCommand() {
-        Plugin plugin = plugin("VideoPlayer");
+        Plugin plugin = plugin("CloudVideo");
         Command vlc = mock(Command.class);
         Command version = mock(Command.class);
         Command otherVersion = pluginCommand("OtherPlugin");
@@ -53,6 +60,36 @@ class VideoPlayerPaperPluginCommandTest {
 
         assertSame(otherVersion, commands.get("vlcversion"));
         assertSame(version, commands.get("videoplayer:vlcversion"));
+        assertSame(version, commands.get("cloudvideo:vlcversion"));
+    }
+
+    @Test
+    void migratesExistingVideoPlayerDataBeforeCreatingDefaults(@TempDir Path plugins) throws IOException {
+        Path previous = Files.createDirectory(plugins.resolve("VideoPlayer"));
+        Path current = Files.createDirectory(plugins.resolve("CloudVideo"));
+        Files.writeString(previous.resolve("config.yml"), "updates:\n  enabled: false\n");
+        Path cache = Files.createDirectory(previous.resolve("native"));
+        Files.writeString(cache.resolve("state.txt"), "existing dependency");
+
+        VideoPlayerPaperPlugin.migrateDataFolder(current);
+        VideoPlayerPaperPlugin.migrateDataFolder(current);
+
+        assertFalse(Files.exists(previous));
+        assertEquals("updates:\n  enabled: false\n", Files.readString(current.resolve("config.yml")));
+        assertEquals("existing dependency", Files.readString(current.resolve("native/state.txt")));
+    }
+
+    @Test
+    void preservesBothFoldersIfCloudVideoAlreadyHasData(@TempDir Path plugins) throws IOException {
+        Path previous = Files.createDirectory(plugins.resolve("VideoPlayer"));
+        Path current = Files.createDirectory(plugins.resolve("CloudVideo"));
+        Files.writeString(previous.resolve("config.yml"), "old");
+        Files.writeString(current.resolve("config.yml"), "current");
+
+        VideoPlayerPaperPlugin.migrateDataFolder(current);
+
+        assertEquals("old", Files.readString(previous.resolve("config.yml")));
+        assertEquals("current", Files.readString(current.resolve("config.yml")));
     }
 
     private static Plugin plugin(String name) {

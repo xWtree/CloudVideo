@@ -32,7 +32,7 @@ public class VideoMappingScreen extends Screen implements ServerStateScreen {
     private static final int TOP_HEIGHT = 38;
     private static final int BOTTOM_HEIGHT = 34;
     private static final int CONTROL_HEIGHT = 18;
-    private static final VpUiTheme THEME = VpUiTheme.classic();
+    private static final VpUiTheme THEME = CloudVideoSkin.panelTheme();
     private static final int OUTLINE_COLOR = THEME.accentColor();
     private static final int PREVIEW_OUTLINE_COLOR = THEME.accentColor();
     private static final int TRIANGLE_GUIDE_COLOR = VpUiRenderer.withAlpha(THEME.accentColor(), 0x99);
@@ -109,13 +109,14 @@ public class VideoMappingScreen extends Screen implements ServerStateScreen {
     @Override
     public void onClose() {
         saveIfDirty();
-        minecraft.gui.setScreen(parent);
+        if (parent instanceof CloudVideoScreen menu) menu.closeEditorTool();
+        else minecraft.gui.setScreen(parent);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         computeLayout();
-        extractBackground(context, mouseX, mouseY, delta);
+        if (!(parent instanceof CloudVideoScreen)) extractBackground(context, mouseX, mouseY, delta);
         drawChrome(context);
         super.extractRenderState(context, mouseX, mouseY, delta);
         drawCenteredLabel(context, title, width / 2, 18, THEME.primaryTextColor());

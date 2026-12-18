@@ -2,13 +2,13 @@ package com.github.squi2rel.vp.update;
 
 import com.github.squi2rel.vp.FoliaScheduler;
 import com.github.squi2rel.vp.VideoPlayerMain;
+import com.github.squi2rel.vp.provider.LimitedUtf8ResponseBody;
 import com.google.gson.JsonParser;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
@@ -43,8 +43,7 @@ public final class ReleaseUpdateChecker implements AutoCloseable {
                 .header("Accept", "application/vnd.github+json")
                 .header("User-Agent", "CloudVideo-UpdateChecker")
                 .build();
-        var pending = client.sendAsync(query, ignored -> HttpResponse.BodySubscribers.limiting(
-                HttpResponse.BodySubscribers.ofString(StandardCharsets.UTF_8), 512 * 1024));
+        var pending = client.sendAsync(query, ignored -> new LimitedUtf8ResponseBody(512 * 1024));
         request = pending;
         pending.whenCompleteAsync((response, error) -> handle(pending, response, error));
     }

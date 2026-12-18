@@ -41,7 +41,7 @@ public class VlcDecoder {
     private final Pointer eventManager;
     private volatile Thread controlThread;
     private final ExecutorService controlExecutor = Executors.newSingleThreadExecutor(r -> {
-        Thread thread = new Thread(r, "VideoPlayer-VLC-control");
+        Thread thread = new Thread(r, "CloudVideo-VLC-control");
         thread.setDaemon(true);
         controlThread = thread;
         return thread;

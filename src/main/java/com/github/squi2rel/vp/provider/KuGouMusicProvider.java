@@ -7,8 +7,6 @@ import com.google.gson.JsonParser;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -42,8 +40,7 @@ public final class KuGouMusicProvider implements IVideoProvider {
         var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10))
                 .header("User-Agent", "Mozilla/5.0").header("Referer", "https://www.kugou.com/").build();
         var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
-        var response = client.sendAsync(request, ignored -> HttpResponse.BodySubscribers.limiting(
-                HttpResponse.BodySubscribers.ofString(StandardCharsets.UTF_8), 256 * 1024));
+        var response = client.sendAsync(request, ignored -> new LimitedUtf8ResponseBody(256 * 1024));
         var result = response.thenApply(reply -> {
             if (reply.statusCode() != 200) throw new IllegalStateException("KuGou HTTP " + reply.statusCode());
             var data = JsonParser.parseString(reply.body()).getAsJsonObject();

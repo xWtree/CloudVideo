@@ -14,7 +14,7 @@ public final class VideoPlayerCommandHelp {
             entry("brightness", "<brightness: 0..100>", "Set the local screen brightness.", "The value is a percentage and is persisted in the client configuration."),
             entry("backend", "[vlc|mpv]", "Select the playback backend or show the current backend.", "Only newly started videos use the selected backend. MPV requires its native runtime."),
             entry("audio", "[stereo|auto]", "Select the audio channel mode or show its configured and active values.", "stereo downmixes multichannel audio for two-channel output. auto lets the playback backend and system choose the output layout. Changes are saved locally and require a Minecraft restart to take effect."),
-            entry("boot", "", "Open the VideoPlayer setup guide.", "Use this to install or repair native VLC/MPV runtimes and configure network options."),
+            entry("boot", "", "Open the CloudVideo setup guide.", "Use this to install or repair native VLC/MPV runtimes and configure network options."),
             entry("biliAuth", "login|set <cookie>|clear|status", "Manage the local Bilibili login cookie.", "login opens QR login. set expects one browser Cookie header such as SESSDATA=value; bili_jct=value; buvid3=value; buvid4=value. Do not paste a Netscape cookie file or include a Cookie: prefix. SESSDATA and bili_jct are the important account fields; buvid3 and buvid4 are optional."),
             entry("youtubeAuth", "login|clear|status", "Manage local YouTube authentication.", "login opens the YouTube authentication screen. Configure either a Netscape cookies.txt file exported from your browser or a yt-dlp browser profile such as chrome:Default. A raw Cookie header is not accepted. When both are set, cookies.txt takes priority. The setting is local and used by yt-dlp for age-restricted videos, account access, and live streams. youtube-auth is an alias."),
             entry("danmaku", "", "Toggle Bilibili danmaku rendering.", "Requires a server connection. The setting applies to the local client."),
@@ -28,7 +28,7 @@ public final class VideoPlayerCommandHelp {
             entry("stop", "", "Stop playback on the current screen locally.", "Requires a current screen inside a loaded video area."),
             entry("setmeta", "<area> <screen> ...", "Set, read, or remove screen metadata.", "The area and screen must be loaded. Built-in keys and custom metadata are subject to server validation and permissions."),
             entry("scale", "stretch|auto|set <scaleX: 0.0625..16> <scaleY: 0.0625..16>", "Change the scale of the screen being looked at.", "Requires looking at an interactable screen. set accepts values from 1/16 to 16."),
-            entry("help", "[subcommand]", "Show command help.", "Use /videoplayer help <subcommand> for usage, ranges, and prerequisites. /vlc remains a compatible alias.")
+            entry("help", "[subcommand]", "Show command help.", "Use /cloudvideo help <subcommand> for usage, ranges, and prerequisites. /vlc remains a compatible alias.")
     );
 
     private VideoPlayerCommandHelp() {

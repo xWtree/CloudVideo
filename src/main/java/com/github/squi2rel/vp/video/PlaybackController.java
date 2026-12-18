@@ -281,6 +281,7 @@ public class PlaybackController {
     private void playbackStopped(PlaybackRequest request, ResolvedPlayback resolved, long generation) {
         if (!lifecycleCurrent()) return;
         if (generation != playbackGeneration || listener != resolved.listener) return;
+        boolean repeatable = currentInfo != null && currentInfo.seekable();
         PendingFailure failure = pendingFailure;
         boolean failed = failure != null && failure.generation == generation && failure.listener == resolved.listener;
         pendingFailure = null;
@@ -293,9 +294,10 @@ public class PlaybackController {
             failRequest(request, failure.reason);
             return;
         }
-        if (!request.idle) {
+        if (!request.idle && matchesQueuedRequest(request)) {
             screen.clearPlaybackResumeProgress();
-            removeQueuedRequest(request);
+            PlaybackMode mode = PlaybackMode.read(screen.metadata);
+            queue.advance(mode == PlaybackMode.REPEAT_ALL && !repeatable ? PlaybackMode.SEQUENTIAL : mode, repeatable);
         }
         broadcaster.syncPlaylist();
         playNext();
@@ -393,10 +395,11 @@ public class PlaybackController {
     }
 
     private void removeQueuedRequest(PlaybackRequest request) {
-        VideoInfo head = queue.peek();
-        if (head == request.info || Objects.equals(head, request.info)) {
-            queue.poll();
-        }
+        if (matchesQueuedRequest(request)) queue.poll();
+    }
+
+    private boolean matchesQueuedRequest(PlaybackRequest request) {
+        return Objects.equals(queue.peek(), request.info);
     }
 
     private PlaybackRequest nextRequest(PlaybackSettings settings) {
@@ -487,7 +490,7 @@ public class PlaybackController {
         }
         if (!skipIdle) {
             screen.clearPlaybackResumeProgress();
-            queue.poll();
+            queue.advance(PlaybackMode.read(screen.metadata), false);
         }
         playNext();
         broadcaster.syncPlaylist();

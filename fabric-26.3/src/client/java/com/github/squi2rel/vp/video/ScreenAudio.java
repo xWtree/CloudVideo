@@ -6,7 +6,46 @@ import net.minecraft.client.Minecraft;
 /** 在客户端按屏幕位置计算音量与声像。 */
 public final class ScreenAudio {
     public enum Mode {
-        SCREEN, STEREO, UNDERWATER, DIALOGUE, BASS, ROOM;
+        SCREEN("3d", "3D", ""),
+        STEREO("2d", "2D", ""),
+        UNDERWATER("underwater", "Underwater", "lowpass=f=650"),
+        DIALOGUE("dialogue", "Dialogue boost", "highpass=f=100,equalizer=f=2200:t=o:w=1.2:g=4"),
+        BASS("bass", "Bass boost", "bass=f=90:g=5"),
+        ROOM("room", "Small room", "aecho=0.8:0.85:42|82:0.18|0.11"),
+        TREBLE("treble", "Treble boost", "treble=f=4500:g=4"),
+        SOFT("soft", "Soft", "highpass=f=45,lowpass=f=5500,treble=f=3500:g=-3"),
+        RADIO("radio", "Radio", "highpass=f=250,lowpass=f=3800,acompressor=threshold=0.125:ratio=3"),
+        TELEPHONE("telephone", "Telephone", "highpass=f=350,lowpass=f=2700"),
+        THEATER("theater", "Theater", "aecho=0.8:0.82:75|150|225:0.20|0.11|0.05"),
+        ECHO("echo", "Echo", "aecho=0.8:0.85:180|360:0.28|0.11"),
+        NIGHT("night", "Night mode", "acompressor=threshold=0.10:ratio=4:attack=10:release=200"),
+        MONO("mono", "Mono", "aformat=channel_layouts=stereo,pan=stereo|FL=0.5*FL+0.5*FR|FR=0.5*FL+0.5*FR");
+
+        private final String label;
+        private final String englishLabel;
+        private final String filter;
+
+        Mode(String label, String englishLabel, String filter) {
+            this.label = label;
+            this.englishLabel = englishLabel;
+            this.filter = filter;
+        }
+
+        public boolean requiresMpv() {
+            return !filter.isEmpty();
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public String englishLabel() {
+            return englishLabel;
+        }
+
+        String filter() {
+            return filter;
+        }
 
         public static Mode from(String name) {
             if (name == null) return SCREEN;

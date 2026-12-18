@@ -25,7 +25,7 @@ class VideoConfigValidatorIdlePlayTest {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> VideoConfigValidator.validateArea(area));
 
-        assertEquals("VideoPlayer IdlePlay configuration exceeds protocol limits", error.getMessage());
+        assertEquals("CloudVideo IdlePlay configuration exceeds protocol limits", error.getMessage());
         assertEquals(25, screen.idlePlayEntries.size());
     }
 
@@ -40,7 +40,7 @@ class VideoConfigValidatorIdlePlayTest {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> VideoConfigValidator.validateArea(area));
 
-        assertEquals("VideoPlayer IdlePlay configuration exceeds protocol limits", error.getMessage());
+        assertEquals("CloudVideo IdlePlay configuration exceeds protocol limits", error.getMessage());
         assertEquals(VideoScreen.MAX_IDLE_PLAY_ITEMS + 1, screen.idlePlayEntries.size());
     }
 
@@ -53,7 +53,7 @@ class VideoConfigValidatorIdlePlayTest {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> VideoConfigValidator.validateArea(area));
 
-        assertEquals("VideoPlayer IdlePlay configuration exceeds protocol limits", error.getMessage());
+        assertEquals("CloudVideo IdlePlay configuration exceeds protocol limits", error.getMessage());
         assertEquals(1, screen.idlePlayEntries.size());
     }
 

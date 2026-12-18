@@ -22,10 +22,10 @@ final class LegacyConfigMigrator {
     }
 
     static Result migrate(JsonElement input) {
-        if (input == null || input.isJsonNull()) throw new JsonParseException("VideoPlayer config is empty");
+        if (input == null || input.isJsonNull()) throw new JsonParseException("CloudVideo config is empty");
         boolean legacyRoot = input.isJsonArray();
         if (!legacyRoot && !input.isJsonObject()) {
-            throw new JsonParseException("VideoPlayer config root must be an object or an area array");
+            throw new JsonParseException("CloudVideo config root must be an object or an area array");
         }
 
         JsonObject root = legacyRoot ? new JsonObject() : input.getAsJsonObject().deepCopy();
@@ -39,13 +39,13 @@ final class LegacyConfigMigrator {
             root.addProperty("dataVersion", DATA_VERSION);
             return new Result(root, legacyRoot || version < DATA_VERSION, 0, 0);
         }
-        if (!areasElement.isJsonArray()) throw new JsonParseException("VideoPlayer areas must be an array");
+        if (!areasElement.isJsonArray()) throw new JsonParseException("CloudVideo areas must be an array");
 
         boolean changed = legacyRoot || version < DATA_VERSION;
         int areaCount = 0;
         int screenCount = 0;
         for (JsonElement areaElement : areasElement.getAsJsonArray()) {
-            if (!areaElement.isJsonObject()) throw new JsonParseException("VideoPlayer area must be an object");
+            if (!areaElement.isJsonObject()) throw new JsonParseException("CloudVideo area must be an object");
             areaCount++;
             JsonObject area = areaElement.getAsJsonObject();
             JsonElement screensElement = area.get("screens");
@@ -54,9 +54,9 @@ final class LegacyConfigMigrator {
                 changed = true;
                 continue;
             }
-            if (!screensElement.isJsonArray()) throw new JsonParseException("VideoPlayer screens must be an array");
+            if (!screensElement.isJsonArray()) throw new JsonParseException("CloudVideo screens must be an array");
             for (JsonElement screenElement : screensElement.getAsJsonArray()) {
-                if (!screenElement.isJsonObject()) throw new JsonParseException("VideoPlayer screen must be an object");
+                if (!screenElement.isJsonObject()) throw new JsonParseException("CloudVideo screen must be an object");
                 screenCount++;
                 changed |= migrateScreen(screenElement.getAsJsonObject());
             }

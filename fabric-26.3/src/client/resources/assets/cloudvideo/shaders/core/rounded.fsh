@@ -33,5 +33,9 @@ void main() {
     float distance = length(max(edge, 0.0)) + min(max(edge.x, edge.y), 0.0) - radius;
     float coverage = 1.0 - smoothstep(-0.75, 0.75, distance);
     fragColor = texture(Sampler0, texCoord0) * vertexColor * ColorModulator;
+#ifdef PREVIEW_LIGHT
+    float glow = 1.0 - smoothstep(0.08, 0.9, length(texCoord0 * vec2(0.9, 1.0) - vec2(0.16, 0.24)));
+    fragColor.rgb = mix(fragColor.rgb, vec3(0.19, 0.26, 0.39), glow * 0.78);
+#endif
     fragColor.a *= coverage;
 }

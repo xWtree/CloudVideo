@@ -41,7 +41,7 @@ final class BiliLiveDanmakuClient {
     private static final int MAX_DECOMPRESSED_BYTES = 2 * 1024 * 1024;
     private static final int MAX_COMPRESSION_DEPTH = 4;
     private static final ScheduledExecutorService EXECUTOR = Executors.newScheduledThreadPool(2, runnable -> {
-        Thread thread = new Thread(runnable, "VideoPlayer-bili-live-danmaku");
+        Thread thread = new Thread(runnable, "CloudVideo-bili-live-danmaku");
         thread.setDaemon(true);
         return thread;
     });

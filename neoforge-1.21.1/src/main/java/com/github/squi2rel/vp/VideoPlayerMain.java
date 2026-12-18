@@ -70,7 +70,7 @@ public final class VideoPlayerMain {
             long receivedAt = System.currentTimeMillis();
             byte[] copy = payload.data().clone();
             if (copy.length > VideoPackets.MAX_PAYLOAD_BYTES) {
-                context.disconnect(Component.literal("VideoPlayer payload is too large"));
+                context.disconnect(Component.literal("CloudVideo payload is too large"));
                 return;
             }
             context.enqueueWork(() -> {
@@ -78,7 +78,7 @@ public final class VideoPlayerMain {
                 try {
                     ServerPacketHandler.handle(player, buf, receivedAt);
                 } catch (Exception exception) {
-                    LOGGER.error("Failed to handle VideoPlayer packet", exception);
+                    LOGGER.error("Failed to handle CloudVideo packet", exception);
                     context.disconnect(Component.literal(exception.toString()));
                 } finally {
                     buf.release();
@@ -129,7 +129,7 @@ public final class VideoPlayerMain {
     }
 
     private static Thread newDaemon(Runnable task) {
-        Thread thread = new Thread(task, "VideoPlayer-Scheduler");
+        Thread thread = new Thread(task, "CloudVideo-Scheduler");
         thread.setDaemon(true);
         return thread;
     }

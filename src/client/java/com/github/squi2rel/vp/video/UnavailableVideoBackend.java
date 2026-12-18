@@ -35,7 +35,7 @@ final class UnavailableVideoBackend implements VideoBackend {
         if (player != null) {
             player.displayClientMessage(VpTexts.tr(
                     "error.videoplayer.local_backend_unavailable",
-                    "Neither local MPV nor VLC is available. Open /videoplayer boot to install or repair a video runtime."
+                    "Neither local MPV nor VLC is available. Open /cloudvideo boot to install or repair a video runtime."
             ).withStyle(ChatFormatting.RED), false);
         }
     }

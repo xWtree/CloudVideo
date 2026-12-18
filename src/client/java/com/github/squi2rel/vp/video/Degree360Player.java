@@ -97,7 +97,7 @@ public final class Degree360Player {
             appendSphereStrip(buffer, vertices, latSegments, lonSegments, key.stereo3d, key.rightEye, key.u1(), key.u2());
             try (MeshData built = buffer.buildOrThrow()) {
                 GpuBuffer vertexBuffer = RenderSystem.getDevice().createBuffer(
-                        () -> "VideoPlayer 360 sphere mesh",
+                        () -> "CloudVideo 360 sphere mesh",
                         GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST,
                         built.vertexBuffer()
                 );

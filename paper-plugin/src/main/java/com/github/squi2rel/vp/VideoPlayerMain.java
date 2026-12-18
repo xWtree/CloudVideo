@@ -26,7 +26,7 @@ public final class VideoPlayerMain {
     }
 
     private static Thread newDaemon(Runnable task) {
-        Thread thread = new Thread(task, "VideoPlayer-scheduler");
+        Thread thread = new Thread(task, "CloudVideo-scheduler");
         thread.setDaemon(true);
         return thread;
     }

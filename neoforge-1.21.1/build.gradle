@@ -61,7 +61,7 @@ def portMainLine = { String line ->
 		.replace('PlayerLookup.all(current)', 'current.getPlayerList().getPlayers()')
 		.replace('player.createCommandSourceStack().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)', 'player.hasPermissions(2)')
 		.replace('ServerPlayNetworking.send(', 'PacketDistributor.sendToPlayer(')
-		.replace('Fabric VideoPlayer', 'NeoForge VideoPlayer')
+		.replace('Fabric CloudVideo', 'NeoForge CloudVideo')
 }
 def prepareNeoForgeMainSources = tasks.register('prepareNeoForgeMainSources', Sync) {
 	inputs.file('build.gradle')
@@ -101,7 +101,7 @@ def portClientLine = { String line ->
 		.replace('.getDeltaTracker()', '.getTimer()')
 		.replace('.setLineWidth(1.0f)', '')
 		.replace('data.getFloat(0)', '(float) data.value()')
-		.replace('new DynamicTexture(() -> "VideoPlayer Bilibili QR", image)', 'new DynamicTexture(image)')
+		.replace('new DynamicTexture(() -> "CloudVideo Bilibili QR", image)', 'new DynamicTexture(image)')
 	if (line.contains('.pose().translate(')) line = line.replaceAll('\\);$', ', 0);')
 	if (line.contains('.pose().scale(')) line = line.replaceAll('\\);$', ', 1);')
 	if (line.contains('.pose().rotate(')) line = line.replace('.pose().rotate(', '.pose().mulPose(new org.joml.Quaternionf().rotationZ(').replaceAll('\\);$', '));')

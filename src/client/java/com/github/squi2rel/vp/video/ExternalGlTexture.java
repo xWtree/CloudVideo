@@ -36,7 +36,7 @@ public final class ExternalGlTexture extends AbstractTexture {
         private WrappedTexture(int glId, int width, int height) {
             super(
                     GpuTexture.USAGE_TEXTURE_BINDING,
-                    "VideoPlayer external texture " + glId,
+                    "CloudVideo external texture " + glId,
                     TextureFormat.RGBA8,
                     Math.max(1, width),
                     Math.max(1, height),

@@ -25,7 +25,7 @@ public class VideoCreationScreen extends Screen {
     private Button confirmButton;
 
     public VideoCreationScreen(VideoCreationEditor editor) {
-        super(VpTexts.tr("screen.videoplayer.creation", "VideoPlayer Creation"));
+        super(VpTexts.tr("screen.videoplayer.creation", "CloudVideo Creation"));
         this.editor = editor;
         this.draft = editor.draft().copy();
     }

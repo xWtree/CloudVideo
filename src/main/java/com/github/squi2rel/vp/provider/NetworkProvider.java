@@ -41,7 +41,7 @@ public class NetworkProvider implements IVideoProvider {
         if (first == '/' || first == '\\' || first == '.' || path.charAt(1) == ':') return null;
         if (!MediaAddressPolicy.isSyntacticallyAllowed(path)) return null;
         StreamResolutionFuture future = new StreamResolutionFuture();
-        Thread worker = new Thread(() -> resolve(path, source, future), "VideoPlayer-stream-resolver");
+        Thread worker = new Thread(() -> resolve(path, source, future), "CloudVideo-stream-resolver");
         worker.setDaemon(true);
         future.bindWorker(worker);
         worker.start();

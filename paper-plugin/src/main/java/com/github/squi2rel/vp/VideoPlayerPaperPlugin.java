@@ -28,6 +28,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.plugin.messaging.PluginMessageListener;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -43,9 +47,37 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
     private ReleaseUpdateChecker updateChecker;
     private final AtomicLong lifecycleEpoch = new AtomicLong();
     private volatile boolean active;
+    private IOException dataMigrationFailure;
+
+    @Override
+    public void onLoad() {
+        try {
+            migrateDataFolder(getDataFolder().toPath());
+        } catch (IOException error) {
+            dataMigrationFailure = error;
+            getLogger().severe("CloudVideo 旧数据目录迁移失败，请在关服后检查 plugins/VideoPlayer 和 plugins/CloudVideo。");
+        }
+    }
+
+    static void migrateDataFolder(Path currentFolder) throws IOException {
+        Path previousFolder = currentFolder.resolveSibling("VideoPlayer");
+        if (!Files.isDirectory(previousFolder)) return;
+        // 加载阶段迁移目录，避免在 Folia 区域线程或插件任务中搬移运行数据。
+        if (Files.exists(currentFolder, LinkOption.NOFOLLOW_LINKS)) {
+            if (!Files.isDirectory(currentFolder, LinkOption.NOFOLLOW_LINKS)) return;
+            try (var entries = Files.list(currentFolder)) {
+                if (entries.findAny().isPresent()) return;
+            }
+            Files.delete(currentFolder);
+        }
+        Files.move(previousFolder, currentFolder);
+    }
 
     @Override
     public void onEnable() {
+        if (dataMigrationFailure != null) {
+            throw new IllegalStateException("CloudVideo 无法读取旧数据目录", dataMigrationFailure);
+        }
         active = true;
         FoliaScheduler.initialize(this);
         DisplayCleanupService.initialize(this);
@@ -54,7 +86,7 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
         System.setProperty("videoplayer.version", VideoPlayerMain.version);
         VideoPlayerMain.error = null;
         VideoPlayerMain.resetScheduler();
-        VideoPlayerMain.LOGGER.info("Starting VideoPlayer Paper/Folia plugin {}", VideoPlayerMain.version);
+        VideoPlayerMain.LOGGER.info("Starting CloudVideo Paper/Folia plugin {}", VideoPlayerMain.version);
         System.setProperty("videoplayer.configDir", getDataFolder().toPath().toAbsolutePath().toString());
         saveDefaultConfig();
         reloadConfig();
@@ -154,7 +186,7 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
     public void onPluginMessageReceived(@NotNull String channel, @NotNull Player player, byte @NotNull [] message) {
         if (!CHANNEL.equals(channel)) return;
         if (message.length > com.github.squi2rel.vp.network.VideoPackets.MAX_PAYLOAD_BYTES) {
-            DataHolder.disconnect(player, "VideoPlayer payload is too large");
+            DataHolder.disconnect(player, "CloudVideo payload is too large");
             return;
         }
         long receivedAt = System.currentTimeMillis();
@@ -164,7 +196,7 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
             try {
                 ServerPacketHandler.handle(player, buf, receivedAt);
             } catch (Exception e) {
-                VideoPlayerMain.LOGGER.warn("Disconnecting {} after illegal VideoPlayer packet", player.getName(), e);
+                VideoPlayerMain.LOGGER.warn("Disconnecting {} after illegal CloudVideo packet", player.getName(), e);
                 DataHolder.disconnect(player, e.toString());
             } finally {
                 buf.release();
@@ -180,7 +212,7 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
                 vlcCommand,
                 versionCommand
         );
-        if (restored) VideoPlayerMain.LOGGER.info("Restored VideoPlayer command mappings after plugin reload");
+        if (restored) VideoPlayerMain.LOGGER.info("Restored CloudVideo command mappings after plugin reload");
         for (Player player : Bukkit.getOnlinePlayers()) {
             FoliaScheduler.runAtEntity(player, () -> {
                 if (active && lifecycleEpoch.get() == epoch && isEnabled() && player.isOnline()) {
@@ -196,11 +228,13 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
             Command vlcCommand,
             Command versionCommand
     ) {
-        boolean changed = commands.put("videoplayer:vlc", vlcCommand) != vlcCommand;
+        boolean changed = commands.put("cloudvideo:vlc", vlcCommand) != vlcCommand;
+        changed |= commands.put("videoplayer:vlc", vlcCommand) != vlcCommand;
         Command bareVlc = commands.get("vlc");
         if (bareVlc == vlcCommand || belongsToPlugin(bareVlc, plugin)) {
             changed |= commands.remove("vlc", bareVlc);
         }
+        changed |= commands.put("cloudvideo:vlcversion", versionCommand) != versionCommand;
         changed |= commands.put("videoplayer:vlcversion", versionCommand) != versionCommand;
         Command bareVersion = commands.get("vlcversion");
         if (bareVersion == null || bareVersion == versionCommand || belongsToPlugin(bareVersion, plugin)) {
@@ -212,7 +246,8 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
     private static boolean belongsToPlugin(Command command, Plugin plugin) {
         if (!(command instanceof PluginIdentifiableCommand identifiable) || plugin == null) return false;
         Plugin commandPlugin = identifiable.getPlugin();
-        return commandPlugin == plugin
-                || commandPlugin != null && commandPlugin.getName().equalsIgnoreCase(plugin.getName());
+        return commandPlugin == plugin || commandPlugin != null
+                && (commandPlugin.getName().equalsIgnoreCase(plugin.getName())
+                || commandPlugin.getName().equalsIgnoreCase("VideoPlayer"));
     }
 }

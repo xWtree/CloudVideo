@@ -34,7 +34,7 @@ public final class FoliaScheduler {
         owner = plugin;
         if (folia == null) {
             folia = detectFolia();
-            VideoPlayerMain.LOGGER.info("VideoPlayer scheduler mode: {}", folia ? "Folia" : "Paper");
+            VideoPlayerMain.LOGGER.info("CloudVideo scheduler mode: {}", folia ? "Folia" : "Paper");
         }
     }
 

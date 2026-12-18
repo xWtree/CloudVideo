@@ -14,11 +14,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class CloudVideoSkin {
-    static final int BASE = 0xFF18191C;
-    static final int SIDEBAR = 0xFF202125;
-    static final int LINE = 0xFF34363D;
-    static final int CARD = 0xFF24262B;
-    static final int FOCUS = 0xFF303748;
+    static final int BASE = 0xFF181B21;
+    static final int SIDEBAR = 0xFF1E222A;
+    static final int LINE = 0xFF333946;
+    static final int CARD = 0xFF272D38;
+    static final int HOVER = 0xFF2B3443;
+    static final int FOCUS = 0xFF35435F;
     static final int TEXT = 0xFFF3F5FA;
     static final int MUTED = 0xFFADB6C9;
     static final int ACCENT = 0xFFBED0FF;
@@ -33,41 +34,69 @@ final class CloudVideoSkin {
     private static final RenderPipeline WINDOW = corners("window", 0.019f, 1, 15);
     private static final RenderPipeline WINDOW_HEADER = corners("window_header", 0.018f, 1, 3);
     private static final RenderPipeline WINDOW_SIDEBAR = corners("window_sidebar", 0.029f, 2, 4);
+    private static final RenderPipeline PREVIEW_BACKDROP = RenderPipelines.register(
+            cornerPipeline("preview_backdrop", 0.068f, 0, 15).withShaderDefine("PREVIEW_LIGHT").build());
     private static final RenderPipeline PLAY_ICON = icon("play", 0);
     private static final RenderPipeline SEARCH_ICON = icon("search", 1);
     private static final RenderPipeline CLOSE_ICON = icon("close", 2);
     private static final RenderPipeline ARROW_ICON = icon("arrow", 3);
     private static final RenderPipeline MUSIC_ICON = icon("music", 4);
+    private static final RenderPipeline DOWN_ICON = icon("down", 5);
+    private static final RenderPipeline SCREEN_ICON = icon("screen", 6);
+    private static final RenderPipeline QUEUE_ICON = icon("queue", 7);
+    private static final RenderPipeline FOLDER_ICON = icon("folder", 8);
+    private static final RenderPipeline EDIT_ICON = icon("edit", 9);
+    private static final RenderPipeline SETTINGS_ICON = icon("settings", 10);
+    private static final RenderPipeline SKIP_ICON = icon("skip", 11);
 
     enum Icon {
-        CLOSE(CLOSE_ICON, false), PREVIOUS(ARROW_ICON, true), NEXT(ARROW_ICON, false);
+        CLOSE(CLOSE_ICON, false), PREVIOUS(ARROW_ICON, true), NEXT(ARROW_ICON, false),
+        SCREEN(SCREEN_ICON, false), PLAY(PLAY_ICON, false), MUSIC(MUSIC_ICON, false),
+        QUEUE(QUEUE_ICON, false), FOLDER(FOLDER_ICON, false), EDIT(EDIT_ICON, false),
+        SETTINGS(SETTINGS_ICON, false), SKIP(SKIP_ICON, false),
+        DOWN(DOWN_ICON, false), UP(DOWN_ICON, false, true);
 
         private final RenderPipeline pipeline;
-        private final boolean flip;
+        private final boolean flipX;
+        private final boolean flipY;
 
-        Icon(RenderPipeline pipeline, boolean flip) {
+        Icon(RenderPipeline pipeline, boolean flipX) {
+            this(pipeline, flipX, false);
+        }
+
+        Icon(RenderPipeline pipeline, boolean flipX, boolean flipY) {
             this.pipeline = pipeline;
-            this.flip = flip;
+            this.flipX = flipX;
+            this.flipY = flipY;
         }
 
         void draw(GuiGraphicsExtractor graphics, int x, int y, int size, int color) {
-            graphics.blit(pipeline, WHITE, x, y, flip ? 1 : 0, 0, size, size,
-                    flip ? -1 : 1, 1, 1, 1, color);
+            graphics.blit(pipeline, WHITE, x, y, flipX ? 1 : 0, flipY ? 1 : 0, size, size,
+                    flipX ? -1 : 1, flipY ? -1 : 1, 1, 1, color);
         }
     }
 
     private CloudVideoSkin() {}
+
+    static VpUiTheme panelTheme() {
+        return new VpUiTheme(BASE, LINE, CARD, FOCUS, LINE, SIDEBAR, LINE, TEXT, MUTED,
+                ACCENT, ACCENT, 0xFF91D8B1, 0xFFFFADB0, false);
+    }
 
     static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath("cloudvideo", path);
     }
 
     private static RenderPipeline corners(String name, float radius, int axis, int mask) {
-        return RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
+        return RenderPipelines.register(cornerPipeline(name, radius, axis, mask).build());
+    }
+
+    private static RenderPipeline.Builder cornerPipeline(String name, float radius, int axis, int mask) {
+        return RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
                 .withLocation(id("pipeline/" + name)).withFragmentShader(id("core/rounded"))
                 .withShaderDefine("CORNER_RADIUS", radius)
                 .withShaderDefine("RADIUS_AXIS", axis)
-                .withShaderDefine("CORNER_MASK", mask).build());
+                .withShaderDefine("CORNER_MASK", mask);
     }
 
     private static RenderPipeline icon(String name, int kind) {
@@ -91,6 +120,10 @@ final class CloudVideoSkin {
 
     static void searchIcon(GuiGraphicsExtractor graphics, int x, int y) {
         shape(graphics, SEARCH_ICON, x, y, 15, 15, MUTED);
+    }
+
+    static void dropdownIcon(GuiGraphicsExtractor graphics, int x, int y, boolean open, int color) {
+        graphics.blit(DOWN_ICON, WHITE, x, y, 0, open ? 1 : 0, 14, 14, 1, open ? -1 : 1, 1, 1, color);
     }
 
     static void musicIcon(GuiGraphicsExtractor graphics, int x, int y, int size, int color) {
@@ -132,6 +165,10 @@ final class CloudVideoSkin {
 
     static void rounded(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
         shape(graphics, CONTROL, x, y, width, height, color);
+    }
+
+    static void previewBackdrop(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+        shape(graphics, PREVIEW_BACKDROP, x, y, width, height, BASE);
     }
 
     private static void shape(GuiGraphicsExtractor graphics, RenderPipeline pipeline, int x, int y, int width, int height, int color) {
@@ -189,5 +226,32 @@ final class CloudVideoSkin {
 
     static void label(GuiGraphicsExtractor graphics, Font font, Component caption, int x, int y, int width, int color) {
         if (width > 0) graphics.text(font, fit(font, caption, width), x, y, color, false);
+    }
+
+    static void scrollbar(GuiGraphicsExtractor graphics, int x, int y, int height, int count, int visible, int offset) {
+        if (count <= visible || visible == 0 || height <= 0) return;
+        int thumb = Math.min(height, Math.max(22, height * visible / count));
+        int thumbY = y + (height - thumb) * offset / (count - visible);
+        rounded(graphics, x, y, 4, height, LINE);
+        rounded(graphics, x, thumbY, 4, thumb, MUTED);
+    }
+
+    static Component clippedLabel(Font font, Component caption, int width) {
+        return font.width(text(caption)) > width ? caption : null;
+    }
+
+    static void listTooltip(GuiGraphicsExtractor graphics, Font font, Component caption, int mouseX, int mouseY,
+                            int right, int bottom) {
+        int padding = 12;
+        var lines = wrap(font, caption, 380, 5);
+        int width = lines.stream().mapToInt(font::width).max().orElse(0) + 2 * padding;
+        int height = lines.size() * 22 + padding;
+        int x = Math.min(mouseX + 14, right - width - 8);
+        int y = mouseY + 20;
+        if (y + height + 8 > bottom) y = mouseY - height - 8;
+        card(graphics, x, y, width, height, CARD);
+        for (int i = 0; i < lines.size(); i++) {
+            graphics.text(font, lines.get(i), x + padding, y + 17 + i * 22, TEXT, false);
+        }
     }
 }

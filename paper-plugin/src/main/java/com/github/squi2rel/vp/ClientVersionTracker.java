@@ -70,7 +70,7 @@ public final class ClientVersionTracker {
             );
         } catch (Throwable error) {
             sessions.remove(uuid, session);
-            VideoPlayerMain.LOGGER.warn("Failed to schedule VideoPlayer client-version detection for {}", session.playerName, error);
+            VideoPlayerMain.LOGGER.warn("Failed to schedule CloudVideo client-version detection for {}", session.playerName, error);
             return;
         }
         session.setTimeout(timeout);
@@ -171,7 +171,7 @@ public final class ClientVersionTracker {
         }
         if (notify) broadcast(PaperTexts.text(VpTranslation.of(
                 "message.videoplayer.join_client_missing",
-                "No VideoPlayer client version was detected for %s",
+                "No CloudVideo client version was detected for %s",
                 session.playerName
         )).color(NamedTextColor.YELLOW));
     }
@@ -180,14 +180,14 @@ public final class ClientVersionTracker {
         if (compatible) {
             return PaperTexts.text(VpTranslation.of(
                     "message.videoplayer.join_client_detected",
-                    "%s joined with VideoPlayer client %s",
+                    "%s joined with CloudVideo client %s",
                     playerName,
                     version
             )).color(NamedTextColor.GREEN);
         }
         return PaperTexts.text(VpTranslation.of(
                 "message.videoplayer.join_client_incompatible",
-                "%s joined with incompatible VideoPlayer client %s; server version is %s",
+                "%s joined with incompatible CloudVideo client %s; server version is %s",
                 playerName,
                 version,
                 VideoPlayerMain.version
@@ -208,7 +208,7 @@ public final class ClientVersionTracker {
                 });
             }
         } catch (Throwable error) {
-            VideoPlayerMain.LOGGER.warn("Failed to schedule VideoPlayer join-version notification", error);
+            VideoPlayerMain.LOGGER.warn("Failed to schedule CloudVideo join-version notification", error);
         }
     }
 

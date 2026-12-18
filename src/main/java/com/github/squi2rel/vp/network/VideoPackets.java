@@ -49,7 +49,7 @@ public final class VideoPackets {
         if (buf.readableBytes() > MAX_PAYLOAD_BYTES) {
             int size = buf.readableBytes();
             buf.release();
-            throw new IllegalStateException("VideoPlayer payload exceeds " + MAX_PAYLOAD_BYTES + " bytes: " + size);
+            throw new IllegalStateException("CloudVideo payload exceeds " + MAX_PAYLOAD_BYTES + " bytes: " + size);
         }
         byte[] bytes = new byte[buf.readableBytes()];
         buf.readBytes(bytes);

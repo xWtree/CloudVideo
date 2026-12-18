@@ -659,7 +659,7 @@ public class ClientPacketHandler {
             Consumer<RequestResult> callback = entry.getValue().callback();
             if (callback != null) {
                 callback.accept(new RequestResult(entry.getKey(), RequestResultStatus.ERROR,
-                        VpTranslation.of("error.videoplayer.request_timeout", "VideoPlayer request timed out")));
+                        VpTranslation.of("error.videoplayer.request_timeout", "CloudVideo request timed out")));
             }
         }
     }
@@ -693,7 +693,7 @@ public class ClientPacketHandler {
         if (pendingRequests.isEmpty()) return;
         ArrayList<Map.Entry<Integer, PendingRequest>> pending = new ArrayList<>(pendingRequests.entrySet());
         pendingRequests.clear();
-        VpTranslation message = VpTranslation.of("error.videoplayer.server_state_reset", "VideoPlayer server state was reset");
+        VpTranslation message = VpTranslation.of("error.videoplayer.server_state_reset", "CloudVideo server state was reset");
         for (Map.Entry<Integer, PendingRequest> entry : pending) {
             Consumer<RequestResult> callback = entry.getValue().callback();
             if (callback != null) {

@@ -24,8 +24,8 @@ public abstract class AbstractCameraPlayer extends AbstractScreenPlayer implemen
 
     @Override
     public void init() {
-        framebuffer1 = new TextureTarget("VideoPlayer camera 1", targetWidth, targetHeight, true, GpuFormat.RGBA8_UNORM);
-        framebuffer2 = new TextureTarget("VideoPlayer camera 2", targetWidth, targetHeight, true, GpuFormat.RGBA8_UNORM);
+        framebuffer1 = new TextureTarget("CloudVideo camera 1", targetWidth, targetHeight, true, GpuFormat.RGBA8_UNORM);
+        framebuffer2 = new TextureTarget("CloudVideo camera 2", targetWidth, targetHeight, true, GpuFormat.RGBA8_UNORM);
         framebuffer = framebuffer1;
     }
 

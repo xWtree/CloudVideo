@@ -49,14 +49,14 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-public class VideoManagementScreen extends Screen implements ServerStateScreen {
-    private static final int OUTER_MARGIN = 14;
-    private static final int PANEL_GAP = 24;
+final class CloudVideoAdvancedPanel extends Screen {
+    private static final int OUTER_MARGIN = 20;
+    private static final int PANEL_GAP = 41;
     private static final int PANEL_INSET = 8;
     private static final int PANEL_TOP = 16;
     private static final int PANEL_BOTTOM_MARGIN = 18;
     private static final int SIDEBAR_MIN_WIDTH = 92;
-    private static final int SIDEBAR_PREFERRED_WIDTH = 128;
+    private static final int SIDEBAR_PREFERRED_WIDTH = 140;
     private static final int SIDEBAR_MAX_WIDTH = 148;
     private static final int CONTENT_MIN_WIDTH = 176;
     private static final int BUTTON_MIN_WIDTH = 34;
@@ -104,8 +104,21 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
             "label.videoplayer.danmaku_density.overlap"
     };
     private static final String[] DANMAKU_DENSITY_FALLBACKS = {"Normal", "More", "Overlap"};
-    private static final VpUiTheme THEME = VpUiTheme.classic();
+    private static final VpUiTheme THEME = CloudVideoSkin.panelTheme();
     private final VideoCreationEditor editor;
+    private CloudVideoScreen menu;
+
+    void attach(CloudVideoScreen menu) {
+        this.menu = menu;
+    }
+
+    private Screen host() {
+        return menu;
+    }
+
+    private boolean isOpen() {
+        return minecraft.gui.screen() == host() && menu.editingAdvanced();
+    }
     private Tab tab;
     private String selectedAreaName;
     private String selectedScreenName;
@@ -166,28 +179,24 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
     private String metadataSignature = "";
     private String ccSubtitleOverlaySignature = "";
 
-    public VideoManagementScreen(VideoCreationEditor editor, ClientVideoScreen focusedScreen) {
-        this(editor, focusedScreen, focusedScreen == null ? Tab.CREATE_EDIT : Tab.PLAYBACK);
-    }
-
-    VideoManagementScreen(VideoCreationEditor editor, ClientVideoScreen focusedScreen, boolean build) {
+    CloudVideoAdvancedPanel(VideoCreationEditor editor, ClientVideoScreen focusedScreen, boolean build) {
         this(editor, focusedScreen, build ? Tab.CREATE_EDIT : Tab.PLAYBACK);
     }
 
-    private VideoManagementScreen(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab) {
+    private CloudVideoAdvancedPanel(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab) {
         this(editor, focusedScreen, tab, false);
     }
 
-    private VideoManagementScreen(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab, boolean danmakuOverlayOpen) {
+    private CloudVideoAdvancedPanel(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab, boolean danmakuOverlayOpen) {
         this(editor, focusedScreen, tab, danmakuOverlayOpen, false, false, false, false, false);
     }
 
-    private VideoManagementScreen(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab,
+    private CloudVideoAdvancedPanel(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab,
                                   boolean danmakuOverlayOpen, boolean biliLocalQualityOverlayOpen,
                                   boolean biliScreenQualityOverlayOpen, boolean youtubeScreenQualityOverlay,
                                   boolean ccSubtitleOverlayOpen,
                                   boolean playbackPreviewPinned) {
-        super(VpTexts.tr("screen.videoplayer.management", "VideoPlayer Management"));
+        super(VpTexts.tr("screen.videoplayer.management", "CloudVideo Management"));
         this.editor = editor;
         this.tab = tab;
         this.playbackPreviewPinned = playbackPreviewPinned && tab == Tab.PLAYBACK;
@@ -212,21 +221,21 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
         syncDraftFromSelection(false, focusedScreen != null || !preserveDraftForCurrentSelection());
     }
 
-    private VideoManagementScreen(VideoCreationEditor editor, Tab tab, String selectedAreaName, String selectedScreenName,
+    private CloudVideoAdvancedPanel(VideoCreationEditor editor, Tab tab, String selectedAreaName, String selectedScreenName,
                                   int areaScroll, int screenScroll, int contentScroll, boolean confirmDeleteArea, boolean confirmDeleteScreen,
         MetaType customMetaType, boolean preserveDraftDisplay, boolean danmakuOverlayOpen) {
         this(editor, tab, selectedAreaName, selectedScreenName, areaScroll, screenScroll, contentScroll, confirmDeleteArea, confirmDeleteScreen,
                 customMetaType, preserveDraftDisplay, danmakuOverlayOpen, false, false, false, false, false);
     }
 
-    private VideoManagementScreen(VideoCreationEditor editor, Tab tab, String selectedAreaName, String selectedScreenName,
+    private CloudVideoAdvancedPanel(VideoCreationEditor editor, Tab tab, String selectedAreaName, String selectedScreenName,
                                   int areaScroll, int screenScroll, int contentScroll, boolean confirmDeleteArea, boolean confirmDeleteScreen,
                                   MetaType customMetaType, boolean preserveDraftDisplay,
                                   boolean danmakuOverlayOpen, boolean biliLocalQualityOverlayOpen,
                                   boolean biliScreenQualityOverlayOpen, boolean youtubeScreenQualityOverlay,
                                   boolean ccSubtitleOverlayOpen,
                                   boolean playbackPreviewPinned) {
-        super(VpTexts.tr("screen.videoplayer.management", "VideoPlayer Management"));
+        super(VpTexts.tr("screen.videoplayer.management", "CloudVideo Management"));
         this.editor = editor;
         this.tab = tab;
         this.playbackPreviewPinned = playbackPreviewPinned && tab == Tab.PLAYBACK;
@@ -300,7 +309,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
     @Override
     public void onClose() {
         endPlaybackProgressDrag();
-        minecraft.gui.setScreen(null);
+        menu.closeAdvanced();
     }
 
     @Override
@@ -308,14 +317,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
         super.removed();
     }
 
-    @Override
-    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, VpUiRenderer.withAlpha(THEME.canvasBackgroundColor(), 0xCC));
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        extractBackground(context, mouseX, mouseY, delta);
+    void drawInMenu(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         int sidebarX = sidebarX();
         int mainX = mainX();
         int mainW = mainW();
@@ -324,11 +326,10 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
         int sidebarWidth = sidebarWidth();
         int contentTop = contentTop(mainW);
 
-        VpUiRenderer.drawBox(context, sidebarX - PANEL_INSET, PANEL_TOP, sidebarWidth + PANEL_INSET * 2,
-                panelBottom - PANEL_TOP, THEME.panelBackgroundColor(), THEME.panelBorderColor());
-        VpUiRenderer.drawBox(context, mainX - PANEL_INSET, PANEL_TOP, mainW + PANEL_INSET * 2,
-                panelBottom - PANEL_TOP, THEME.panelBackgroundColor(), THEME.panelBorderColor());
-        drawLabel(context, trimToWidth(title.getString(), sidebarWidth), sidebarX, 20, THEME.primaryTextColor());
+        CloudVideoSkin.card(context, sidebarX - PANEL_INSET, PANEL_TOP, sidebarWidth + PANEL_INSET * 2,
+                panelBottom - PANEL_TOP, CloudVideoSkin.SIDEBAR);
+        CloudVideoSkin.card(context, mainX - PANEL_INSET, PANEL_TOP, mainW + PANEL_INSET * 2,
+                panelBottom - PANEL_TOP, CloudVideoSkin.SIDEBAR);
         drawSidebarLabels(context, sidebarX);
 
         renderClippedDrawables(context, areaScrollDrawables, mouseX, mouseY, delta,
@@ -747,12 +748,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
         int row = y;
         int contentW = contentWidth(width);
         int operationW = actionButtonWidth(contentW, 3);
-        button(operationLabel(VideoCreationEditor.Operation.CREATE_AREA), x, row, operationW, () -> {
-            editor.draft().operation = VideoCreationEditor.Operation.CREATE_AREA;
-            editor.draft().name = editor.suggestedAreaName();
-            syncDraftFromSelection(false);
-            reopen(null);
-        }).selected(editor.draft().operation == VideoCreationEditor.Operation.CREATE_AREA);
+        button(operationLabel(VideoCreationEditor.Operation.CREATE_AREA), x, row, operationW, menu::openAreaForm);
         button(operationLabel(VideoCreationEditor.Operation.CREATE_SCREEN), x + operationW + GAP, row, operationW, () -> {
             editor.draft().operation = VideoCreationEditor.Operation.CREATE_SCREEN;
             editor.draft().areaName = selectedAreaName == null ? "" : selectedAreaName;
@@ -953,7 +949,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
         int idleX = compactInput ? x + playButtonW + GAP : x + urlW + GAP + playButtonW + GAP;
         VpButtonWidget idleList = button(VpTexts.tr("button.videoplayer.idle_list", "Idle List"), idleX, actionY, idleListButtonW, () -> {
             ClientVideoScreen screen = selectedPlaybackScreen();
-            if (screen != null && minecraft != null) minecraft.gui.setScreen(new IdlePlayListScreen(this, screen));
+            if (screen != null && minecraft != null) showTool(new IdlePlayListScreen(host(), screen));
         });
         idleList.active = selected != null && canScreen(VideoPermissionAction.SET_IDLE_PLAY, selectedPlaybackScreen());
         row += BUTTON_ROW_GAP * (compactInput ? 2 : 1);
@@ -1188,7 +1184,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
         row += FORM_ROW_GAP;
         VpButtonWidget mapping = button(VpTexts.tr("button.videoplayer.open_mapping_editor", "Open Mapping Editor"), x, row, contentW, () -> {
             ClientVideoScreen selected = selectedScreen();
-            if (selected != null && selected.fill) minecraft.gui.setScreen(new VideoMappingScreen(this, selected));
+            if (selected != null && selected.fill) showTool(new VideoMappingScreen(host(), selected));
         });
         mapping.active = screen != null && screen.fill && screen.vertices.size() >= 3 && canScreen(VideoPermissionAction.SET_METADATA, screen);
         row += FORM_ROW_GAP;
@@ -1244,8 +1240,8 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
     }
 
     private void drawSidebarLabels(GuiGraphicsExtractor context, int x) {
-        drawLabel(context, "Area", x, sidebarAreaLabelY(), THEME.primaryTextColor());
-        drawLabel(context, "Screen", x, sidebarScreenLabelY(), THEME.primaryTextColor());
+        drawLabel(context, CloudVideoSkin.semibold(CloudVideoScreen.tr("watch_areas", "My viewing areas")), x, sidebarAreaLabelY(), THEME.primaryTextColor());
+        drawLabel(context, CloudVideoSkin.semibold(CloudVideoScreen.tr("screens", "Screens")), x, sidebarScreenLabelY(), THEME.primaryTextColor());
     }
 
     private void drawTabContent(GuiGraphicsExtractor context, int x, int y, int width, int mouseX, int mouseY) {
@@ -1674,9 +1670,9 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
         return switch (connection.state()) {
             case IDLE -> VpTexts.tr("status.videoplayer.connection.idle", "Waiting for a server connection");
             case CONNECTING -> VpTexts.tr("status.videoplayer.connection.connecting", "Connecting, attempt %s", Math.max(1, connection.attempts()));
-            case CONNECTED -> VpTexts.tr("status.videoplayer.connection.connected", "Connected to VideoPlayer server %s",
+            case CONNECTED -> VpTexts.tr("status.videoplayer.connection.connected", "Connected to CloudVideo server %s",
                     displayConnectionVersion(connection.remoteVersion()));
-            case CHANNEL_UNAVAILABLE -> VpTexts.tr("status.videoplayer.connection.channel_unavailable", "Unavailable: server did not register the VideoPlayer channel");
+            case CHANNEL_UNAVAILABLE -> VpTexts.tr("status.videoplayer.connection.channel_unavailable", "Unavailable: server did not register the CloudVideo channel");
             case VERSION_MISMATCH -> VpTexts.tr("status.videoplayer.connection.version_mismatch", "Version mismatch: local %s, server %s",
                     displayConnectionVersion(connection.localVersion()), displayConnectionVersion(connection.remoteVersion()));
             case TIMED_OUT -> VpTexts.tr("status.videoplayer.connection.timed_out", "No response after 10 seconds; retrying in background");
@@ -1755,11 +1751,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
     }
 
     private void drawLabel(GuiGraphicsExtractor context, Component label, int x, int y, int color) {
-        if (THEME.textShadow()) {
-            context.text(font, label, x, y, color);
-            return;
-        }
-        context.text(font, label, x, y, color, false);
+        context.text(font, CloudVideoSkin.text(label), x, y, color, false);
     }
 
     private String trimToWidth(String text, int maxWidth) {
@@ -2785,7 +2777,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
             ClientPacketHandler.setMetadata(screen, key, value, result -> {
                 if (result != null && result.status() == RequestResultStatus.OK
                         && VideoPlayerClient.screens.contains(screen)
-                        && minecraft.gui.screen() instanceof VideoManagementScreen) {
+                        && isOpen()) {
                     reopen(null);
                 }
                 if (callback != null) callback.accept(result);
@@ -2804,7 +2796,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
             ClientPacketHandler.removeMetadata(screen, key, result -> {
                 if (result != null && result.status() == RequestResultStatus.OK
                         && VideoPlayerClient.screens.contains(screen)
-                        && minecraft.gui.screen() instanceof VideoManagementScreen) {
+                        && isOpen()) {
                     reopen(null);
                 }
                 if (callback != null) callback.accept(result);
@@ -2872,7 +2864,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
     }
 
     private void ensureSelection() {
-        if (selectedAreaName == null || !VideoPlayerClient.areas.containsKey(selectedAreaName)) {
+        if (!ownLoadedArea(selectedAreaName)) {
             selectedAreaName = firstAreaName();
         }
         ClientVideoArea area = selectedArea();
@@ -2886,7 +2878,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
     }
 
     private ClientVideoArea selectedArea() {
-        if (selectedAreaName == null) return null;
+        if (!ownLoadedArea(selectedAreaName)) return null;
         return VideoPlayerClient.areas.get(selectedAreaName);
     }
 
@@ -2910,9 +2902,15 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
 
     private List<String> areaNames() {
         return VideoPlayerClient.areas.values().stream()
+                .filter(area -> ownLoadedArea(area.name))
+                .sorted(Comparator.comparing(ClientVideoArea::displayName).thenComparing(area -> area.name))
                 .map(area -> area.name)
-                .sorted()
                 .toList();
+    }
+
+    private static boolean ownLoadedArea(String name) {
+        ClientVideoArea area = name == null ? null : VideoPlayerClient.areas.get(name);
+        return area != null && area.loaded && ClientPermissionCache.isOwnArea(name);
     }
 
     private String areaSignature() {
@@ -2985,13 +2983,13 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
 
     private void reopen(ClientVideoScreen focusedScreen, boolean preserveDraftDisplay) {
         if (focusedScreen != null) {
-            minecraft.gui.setScreen(new VideoManagementScreen(editor, focusedScreen, tab,
+            replace(new CloudVideoAdvancedPanel(editor, focusedScreen, tab,
                     danmakuOverlayOpen, biliLocalQualityOverlayOpen, biliScreenQualityOverlayOpen,
                     youtubeScreenQualityOverlay, ccSubtitleOverlayOpen,
                     playbackPreviewPinned));
             return;
         }
-        minecraft.gui.setScreen(new VideoManagementScreen(
+        replace(new CloudVideoAdvancedPanel(
                 editor,
                 tab,
                 selectedAreaName,
@@ -3010,6 +3008,14 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
                 ccSubtitleOverlayOpen,
                 playbackPreviewPinned
         ));
+    }
+
+    private void showTool(Screen screen) {
+        menu.openEditorTool(screen);
+    }
+
+    private void replace(CloudVideoAdvancedPanel next) {
+        menu.replaceAdvanced(next);
     }
 
     private Component operationLabel(VideoCreationEditor.Operation operation) {

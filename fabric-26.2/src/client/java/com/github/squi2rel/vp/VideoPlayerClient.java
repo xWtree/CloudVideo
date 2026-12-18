@@ -164,7 +164,7 @@ public class VideoPlayerClient implements ClientModInitializer {
         if (error != null) {
             ClientPlayConnectionEvents.JOIN.register((h, s, c) -> c.player.sendSystemMessage(VpTexts.tr(
                     "message.videoplayer.backend_load_failed",
-                    "VideoPlayer error: video backend failed to load\n%s\nSee logs for more information",
+                    "CloudVideo error: video backend failed to load\n%s\nSee logs for more information",
                     error
             ).withStyle(ChatFormatting.RED)));
         }
@@ -220,7 +220,7 @@ public class VideoPlayerClient implements ClientModInitializer {
             });
         });
         ClientCommandRegistrationCallback.EVENT.register((d, c) -> {
-            LiteralCommandNode<FabricClientCommandSource> videoplayerRoot = d.register(ClientCommands.literal("videoplayer")
+            LiteralCommandNode<FabricClientCommandSource> cloudVideoRoot = d.register(ClientCommands.literal("cloudvideo")
                 .executes(VideoPlayerClient::showCommandHelp)
                 .then(commandHelp())
                 .then(ClientCommands.literal("play")
@@ -535,9 +535,12 @@ public class VideoPlayerClient implements ClientModInitializer {
                                                     return 1;
                                                 })))))
         );
+            d.register(ClientCommands.literal("videoplayer")
+                    .executes(VideoPlayerClient::showCommandHelp)
+                    .redirect(cloudVideoRoot));
             d.register(ClientCommands.literal("vlc")
                     .executes(VideoPlayerClient::showCommandHelp)
-                    .redirect(videoplayerRoot));
+                    .redirect(cloudVideoRoot));
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.level == null || client.gui.screen() != null || currentLooking == null) return;
@@ -580,20 +583,20 @@ public class VideoPlayerClient implements ClientModInitializer {
         if (subcommand == null || subcommand.isBlank()) {
             context.getSource().sendFeedback(VpTexts.tr(
                     "command.videoplayer.help.header",
-                    "VideoPlayer client commands. Use /videoplayer help <subcommand> for details."
+                    "CloudVideo client commands. Use /cloudvideo help <subcommand> for details."
             ).withStyle(ChatFormatting.GOLD));
             for (VideoPlayerCommandHelp.Entry entry : VideoPlayerCommandHelp.entries()) {
                 String detailKey = "command.videoplayer.help." + entry.name().toLowerCase(Locale.ROOT) + ".detail";
                 context.getSource().sendFeedback(VpTexts.tr(
                         "command.videoplayer.help." + entry.name().toLowerCase(Locale.ROOT) + ".summary",
                         "%1$s - %2$s",
-                        entry.usage().isBlank() ? "/videoplayer " + entry.name() : "/videoplayer " + entry.name() + " " + entry.usage(),
+                        entry.usage().isBlank() ? "/cloudvideo " + entry.name() : "/cloudvideo " + entry.name() + " " + entry.usage(),
                         VpTexts.tr(detailKey, entry.details()).getString()
                 ));
             }
             context.getSource().sendFeedback(VpTexts.tr(
                     "command.videoplayer.help.alias",
-                    "/vlc remains a compatible alias for /videoplayer."
+                    "/videoplayer and /vlc remain compatible aliases for /cloudvideo."
             ).withStyle(ChatFormatting.GRAY));
             return 1;
         }
@@ -601,15 +604,15 @@ public class VideoPlayerClient implements ClientModInitializer {
         if (found.isEmpty()) {
             context.getSource().sendFeedback(VpTexts.tr(
                     "command.videoplayer.help.unknown",
-                    "Unknown subcommand '%s'. Use /videoplayer help to list available commands.",
+                    "Unknown subcommand '%s'. Use /cloudvideo help to list available commands.",
                     subcommand
             ).withStyle(ChatFormatting.RED));
             return 0;
         }
         VideoPlayerCommandHelp.Entry entry = found.get();
         String usage = entry.usage().isBlank()
-                ? "/videoplayer " + entry.name()
-                : "/videoplayer " + entry.name() + " " + entry.usage();
+                ? "/cloudvideo " + entry.name()
+                : "/cloudvideo " + entry.name() + " " + entry.usage();
         context.getSource().sendFeedback(Component.literal(usage).withStyle(ChatFormatting.AQUA));
         context.getSource().sendFeedback(VpTexts.tr(
                 "command.videoplayer.help." + entry.name().toLowerCase(Locale.ROOT) + ".detail",
@@ -929,7 +932,7 @@ public class VideoPlayerClient implements ClientModInitializer {
         if (client.gui.screen() instanceof ServerStateScreen) {
             client.gui.setScreen(null);
             if (client.player != null) {
-                client.player.sendSystemMessage(VpTexts.tr("error.videoplayer.server_state_reset", "VideoPlayer server state was reset").withStyle(ChatFormatting.RED));
+                client.player.sendSystemMessage(VpTexts.tr("error.videoplayer.server_state_reset", "CloudVideo server state was reset").withStyle(ChatFormatting.RED));
             }
         }
         connected = false;
@@ -1018,7 +1021,7 @@ public class VideoPlayerClient implements ClientModInitializer {
         protocolMismatchShown = true;
         client.player.sendSystemMessage(VpTexts.tr(
                 "message.videoplayer.version_mismatch",
-                "VideoPlayer client version %s is not compatible with server %s",
+                "CloudVideo client version %s is not compatible with server %s",
                 VideoPlayerMain.version, remoteVersion == null || remoteVersion.isBlank() ? "unknown" : remoteVersion
         ).withStyle(ChatFormatting.RED));
     }
@@ -1049,7 +1052,7 @@ public class VideoPlayerClient implements ClientModInitializer {
 
     public static void reconnectServer() {
         if (client.getConnection() == null || client.player == null) {
-            LOGGER.warn("VideoPlayer connection: trigger=manual_retry address={} state=failed reason=no_active_minecraft_connection",
+            LOGGER.warn("CloudVideo connection: trigger=manual_retry address={} state=failed reason=no_active_minecraft_connection",
                     logField(currentServerAddress()));
             return;
         }
@@ -1079,28 +1082,28 @@ public class VideoPlayerClient implements ClientModInitializer {
         String address = logField(snapshot.address());
         switch (event.type()) {
             case ATTEMPT_STARTED -> LOGGER.info(
-                    "VideoPlayer connection: trigger={} address={} state=connecting local_version={}",
+                    "CloudVideo connection: trigger={} address={} state=connecting local_version={}",
                     trigger, address, logField(snapshot.localVersion()));
             case CHANNEL_UNAVAILABLE -> LOGGER.warn(
-                    "VideoPlayer connection: trigger={} address={} state=failed reason=payload_channel_unavailable payload={} attempts={} elapsed_ms={}",
+                    "CloudVideo connection: trigger={} address={} state=failed reason=payload_channel_unavailable payload={} attempts={} elapsed_ms={}",
                     trigger, address, VideoPayload.VIDEO_PAYLOAD_ID, snapshot.attempts(), snapshot.elapsedMillis());
             case CHANNEL_AVAILABLE -> LOGGER.info(
-                    "VideoPlayer connection: trigger={} address={} state=connecting reason=payload_channel_available attempts={}",
+                    "CloudVideo connection: trigger={} address={} state=connecting reason=payload_channel_available attempts={}",
                     trigger, address, snapshot.attempts());
             case TIMED_OUT -> LOGGER.warn(
-                    "VideoPlayer connection: trigger={} address={} state=timed_out reason=no_handshake_response attempts={} elapsed_ms={}",
+                    "CloudVideo connection: trigger={} address={} state=timed_out reason=no_handshake_response attempts={} elapsed_ms={}",
                     trigger, address, snapshot.attempts(), snapshot.elapsedMillis());
             case CONNECTED -> LOGGER.info(
-                    "VideoPlayer connection: trigger={} address={} state=connected remote_version={} attempts={} elapsed_ms={}",
+                    "CloudVideo connection: trigger={} address={} state=connected remote_version={} attempts={} elapsed_ms={}",
                     trigger, address, logField(snapshot.remoteVersion()), snapshot.attempts(), snapshot.elapsedMillis());
             case VERSION_MISMATCH -> LOGGER.warn(
-                    "VideoPlayer connection: trigger={} address={} state=failed reason=version_mismatch local_version={} remote_version={} attempts={} elapsed_ms={}",
+                    "CloudVideo connection: trigger={} address={} state=failed reason=version_mismatch local_version={} remote_version={} attempts={} elapsed_ms={}",
                     trigger, address, logField(snapshot.localVersion()), logField(snapshot.remoteVersion()), snapshot.attempts(), snapshot.elapsedMillis());
             case RETRY_BLOCKED -> LOGGER.warn(
-                    "VideoPlayer connection: trigger=manual_retry address={} state=failed reason=version_mismatch_retry_blocked local_version={} remote_version={}",
+                    "CloudVideo connection: trigger=manual_retry address={} state=failed reason=version_mismatch_retry_blocked local_version={} remote_version={}",
                     address, logField(snapshot.localVersion()), logField(snapshot.remoteVersion()));
             case DISCONNECTED -> LOGGER.info(
-                    "VideoPlayer connection: trigger={} address={} state=disconnected attempts={} elapsed_ms={}",
+                    "CloudVideo connection: trigger={} address={} state=disconnected attempts={} elapsed_ms={}",
                     trigger, address, snapshot.attempts(), snapshot.elapsedMillis());
         }
         notifyManualReconnect(event);
@@ -1113,27 +1116,27 @@ public class VideoPlayerClient implements ClientModInitializer {
         ChatFormatting formatting;
         switch (event.type()) {
             case ATTEMPT_STARTED -> {
-                message = VpTexts.tr("message.videoplayer.reconnect_started", "Reconnecting to the VideoPlayer server...");
+                message = VpTexts.tr("message.videoplayer.reconnect_started", "Reconnecting to the CloudVideo server...");
                 formatting = ChatFormatting.YELLOW;
             }
             case CHANNEL_UNAVAILABLE -> {
                 message = VpTexts.tr("message.videoplayer.reconnect_channel_unavailable",
-                        "VideoPlayer server reconnect failed: the server did not register the communication channel");
+                        "CloudVideo server reconnect failed: the server did not register the communication channel");
                 formatting = ChatFormatting.RED;
             }
             case TIMED_OUT -> {
                 message = VpTexts.tr("message.videoplayer.reconnect_timed_out",
-                        "VideoPlayer server reconnect failed: no handshake response within 10 seconds");
+                        "CloudVideo server reconnect failed: no handshake response within 10 seconds");
                 formatting = ChatFormatting.RED;
             }
             case CONNECTED -> {
                 message = VpTexts.tr("message.videoplayer.reconnect_success",
-                        "VideoPlayer server reconnected. Server version: %s", reconnectVersion(snapshot.remoteVersion()));
+                        "CloudVideo server reconnected. Server version: %s", reconnectVersion(snapshot.remoteVersion()));
                 formatting = ChatFormatting.GREEN;
             }
             case VERSION_MISMATCH, RETRY_BLOCKED -> {
                 message = VpTexts.tr("message.videoplayer.reconnect_version_mismatch",
-                        "VideoPlayer server reconnect failed: local version %s is incompatible with server version %s",
+                        "CloudVideo server reconnect failed: local version %s is incompatible with server version %s",
                         reconnectVersion(snapshot.localVersion()), reconnectVersion(snapshot.remoteVersion()));
                 formatting = ChatFormatting.RED;
             }

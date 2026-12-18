@@ -43,7 +43,7 @@ public final class BiliCatalogClient {
                 : "/x/web-interface/wbi/search/type?search_type=" + (bangumi ? "media_bangumi" : "video") + "&keyword="
                         + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + "&page=" + page;
         var response = HTTP.sendAsync(request(URI.create(API + path), popular ? "www" : "search"),
-                ignored -> new BiliBiliResponseBody());
+                ignored -> BiliBiliResponseBody.create());
         return new Call<>(response, response.thenApply(reply -> parsePage(body(reply), popular, page, bangumi)));
     }
 
@@ -58,7 +58,7 @@ public final class BiliCatalogClient {
             case FILM -> "/x/web-interface/ranking/v2?rid=181&type=all";
             default -> throw new IllegalArgumentException("Unsupported feed");
         };
-        var response = HTTP.sendAsync(request(URI.create(API + path), "www"), ignored -> new BiliBiliResponseBody());
+        var response = HTTP.sendAsync(request(URI.create(API + path), "www"), ignored -> BiliBiliResponseBody.create());
         return new Call<>(response, response.thenApply(reply -> parseFeed(body(reply), feed, page)));
     }
 
@@ -84,7 +84,7 @@ public final class BiliCatalogClient {
     public static Call<Page> live(String keyword, int page) {
         String path = "/x/web-interface/wbi/search/type?search_type=live_room&keyword="
                 + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + "&page=" + page;
-        var response = HTTP.sendAsync(request(URI.create(API + path), "search"), ignored -> new BiliBiliResponseBody());
+        var response = HTTP.sendAsync(request(URI.create(API + path), "search"), ignored -> BiliBiliResponseBody.create());
         return new Call<>(response, response.thenApply(reply -> {
             JsonObject data = data(body(reply), "data");
             var result = data.getAsJsonArray("result");
@@ -110,7 +110,7 @@ public final class BiliCatalogClient {
     public static Call<Page> fetchAuthors(String keyword, int page) {
         String path = "/x/web-interface/wbi/search/type?search_type=bili_user&keyword="
                 + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + "&page=" + page;
-        var response = HTTP.sendAsync(request(URI.create(API + path), "search"), ignored -> new BiliBiliResponseBody());
+        var response = HTTP.sendAsync(request(URI.create(API + path), "search"), ignored -> BiliBiliResponseBody.create());
         return new Call<>(response, response.thenApply(reply -> parseAuthors(body(reply), page)));
     }
 
@@ -151,7 +151,7 @@ public final class BiliCatalogClient {
     private static Call<Page> exact(Lookup lookup) {
         if (lookup.kind().equals("live")) {
             var response = HTTP.sendAsync(request(URI.create("https://api.live.bilibili.com/room/v1/Room/get_info?room_id=" + lookup.id()), "live"),
-                    ignored -> new BiliBiliResponseBody());
+                    ignored -> BiliBiliResponseBody.create());
             return new Call<>(response, response.thenApply(reply -> {
                 var room = data(body(reply), "data");
                 var title = text(room, "title");
@@ -179,7 +179,7 @@ public final class BiliCatalogClient {
             case "ss" -> "/pgc/view/web/season?season_id=" + lookup.id();
             default -> "/pgc/view/web/season?ep_id=" + lookup.id();
         };
-        var response = HTTP.sendAsync(request(URI.create(API + path), "www"), ignored -> new BiliBiliResponseBody());
+        var response = HTTP.sendAsync(request(URI.create(API + path), "www"), ignored -> BiliBiliResponseBody.create());
         return new Call<>(response, response.thenApply(reply -> parseExact(body(reply), lookup)));
     }
 
@@ -233,7 +233,7 @@ public final class BiliCatalogClient {
     public static Call<List<Episode>> episodes(Video video) {
         boolean bangumi = !video.season().isEmpty();
         String path = bangumi ? "/pgc/view/web/season?season_id=" + video.season() : "/x/web-interface/view?bvid=" + video.id();
-        var response = HTTP.sendAsync(request(URI.create(API + path), "www"), ignored -> new BiliBiliResponseBody());
+        var response = HTTP.sendAsync(request(URI.create(API + path), "www"), ignored -> BiliBiliResponseBody.create());
         return new Call<>(response, response.thenApply(reply -> parseEpisodes(body(reply), video, bangumi)));
     }
 

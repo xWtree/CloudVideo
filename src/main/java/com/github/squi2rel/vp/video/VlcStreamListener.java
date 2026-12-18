@@ -123,7 +123,7 @@ final class VlcStreamListener implements IVideoListener {
         }
         for (VlcStreamListener listener : listeners) listener.cancel();
         ListenerShutdownMonitor.start(
-                "VideoPlayer-VLC-shutdown-monitor",
+                "CloudVideo-VLC-shutdown-monitor",
                 listeners,
                 ACTIVE::contains,
                 SHUTDOWN_MONITOR_MS,
@@ -204,7 +204,7 @@ final class VlcStreamListener implements IVideoListener {
         lastPlayTime = 0;
         lastPlayUpdateTime = System.currentTimeMillis();
         ACTIVE.add(this);
-        thread = new Thread(this::run, "VideoPlayer-VLC-stream");
+        thread = new Thread(this::run, "CloudVideo-VLC-stream");
         thread.setDaemon(true);
         thread.start();
     }

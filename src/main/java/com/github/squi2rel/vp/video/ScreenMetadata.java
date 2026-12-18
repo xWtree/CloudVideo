@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
 
 public class ScreenMetadata {
     public static final int MAX_ENTRIES = 255;
+    public static final String KEY_PLAYBACK_MODE = "playbackMode";
     public static final String KEY_MAPPING_UVS = "mapping.uvs";
     public static final String KEY_DEFAULT_VOLUME = "defaultVolume";
     public static final String KEY_DANMAKU_ENABLED = "danmaku";

@@ -183,7 +183,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
                                   boolean biliScreenQualityOverlayOpen, boolean youtubeScreenQualityOverlay,
                                   boolean ccSubtitleOverlayOpen,
                                   boolean playbackPreviewPinned) {
-        super(VpTexts.tr("screen.videoplayer.management", "VideoPlayer Management"));
+        super(VpTexts.tr("screen.videoplayer.management", "CloudVideo Management"));
         this.editor = editor;
         this.tab = tab;
         this.playbackPreviewPinned = playbackPreviewPinned && tab == Tab.PLAYBACK;
@@ -222,7 +222,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
                                   boolean biliScreenQualityOverlayOpen, boolean youtubeScreenQualityOverlay,
                                   boolean ccSubtitleOverlayOpen,
                                   boolean playbackPreviewPinned) {
-        super(VpTexts.tr("screen.videoplayer.management", "VideoPlayer Management"));
+        super(VpTexts.tr("screen.videoplayer.management", "CloudVideo Management"));
         this.editor = editor;
         this.tab = tab;
         this.playbackPreviewPinned = playbackPreviewPinned && tab == Tab.PLAYBACK;
@@ -1670,9 +1670,9 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
         return switch (connection.state()) {
             case IDLE -> VpTexts.tr("status.videoplayer.connection.idle", "Waiting for a server connection");
             case CONNECTING -> VpTexts.tr("status.videoplayer.connection.connecting", "Connecting, attempt %s", Math.max(1, connection.attempts()));
-            case CONNECTED -> VpTexts.tr("status.videoplayer.connection.connected", "Connected to VideoPlayer server %s",
+            case CONNECTED -> VpTexts.tr("status.videoplayer.connection.connected", "Connected to CloudVideo server %s",
                     displayConnectionVersion(connection.remoteVersion()));
-            case CHANNEL_UNAVAILABLE -> VpTexts.tr("status.videoplayer.connection.channel_unavailable", "Unavailable: server did not register the VideoPlayer channel");
+            case CHANNEL_UNAVAILABLE -> VpTexts.tr("status.videoplayer.connection.channel_unavailable", "Unavailable: server did not register the CloudVideo channel");
             case VERSION_MISMATCH -> VpTexts.tr("status.videoplayer.connection.version_mismatch", "Version mismatch: local %s, server %s",
                     displayConnectionVersion(connection.localVersion()), displayConnectionVersion(connection.remoteVersion()));
             case TIMED_OUT -> VpTexts.tr("status.videoplayer.connection.timed_out", "No response after 10 seconds; retrying in background");

@@ -74,7 +74,7 @@ class VpButtonWidget extends AbstractWidget {
         int fill = fillColor();
         int border = borderColor();
         int textColor = textColor();
-        VpUiRenderer.drawBox(context, getX(), getY(), getWidth(), getHeight(), fill, border);
+        CloudVideoSkin.field(context, getX(), getY(), getWidth(), getHeight(), fill, border);
         Font textRenderer = Minecraft.getInstance().font;
         drawButtonText(context, textRenderer, textColor);
     }
@@ -104,8 +104,8 @@ class VpButtonWidget extends AbstractWidget {
         String visibleLabel = textRenderer.width(label) > innerWidth
                 ? textRenderer.plainSubstrByWidth(label, Math.max(0, innerWidth - textRenderer.width(ELLIPSIS))) + ELLIPSIS
                 : label;
-        Component visibleText = Component.literal(visibleLabel);
-        int textWidth = textRenderer.width(visibleLabel);
+        Component visibleText = CloudVideoSkin.text(Component.literal(visibleLabel));
+        int textWidth = textRenderer.width(visibleText);
         int textX = left + Math.max(0, (innerWidth - textWidth) / 2);
         int textY = getY() + Math.max(1, (getHeight() - textRenderer.lineHeight) / 2);
         if (theme.textShadow()) {

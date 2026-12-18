@@ -55,6 +55,7 @@ def versionClientPaths = fileTree(versionClientRoot) {
 }
 def sharedClientSources = fileTree(rootProject.file('src/client/java')) {
 	exclude versionClientPaths
+	exclude 'com/github/squi2rel/vp/creation/StartupGuideScreen.java', 'com/github/squi2rel/vp/creation/VideoManagementScreen.java', 'com/github/squi2rel/vp/creation/VideoCreationScreen.java'
 }
 
 sourceSets {

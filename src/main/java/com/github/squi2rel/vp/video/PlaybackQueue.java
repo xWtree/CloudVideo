@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class PlaybackQueue {
     public static final int MAX_ITEMS = 32;
@@ -44,6 +45,22 @@ public class PlaybackQueue {
         VideoInfo info = infos.poll();
         if (info != null) screen.queueChanged();
         return info;
+    }
+
+    void advance(PlaybackMode mode, boolean repeatCurrent) {
+        if (infos.isEmpty() || repeatCurrent && mode == PlaybackMode.REPEAT_ONE) return;
+        VideoInfo current = infos.removeFirst();
+        if (mode == PlaybackMode.REPEAT_ALL && (repeatCurrent || !infos.isEmpty())) {
+            infos.addLast(current);
+        } else if (mode == PlaybackMode.SHUFFLE && infos.size() > 1) {
+            int skip = ThreadLocalRandom.current().nextInt(infos.size());
+            var iterator = infos.iterator();
+            while (skip-- > 0) iterator.next();
+            VideoInfo selected = iterator.next();
+            iterator.remove();
+            infos.addFirst(selected);
+        }
+        screen.queueChanged();
     }
 
     public void clear() {

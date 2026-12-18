@@ -1,5 +1,7 @@
-# 插件名称：固定 VideoPlayer，用于命令命名空间。
-name: VideoPlayer
+# 插件名称，同时用于命令命名空间。
+name: CloudVideo
+# 旧版插件名，用于兼容依赖 VideoPlayer 的插件。
+provides: [VideoPlayer]
 # 入口类：固定为现有插件主类。
 main: com.github.squi2rel.vp.VideoPlayerPaperPlugin
 # 插件版本：由 Gradle 构建自动填充。
@@ -18,7 +20,7 @@ commands:
   vlc:
     description: 管理客户端加入时的版本提示。
     # 命令用法：显示给缺少参数的使用者。
-    usage: /videoplayer:vlc joinmessage
+    usage: /cloudvideo:vlc joinmessage
     # 执行所需权限节点。
     permission: videoplayer.joinmessage
   vlcversion:

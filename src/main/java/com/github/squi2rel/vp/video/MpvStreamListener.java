@@ -93,7 +93,7 @@ final class MpvStreamListener implements IVideoListener {
         List<MpvStreamListener> listeners = List.copyOf(ACTIVE);
         for (MpvStreamListener listener : listeners) listener.cancel();
         ListenerShutdownMonitor.start(
-                "VideoPlayer-MPV-shutdown-monitor",
+                "CloudVideo-MPV-shutdown-monitor",
                 listeners,
                 ACTIVE::contains,
                 SHUTDOWN_MONITOR_MS,
@@ -191,7 +191,7 @@ final class MpvStreamListener implements IVideoListener {
             progressClock.reset(false);
             resetTelemetry();
             ACTIVE.add(this);
-            thread = new Thread(this::run, "VideoPlayer-MPV-stream");
+            thread = new Thread(this::run, "CloudVideo-MPV-stream");
             thread.setDaemon(true);
             thread.start();
         } catch (RuntimeException | Error error) {

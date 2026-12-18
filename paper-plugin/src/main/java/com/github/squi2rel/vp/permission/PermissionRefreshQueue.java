@@ -85,7 +85,7 @@ public final class PermissionRefreshQueue implements AutoCloseable {
             if (task == FoliaScheduler.TaskHandle.NONE) remove(uuid, entry);
         } catch (RuntimeException | Error error) {
             remove(uuid, entry);
-            VideoPlayerMain.LOGGER.warn("Failed to schedule VideoPlayer permission refresh", error);
+            VideoPlayerMain.LOGGER.warn("Failed to schedule CloudVideo permission refresh", error);
             if (error instanceof Error fatal) throw fatal;
         }
     }
@@ -130,7 +130,7 @@ public final class PermissionRefreshQueue implements AutoCloseable {
             schedule(uuid, player, entry);
         } catch (RuntimeException | Error error) {
             remove(uuid, entry);
-            VideoPlayerMain.LOGGER.warn("Failed to refresh VideoPlayer permissions", error);
+            VideoPlayerMain.LOGGER.warn("Failed to refresh CloudVideo permissions", error);
             if (error instanceof Error fatal) throw fatal;
         }
     }

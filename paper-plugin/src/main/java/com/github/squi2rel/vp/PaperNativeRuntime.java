@@ -122,7 +122,7 @@ public final class PaperNativeRuntime {
             installer.install(this::isCurrent);
         } catch (Throwable installError) {
             if (!isCurrent()) return;
-            VideoPlayerMain.LOGGER.warn("Failed to prepare VideoPlayer native package; trying system libraries", installError);
+            VideoPlayerMain.LOGGER.warn("Failed to prepare CloudVideo native package; trying system libraries", installError);
         }
         if (!isCurrent()) return;
         StreamListener.resetLoadState();
@@ -149,7 +149,7 @@ public final class PaperNativeRuntime {
             error = null;
             VideoPlayerMain.error = null;
             state.set(State.READY);
-            VideoPlayerMain.LOGGER.info("VideoPlayer stream listener backend is ready");
+            VideoPlayerMain.LOGGER.info("CloudVideo stream listener backend is ready");
         } else {
             publishUnavailable(attempt.error() == null
                     ? new IllegalStateException("Cannot load stream listener backend")

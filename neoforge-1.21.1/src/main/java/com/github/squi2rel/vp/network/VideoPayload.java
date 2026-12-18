@@ -12,7 +12,7 @@ public record VideoPayload(byte[] data) implements CustomPacketPayload {
     public static final StreamCodec<RegistryFriendlyByteBuf, VideoPayload> CODEC = StreamCodec.ofMember((payload, buf) ->
             buf.writeBytes(payload.data), buf -> {
         if (buf.readableBytes() > VideoPackets.MAX_PAYLOAD_BYTES) {
-            throw new IllegalStateException("VideoPlayer payload exceeds " + VideoPackets.MAX_PAYLOAD_BYTES + " bytes");
+            throw new IllegalStateException("CloudVideo payload exceeds " + VideoPackets.MAX_PAYLOAD_BYTES + " bytes");
         }
         byte[] data = new byte[buf.readableBytes()];
         buf.readBytes(data);

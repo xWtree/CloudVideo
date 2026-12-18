@@ -105,7 +105,7 @@ public class StartupGuideScreen extends Screen {
     private int contentHeight;
 
     public StartupGuideScreen(Screen parent) {
-        super(VpTexts.tr("screen.videoplayer.startup_guide", "VideoPlayer Guide"));
+        super(VpTexts.tr("screen.videoplayer.startup_guide", "CloudVideo Guide"));
         this.parent = parent;
     }
 

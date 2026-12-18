@@ -271,7 +271,7 @@ tasks.register('verifyRelease') {
 					}
 				} else {
 					String plugin = new String(readEntry(jar, 'plugin.yml'), StandardCharsets.UTF_8)
-					if (yamlValue(plugin, 'name') != 'VideoPlayer') throw new GradleException("${archive.name} has an invalid plugin name")
+					if (yamlValue(plugin, 'name') != 'CloudVideo') throw new GradleException("${archive.name} has an invalid plugin name")
 					if (yamlValue(plugin, 'main') != 'com.github.squi2rel.vp.VideoPlayerPaperPlugin') {
 						throw new GradleException("${archive.name} has an invalid main class")
 					}

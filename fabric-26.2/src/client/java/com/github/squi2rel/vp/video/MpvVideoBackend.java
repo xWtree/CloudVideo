@@ -151,7 +151,7 @@ public class MpvVideoBackend implements VideoBackend {
     @Override
     public void init() {
         CompletableFuture<Pointer> created = new CompletableFuture<>();
-        eventThread = new Thread(() -> eventLoop(created), "VideoPlayer-MPV");
+        eventThread = new Thread(() -> eventLoop(created), "CloudVideo-MPV");
         eventThread.setDaemon(true);
         eventThread.start();
 
@@ -175,7 +175,7 @@ public class MpvVideoBackend implements VideoBackend {
         }
         CompletableFuture<Void> rendererReady = new CompletableFuture<>();
         renderThreadStopped.set(false);
-        renderThread = new Thread(() -> renderLoop(rendererReady), "VideoPlayer-MPV-GL");
+        renderThread = new Thread(() -> renderLoop(rendererReady), "CloudVideo-MPV-GL");
         renderThread.setDaemon(true);
         renderThread.start();
         rendererReady.join();
@@ -720,7 +720,7 @@ public class MpvVideoBackend implements VideoBackend {
             glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
             glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
 
-            long window = glfwCreateWindow(1, 1, "VideoPlayer MPV", NULL, share);
+            long window = glfwCreateWindow(1, 1, "CloudVideo MPV", NULL, share);
             if (window == NULL) {
                 PointerBuffer description = BufferUtils.createPointerBuffer(1);
                 int error = glfwGetError(description);

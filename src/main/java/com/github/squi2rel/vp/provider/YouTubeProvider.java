@@ -103,7 +103,7 @@ public class YouTubeProvider implements IVideoProvider {
         String url = normalizedUrl(str);
         if (url == null) return null;
         long resolutionId = RESOLUTION_IDS.incrementAndGet();
-        String threadName = "VideoPlayer-yt-dlp-" + resolutionId;
+        String threadName = "CloudVideo-yt-dlp-" + resolutionId;
         ResolutionCancellation cancellation = new ResolutionCancellation();
         ResolutionFuture future = new ResolutionFuture(cancellation);
         Thread worker = new Thread(() -> {

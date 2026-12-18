@@ -25,12 +25,12 @@ public final class VlcVersionCommand implements CommandExecutor {
         List<ClientVersionTracker.ClientVersion> versions = ClientVersionTracker.versionSnapshot();
         sender.sendMessage(PaperTexts.text(VpTranslation.of(
                 "message.videoplayer.client_versions_header",
-                "Connected players and VideoPlayer client versions"
+                "Connected players and CloudVideo client versions"
         )).color(NamedTextColor.GOLD));
         if (versions.isEmpty()) {
             sender.sendMessage(PaperTexts.text(VpTranslation.of(
                     "message.videoplayer.client_versions_empty",
-                    "No VideoPlayer client versions were detected"
+                    "No CloudVideo client versions were detected"
             )).color(NamedTextColor.GRAY));
             return true;
         }

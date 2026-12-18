@@ -13,13 +13,15 @@ import com.github.squi2rel.vp.provider.bilibili.BiliCatalogClient.Video;
 import com.github.squi2rel.vp.provider.music.CloudMusicCatalog;
 import com.github.squi2rel.vp.video.ClientVideoArea;
 import com.github.squi2rel.vp.video.ClientVideoScreen;
-import com.github.squi2rel.vp.video.VideoBackends;
-import com.github.squi2rel.vp.video.ScreenAudio;
+import com.github.squi2rel.vp.video.MetaValue;
+import com.github.squi2rel.vp.video.PlaybackMode;
+import com.github.squi2rel.vp.video.ScreenMetadata;
 import com.github.squi2rel.vp.ScreenRenderer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -32,16 +34,28 @@ import org.joml.Vector3f;
 
 import static com.github.squi2rel.vp.creation.CloudVideoSkin.*;
 
-final class CloudVideoScreen extends Screen {
+public final class CloudVideoScreen extends Screen {
     private static final int DESIGN_WIDTH = 1024;
     private static final int DESIGN_HEIGHT = 684;
     private static final int GAP = 10;
     private static final int CONTROL = 32;
     private static final int SIDEBAR_QUEUE_Y = 142;
-    private static final int WATCH_SCREENS_Y = 218;
-    private static final int WATCH_ROW_HEIGHT = 30;
+    private static final int QUEUE_HEADER_Y = 112;
+    private static final int QUEUE_MODE_WIDTH = 171;
+    private static final int QUEUE_SKIP_WIDTH = 150;
+    private static final int QUEUE_MENU_GAP = 8;
+    private static final int QUEUE_MENU_ROW = 32;
+    private static final int QUEUE_MENU_PADDING = 6;
+    private static final PlaybackMode[] PLAYBACK_MODES = PlaybackMode.values();
+    private static final int WATCH_GROUP_Y = 220;
+    private static final int WATCH_ROW_HEIGHT = 33;
+    private static final int WATCH_SCREENS_Y = WATCH_GROUP_Y + WATCH_ROW_HEIGHT;
+    private static final int WATCH_GROUP_INSET = 30;
+    private static final int WATCH_SCREEN_X = 20;
+    private static final int WATCH_SCREEN_INSET = 30;
     private static final int EDIT_SCREENS_Y = 301;
-    private static final int HEADER_TOOL_WIDTH = 63;
+    private static final int HEADER_TOOL_WIDTH = 106;
+    private static final int HEADER_CLOSE_INSET = 42;
     private static final int COVER_WIDTH = 438;
     private static final int FEATURE_TEXT_X = 657;
     private static final float FEATURE_TITLE_SCALE = 1.3f;
@@ -63,6 +77,8 @@ final class CloudVideoScreen extends Screen {
     private static final int MUSIC_LIST_Y = 382;
     private static final int MUSIC_NAV_Y = 327;
     private final VideoCreationEditor editor;
+    private final Screen parent;
+    private final CloudVideoPlaybackSettings playbackSettings = new CloudVideoPlaybackSettings();
     private final CloudVideoCovers covers = new CloudVideoCovers();
     private Tab tab;
     private ClientVideoScreen destination;
@@ -104,15 +120,27 @@ final class CloudVideoScreen extends Screen {
     private int tileCount;
     private int featureY, featureH, tileY, tileH, footerY;
     private int left, top, right, bottom, bodyX, bodyW, sidebarW;
+    private static final int ADVANCED_TOP = 60;
+    private static final int AREA_FORM_Y = 164;
+    private static final int AREA_FORM_HEIGHT = 452;
+    private static final int AREA_FORM_WIDTH = 293;
+    private static final int AREA_FORM_PADDING = 20;
+    private static final int AREA_PREVIEW_GAP = 16;
+    private CloudVideoAdvancedPanel advanced;
+    private Screen editorTool;
     private float panelScale, panelX, panelY;
     private EditBox textField;
-    private CloudVideoButton repairButton;
     private CloudVideoButton playButton;
     private CloudVideoButton queueButton;
     private CloudVideoButton skipButton;
+    private CloudVideoButton modeMenuButton;
+    private boolean modeMenuOpen;
+    private final java.util.EnumMap<PlaybackMode, CloudVideoButton> modeButtons = new java.util.EnumMap<>(PlaybackMode.class);
+    private ClientVideoScreen pendingModeScreen;
     private CloudVideoButton followingButton;
     private CloudVideoGeometryPreview geometry;
-    private int screenOffset;
+    private int editScreenOffset;
+    private int watchOffset;
     private long watchRosterRevision = -1;
     private long editRosterRevision = -1;
     private List<WatchRow> watchRows = List.of();
@@ -120,9 +148,14 @@ final class CloudVideoScreen extends Screen {
     private VideoCreationEditor.ScreenMode screenMode = VideoCreationEditor.ScreenMode.RECTANGLE;
 
     CloudVideoScreen(VideoCreationEditor editor, ClientVideoScreen current) {
+        this(editor, current, null, false);
+    }
+
+    private CloudVideoScreen(VideoCreationEditor editor, ClientVideoScreen current, Screen parent, boolean settings) {
         super(Component.literal("CloudVideo"));
         this.editor = editor;
-        tab = editor.selecting() ? Tab.BUILD : Tab.VIDEO;
+        this.parent = parent;
+        tab = settings ? Tab.SETTINGS : editor.selecting() ? Tab.BUILD : Tab.VIDEO;
         displayedDestination = current;
         destination = current == null ? null : current.getScreen();
         if (editor.selecting()) {
@@ -149,13 +182,17 @@ final class CloudVideoScreen extends Screen {
         if (tab == Tab.VIDEO && !loadAttempted && (!authorSearch || !query.isBlank())) fetch(1);
     }
 
-    private void layout() {
+    void layout() {
+        if (tab != Tab.SETTINGS) playbackSettings.flush();
+        if (tab != Tab.ADVANCED && editorTool != null) editorTool.onClose();
         clearWidgets();
         textField = null;
-        repairButton = null;
         playButton = null;
         queueButton = null;
         skipButton = null;
+        modeMenuButton = null;
+        modeButtons.clear();
+        if (tab != Tab.QUEUE) modeMenuOpen = false;
         followingButton = null;
         left = 1;
         right = DESIGN_WIDTH - 1;
@@ -165,12 +202,19 @@ final class CloudVideoScreen extends Screen {
         bodyX = 201;
         bodyW = 798;
 
-        int closeX = right - 42;
+        int closeX = right - HEADER_CLOSE_INSET;
         int settingsX = closeX - 10 - HEADER_TOOL_WIDTH;
-        nav(Tab.BUILD, tr("build", "Edit"), settingsX - 5 - HEADER_TOOL_WIDTH, 15, HEADER_TOOL_WIDTH, tab == Tab.BUILD);
-        nav(Tab.SETTINGS, tr("settings", "Settings"), settingsX, 15, HEADER_TOOL_WIDTH, tab == Tab.SETTINGS);
+        nav(Tab.BUILD, tr("build", "Edit"), settingsX - 5 - HEADER_TOOL_WIDTH, 15, HEADER_TOOL_WIDTH,
+                tab == Tab.BUILD || tab == Tab.ADVANCED).leadingIcon(Icon.EDIT);
+        nav(Tab.SETTINGS, tr("settings", "Settings"), settingsX, 15, HEADER_TOOL_WIDTH,
+                tab == Tab.SETTINGS).leadingIcon(Icon.SETTINGS);
         button(closeX, 15, 28, 28, VpTexts.tr("button.videoplayer.close", "Close"), false, false, this::onClose)
                 .iconOnly(Icon.CLOSE);
+        if (tab == Tab.ADVANCED) {
+            footerY = bottom;
+            advancedContent().init(DESIGN_WIDTH, DESIGN_HEIGHT - ADVANCED_TOP);
+            return;
+        }
         layoutPlaybackNav();
         if (tab == Tab.VIDEO || tab == Tab.QUEUE) layoutWatchSidebar();
         switch (tab) {
@@ -180,16 +224,20 @@ final class CloudVideoScreen extends Screen {
             }
             case QUEUE -> layoutQueue();
             case BUILD -> layoutBuild();
-            case SETTINGS -> layoutSettings();
+            case ADVANCED -> {}
+            case SETTINGS -> {
+                footerY = bottom - 23;
+                playbackSettings.layoutNavigation(this, left + GAP, sidebarW - 2 * GAP);
+                playbackSettings.layout(this, bodyX, bodyW);
+            }
         }
     }
 
     private CloudVideoButton nav(Tab target, Component title, int x, int y, int width, boolean selected) {
         return button(x, y, width, CONTROL - 2, title, false, selected, () -> {
+            if (target == Tab.BUILD && tab != Tab.BUILD) editScreenOffset = 0;
             tab = target;
             feedback = Component.empty();
-            if (target == Tab.QUEUE) queueOffset = 0;
-            screenOffset = 0;
             layout();
             if (target == Tab.VIDEO && !loadAttempted && (!authorSearch || !query.isBlank())) fetch(1);
         });
@@ -199,51 +247,70 @@ final class CloudVideoScreen extends Screen {
         int x = left + GAP;
         int width = sidebarW - 2 * GAP;
         button(x, 72, width, 30, tr("video_playback", "Video playback"), false, tab == Tab.VIDEO && !music,
-                () -> showSource(false)).leftAlign(9);
+                () -> showSource(false)).leadingIcon(Icon.PLAY);
         button(x, 107, width, 30, tr("music_playback", "Music playback"), false, tab == Tab.VIDEO && music,
-                () -> showSource(true)).leftAlign(9);
-        nav(Tab.QUEUE, tr("queue", "Queue"), x, SIDEBAR_QUEUE_Y, width, tab == Tab.QUEUE).leftAlign(9);
+                () -> showSource(true)).leadingIcon(Icon.MUSIC);
+        nav(Tab.QUEUE, tr("queue", "Queue"), x, SIDEBAR_QUEUE_Y, width, tab == Tab.QUEUE).leadingIcon(Icon.QUEUE);
     }
 
     private void layoutWatchSidebar() {
         long currentRevision = ClientPacketHandler.watchRosterRevision();
+        boolean firstRoster = watchRosterRevision == -1;
         if (watchRosterRevision != currentRevision) {
             watchRows = screenRoster();
             watchRosterRevision = currentRevision;
         }
+        ClientVideoScreen previousSelection = displayedDestination;
         if (displayedDestination == null || !isWatchScreen(displayedDestination)) {
             displayedDestination = watchRows.stream().map(WatchRow::screen).filter(java.util.Objects::nonNull).findFirst().orElse(null);
         }
         ClientVideoScreen target = displayedDestination == null ? null : displayedDestination.getScreen();
         if (destination != target) {
+            modeMenuOpen = false;
             queueOffset = 0;
             feedback = Component.empty();
         }
         destination = target;
-        int navW = sidebarW - 2 * GAP;
+        if (watchRows.isEmpty()) {
+            watchOffset = 0;
+            return;
+        }
         int rows = sidebarRows();
-        screenOffset = Math.clamp(screenOffset, 0, Math.max(0, watchRows.size() - rows));
-        for (int i = screenOffset; i < Math.min(watchRows.size(), screenOffset + rows); i++) {
+        // 第一行固定显示当前观影区，其余行随列表滚动。
+        watchOffset = Math.clamp(watchOffset, 1, Math.max(1, watchRows.size() - rows));
+        if (displayedDestination != null && (firstRoster || previousSelection != displayedDestination)) {
+            for (int i = 0; i < watchRows.size(); i++) {
+                if (watchRows.get(i).screen() != displayedDestination) continue;
+                watchOffset = Math.clamp(watchOffset, Math.max(1, i - rows + 1), i);
+                break;
+            }
+        }
+        int screenWidth = sidebarW - WATCH_SCREEN_X - GAP;
+        for (int i = watchOffset; i < Math.min(watchRows.size(), watchOffset + rows); i++) {
             WatchRow row = watchRows.get(i);
-            int rowY = WATCH_SCREENS_Y + (i - screenOffset) * WATCH_ROW_HEIGHT;
+            int rowY = WATCH_SCREENS_Y + (i - watchOffset) * WATCH_ROW_HEIGHT;
             ClientVideoScreen screen = row.screen();
             if (row.heading()) {
                 addRenderableOnly((graphics, mouseX, mouseY, delta) ->
-                        label(graphics, font, semibold(row.title()), 20, rowY + 14, navW - 18, TEXT));
-            } else {
-                boolean last = i + 1 == watchRows.size() || watchRows.get(i + 1).heading();
-                addRenderableOnly((graphics, mouseX, mouseY, delta) -> {
-                    graphics.fill(24, rowY, 25, rowY + (last ? 15 : WATCH_ROW_HEIGHT), LINE);
-                    graphics.fill(24, rowY + 14, 33, rowY + 15, LINE);
-                    if (screen == null) label(graphics, font, row.title(), 43, rowY + 14, navW - 39, MUTED);
-                });
-                if (screen == null) continue;
-                button(34, rowY, left + GAP + navW - 34, WATCH_ROW_HEIGHT - 2, row.title(), false,
-                        screen == displayedDestination, () -> {
-                            displayedDestination = screen;
-                            layout();
-                        }).leftAlign(9);
+                        drawWatchGroup(graphics, row.areaTitle(), rowY, false));
+                continue;
             }
+            if (screen == null) {
+                addRenderableOnly((graphics, mouseX, mouseY, delta) ->
+                        label(graphics, font, row.title(), WATCH_SCREEN_X + WATCH_SCREEN_INSET, rowY + 16,
+                                screenWidth - WATCH_SCREEN_INSET - GAP, MUTED));
+                continue;
+            }
+            boolean selected = screen == displayedDestination;
+            button(WATCH_SCREEN_X, rowY, screenWidth, WATCH_ROW_HEIGHT - 3, row.title(), false, selected, () -> {
+                if (displayedDestination == screen) return;
+                displayedDestination = screen;
+                layout();
+            }).leftAlign(WATCH_SCREEN_INSET);
+            addRenderableOnly((graphics, mouseX, mouseY, delta) -> {
+                if (selected) rounded(graphics, WATCH_SCREEN_X, rowY + 8, 3, 14, ACCENT);
+                Icon.SCREEN.draw(graphics, WATCH_SCREEN_X + 9, rowY + 6, 18, selected ? ACCENT : MUTED);
+            });
         }
     }
 
@@ -611,14 +678,87 @@ final class CloudVideoScreen extends Screen {
 
     private void layoutQueue() {
         footerY = bottom - 34;
-        if (destination == null) return;
-        skipButton = button(769, HEADING_CENTER_Y - 16, 230, 32, nextEpisodeLabel(), false, false, this::skipEpisode);
-        updateSkipButton();
+        if (destination == null) {
+            modeMenuOpen = false;
+            return;
+        }
+        int y = QUEUE_HEADER_Y - CONTROL / 2;
+        int x = queueModeX();
+        modeMenuButton = button(x, y, QUEUE_MODE_WIDTH, CONTROL, Component.empty(), false, false,
+                () -> setModeMenuOpen(!modeMenuOpen));
+        modeMenuButton.leftAlign(12);
+        skipButton = button(bodyX + bodyW - QUEUE_SKIP_WIDTH, y, QUEUE_SKIP_WIDTH, CONTROL,
+                nextEpisodeLabel(), false, false, this::skipEpisode);
+        skipButton.leadingIcon(Icon.SKIP);
+        for (int i = 0; i < PLAYBACK_MODES.length; i++) {
+            var mode = PLAYBACK_MODES[i];
+            int row = queueMenuTop() + QUEUE_MENU_PADDING + i * QUEUE_MENU_ROW;
+            var entry = button(x + QUEUE_MENU_PADDING, row, QUEUE_MODE_WIDTH - 2 * QUEUE_MENU_PADDING,
+                    QUEUE_MENU_ROW - 2, VpTexts.text(mode.translation()), false, false, () -> setPlaybackMode(mode));
+            entry.leftAlign(10);
+            modeButtons.put(mode, entry);
+        }
+        updateQueueControls();
+    }
+
+    private int queueModeX() {
+        return bodyX + bodyW - QUEUE_SKIP_WIDTH - QUEUE_MENU_GAP - QUEUE_MODE_WIDTH;
+    }
+
+    private static int queueMenuTop() {
+        return QUEUE_HEADER_Y + CONTROL / 2 + 6;
+    }
+
+    private static int queueMenuHeight() {
+        return PLAYBACK_MODES.length * QUEUE_MENU_ROW + QUEUE_MENU_PADDING * 2;
+    }
+
+    private void setModeMenuOpen(boolean open) {
+        if (modeMenuOpen == open) return;
+        modeMenuOpen = open;
+        updateQueueControls();
+        if (open) {
+            setInitialFocus(modeButtons.get(PlaybackMode.read(destination.metadata)));
+        } else {
+            setInitialFocus(modeMenuButton);
+        }
     }
 
     private Component nextEpisodeLabel() {
         return ClientPermissionCache.allowedForScreen(VideoPermissionAction.FORCE_SKIP, destination)
-                ? tr("next_episode", "Next episode") : tr("vote_next_episode", "Vote to skip this episode");
+                ? tr("next_episode", "Next item") : tr("vote_next_episode", "Vote to skip");
+    }
+
+    private void updateQueueControls() {
+        var mode = PlaybackMode.read(destination.metadata);
+        boolean canChange = pendingModeScreen == null
+                && ClientPermissionCache.allowedOrUnknown(VideoPermissionAction.SET_METADATA, destination);
+        if (!canChange) modeMenuOpen = false;
+        modeMenuButton.active = canChange;
+        modeMenuButton.setSelected(modeMenuOpen);
+        modeMenuButton.setMessage(tr("queue_mode_current", "Mode: %s",
+                VpTexts.text(mode.translation()).getString()));
+        modeButtons.forEach((option, control) -> {
+            control.visible = modeMenuOpen;
+            control.active = modeMenuOpen && canChange;
+            control.setSelected(option == mode);
+        });
+        updateSkipButton();
+    }
+
+    private void setPlaybackMode(PlaybackMode mode) {
+        setModeMenuOpen(false);
+        var screen = destination;
+        if (screen == null || pendingModeScreen != null || PlaybackMode.read(screen.metadata) == mode) return;
+        if (!ClientPermissionCache.allowedOrUnknown(VideoPermissionAction.SET_METADATA, screen)) return;
+        pendingModeScreen = screen;
+        updateQueueControls();
+        ClientPacketHandler.setMetadata(screen, ScreenMetadata.KEY_PLAYBACK_MODE, MetaValue.ofString(mode.name()), result -> {
+            pendingModeScreen = null;
+            if (destination != screen || tab != Tab.QUEUE) return;
+            feedback = ClientPacketHandler.failed(result) ? VpTexts.text(result.message()) : Component.empty();
+            updateQueueControls();
+        });
     }
 
     private void updateSkipButton() {
@@ -649,9 +789,13 @@ final class CloudVideoScreen extends Screen {
             area = areas.stream().findFirst().orElse(null);
             if (editing != null) draftName = "";
             editing = null;
-            areaMode = area == null;
+            if (area == null) areaMode = true;
         }
         layoutBuildSidebar(areas);
+        if (areaMode) {
+            layoutAreaForm();
+            return;
+        }
         footerY = 570;
         int fieldY = 514;
         int fieldW = 318;
@@ -679,10 +823,46 @@ final class CloudVideoScreen extends Screen {
         } else {
             button(actionX, actionY, actionW, CONTROL, tr("advanced_build", "Advanced"),
                     false, false,
-                    () -> editor.openBuildConfigScreen(editing));
-            button(actionX + actionW + 5, actionY, actionW, CONTROL, areaMode ? tr("new_area", "Select area bounds")
-                    : tr("place", "Place / move screen"), true, false, () -> startSelection(areaMode)).active = areaMode || area != null;
+                    () -> openAdvanced(editing));
+            button(actionX + actionW + 5, actionY, actionW, CONTROL, tr("place", "Place / move screen"),
+                    true, false, () -> startSelection(false)).active = area != null;
         }
+    }
+
+    private void layoutAreaForm() {
+        footerY = AREA_FORM_Y + AREA_FORM_HEIGHT + 14;
+        int formX = bodyX + AREA_FORM_PADDING;
+        int formWidth = AREA_FORM_WIDTH - AREA_FORM_PADDING * 2;
+        int previewX = bodyX + AREA_FORM_WIDTH + AREA_PREVIEW_GAP + AREA_FORM_PADDING;
+        int previewW = bodyX + bodyW - AREA_FORM_PADDING - previewX;
+        boolean selecting = editor.selecting();
+        if (!selecting && draftName.isBlank()) draftName = editor.suggestedAreaName();
+        textField = field(formX, AREA_FORM_Y + 91, formWidth, draftName, tr("area_name", "Viewing area name"),
+                96, value -> draftName = value);
+        textField.setEditable(!selecting);
+        boolean ready = selecting && editor.ready();
+        button(formX, AREA_FORM_Y + 344, formWidth, 39,
+                ready ? tr("create_viewing_area", "Create viewing area")
+                        : selecting ? tr("resume_area_selection", "Continue selecting")
+                        : tr("start_area_selection", "Select corners"),
+                true, false, ready ? this::saveSelection : selecting ? this::onClose : () -> startSelection(true));
+        if (selecting) {
+            button(formX, AREA_FORM_Y + 391, formWidth, CONTROL, tr("reselect", "Reselect points"),
+                    false, false, () -> {
+                        editor.clearSelection();
+                        startSelection(true);
+                    });
+        }
+        geometry = new CloudVideoGeometryPreview(previewX, AREA_FORM_Y + 65, previewW, 343,
+                selecting ? buildVertices() : List.of(), true);
+    }
+
+    void openAreaForm() {
+        tab = Tab.BUILD;
+        areaMode = true;
+        draftName = editor.selecting() ? editor.draft().name : editor.suggestedAreaName();
+        feedback = Component.empty();
+        layout();
     }
 
     private void layoutBuildSidebar(List<ClientVideoArea> areas) {
@@ -696,17 +876,17 @@ final class CloudVideoScreen extends Screen {
             button(x + navW - 27, 190, 26, 28, tr("next_area", "Next viewing area"), false, false, this::cycleArea)
                     .iconOnly(Icon.NEXT).active = !editor.selecting();
         }
-        button(x, 226, navW, 32, tr("area_bounds", "Area bounds"), false, areaMode, () -> switchBuildMode(true, null));
+        button(x, 226, navW, 32, tr("create_viewing_area", "Create viewing area"), false, areaMode, () -> switchBuildMode(true, null));
         var screens = sortedBuildScreens();
         int newY = EDIT_SCREENS_Y + Math.min(8, screens.size()) * 35 + 10;
         button(x, newY, navW, 32, tr("new_screen", "New screen"), false, !areaMode && editing == null,
                 () -> switchBuildMode(false, null)).active = area != null && !editor.selecting();
         if (area == null) return;
         int rows = 8;
-        screenOffset = Math.clamp(screenOffset, 0, Math.max(0, screens.size() - rows));
-        for (int i = screenOffset; i < Math.min(screens.size(), screenOffset + rows); i++) {
+        editScreenOffset = Math.clamp(editScreenOffset, 0, Math.max(0, screens.size() - rows));
+        for (int i = editScreenOffset; i < Math.min(screens.size(), editScreenOffset + rows); i++) {
             var screen = screens.get(i);
-            button(x, EDIT_SCREENS_Y + (i - screenOffset) * 35, navW, 34, Component.literal(screen.name),
+            button(x, EDIT_SCREENS_Y + (i - editScreenOffset) * 35, navW, 34, Component.literal(screen.name),
                     false, !areaMode && editing == screen, () -> switchBuildMode(false, screen)).active = !editor.selecting();
         }
     }
@@ -751,54 +931,64 @@ final class CloudVideoScreen extends Screen {
         return corners;
     }
 
-    private void layoutSettings() {
-        footerY = bottom - 34;
-        repairButton = button(826, 226, 153, CONTROL, tr("repair", "Automatic repair"), true, false, CloudVideoDependencies::repair);
-        repairButton.active = !CloudVideoDependencies.running();
-        button(826, 323, 153, CONTROL, tr("runtime_settings", "Playback settings"), false, false,
-                () -> minecraft.gui.setScreen(new StartupGuideScreen(this)));
-        ScreenAudio.Mode mode = ScreenAudio.Mode.from(VideoPlayerClient.config.cloudVideoAudioMode);
-        var modes = ScreenAudio.Mode.values();
-        for (int i = 0; i < modes.length; i++) {
-            ScreenAudio.Mode choice = modes[i];
-            int x = 548 + (i % 3) * 143;
-            int y = 416 + (i / 3) * 39;
-            button(x, y, 135, CONTROL, audioLabel(choice), false, choice == mode, () -> {
-                VideoPlayerClient.config.cloudVideoAudioMode = choice.name();
-                VideoPlayerClient.saveConfig();
-                layout();
-            }).active = i < 2 || VideoBackends.MPV.equals(VideoBackends.normalize(VideoPlayerClient.config.videoBackend));
+    public static Screen settings(Screen current) {
+        if (current instanceof CloudVideoScreen panel) {
+            panel.openSettings();
+            return panel;
         }
+        return new CloudVideoScreen(VideoCreationEditor.instance(), null, current, true);
     }
 
-    private void drawSettings(GuiGraphicsExtractor graphics) {
-        heading(graphics, tr("settings", "Settings"));
-        settingsRow(graphics, 204, tr("dependency_settings", "Playback dependencies"),
-                VpTexts.text(CloudVideoDependencies.status()));
-        settingsRow(graphics, 300, tr("backend", "Playback backend · %s",
-                VideoBackends.normalize(VideoPlayerClient.config.videoBackend).toUpperCase(Locale.ROOT)),
-                tr("backend_details", "Choose the backend and set a download proxy"));
-        card(graphics, bodyX, 396, bodyW, 108, SIDEBAR);
-        label(graphics, font, semibold(tr("audio_effects", "Sound effects")), bodyX + 17, 419, 310, TEXT);
-        label(graphics, font, tr("audio_screen_source", "3D sound comes from the screen"), bodyX + 17, 448, 310, MUTED);
-        label(graphics, font, tr("audio_mpv", "Filters and directional panning use MPV"), bodyX + 17, 473, 310, MUTED);
+    void openAdvanced(ClientVideoScreen selected) {
+        editor.ensureDefaults();
+        replaceAdvanced(new CloudVideoAdvancedPanel(editor, selected, true));
     }
 
-    private Component audioLabel(ScreenAudio.Mode mode) {
-        return switch (mode) {
-            case SCREEN -> tr("audio_3d", "3D");
-            case STEREO -> tr("audio_2d", "2D");
-            case UNDERWATER -> tr("audio_underwater", "Underwater");
-            case DIALOGUE -> tr("audio_dialogue", "Dialogue boost");
-            case BASS -> tr("audio_bass", "Bass boost");
-            case ROOM -> tr("audio_room", "Small room");
-        };
+    void replaceAdvanced(CloudVideoAdvancedPanel screen) {
+        advanced = screen;
+        editorTool = null;
+        screen.attach(this);
+        tab = Tab.ADVANCED;
+        layout();
     }
 
-    private void settingsRow(GuiGraphicsExtractor graphics, int y, Component title, Component description) {
-        card(graphics, bodyX, y, bodyW, 81, SIDEBAR);
-        label(graphics, font, semibold(title), bodyX + 17, y + 20, 570, TEXT);
-        label(graphics, font, description, bodyX + 17, y + 46, 570, MUTED);
+    void openEditorTool(Screen screen) {
+        editorTool = screen;
+        screen.init(DESIGN_WIDTH, DESIGN_HEIGHT - ADVANCED_TOP);
+    }
+
+    void closeEditorTool() {
+        if (editorTool != null) editorTool.removed();
+        editorTool = null;
+    }
+
+    private Screen advancedContent() {
+        return editorTool == null ? advanced : editorTool;
+    }
+
+    public boolean editingAdvanced() {
+        return tab == Tab.ADVANCED;
+    }
+
+    void closeAdvanced() {
+        if (editorTool != null) {
+            closeEditorTool();
+            return;
+        }
+        tab = Tab.BUILD;
+        layout();
+    }
+
+    private void openSettings() {
+        tab = Tab.SETTINGS;
+        feedback = Component.empty();
+        layout();
+    }
+
+    @Override
+    public void onClose() {
+        if (editorTool != null) editorTool.onClose();
+        minecraft.gui.setScreen(parent);
     }
 
     @Override
@@ -815,9 +1005,13 @@ final class CloudVideoScreen extends Screen {
                 textField.setHighlightPos(cursor);
             }
         }
-        if (repairButton != null) repairButton.active = !CloudVideoDependencies.running();
+        if (tab == Tab.SETTINGS) playbackSettings.tick();
+        if (tab == Tab.ADVANCED) advancedContent().tick();
         if (playButton != null) updatePlayButton();
-        if (skipButton != null) updateSkipButton();
+        if (skipButton != null) {
+            queueOffset = Math.clamp(queueOffset, 0, CloudVideoQueueView.maxOffset(destination, footerY));
+            updateQueueControls();
+        }
     }
 
     @Override
@@ -828,27 +1022,57 @@ final class CloudVideoScreen extends Screen {
         pose.translate(panelX, panelY).scale(panelScale);
         shell(graphics, DESIGN_WIDTH, DESIGN_HEIGHT, 59, sidebarW);
         graphics.fill(left, 59, right, 60, LINE);
-        graphics.fill(176, 60, 177, bottom, LINE);
-        rounded(graphics, 16, 19, 22, 22, ACCENT);
-        triangle(graphics, 22, 24, 12, ON_ACCENT);
-        label(graphics, font, semibold(getTitle()), 47, 30, 124, TEXT);
-        label(graphics, font, breadcrumb(), bodyX, 76, bodyW, MUTED);
-        graphics.fill(177, 102, right, 103, LINE);
-        graphics.fill(177, footerY, right, footerY + 1, LINE);
+        graphics.fill(sidebarW, 60, sidebarW + 1, bottom, LINE);
+        int headerSeparatorX = right - HEADER_CLOSE_INSET - 6;
+        graphics.fill(headerSeparatorX, 19, headerSeparatorX + 1, 40, LINE);
+        rounded(graphics, 16, 16, 28, 28, ACCENT);
+        triangle(graphics, 23, 23, 14, ON_ACCENT);
+        pose.pushMatrix();
+        pose.translate(54, 30).scale(1.16f);
+        label(graphics, font, semibold(getTitle()), 0, 0, 98, TEXT);
+        pose.popMatrix();
+        if (tab == Tab.ADVANCED) {
+            pose.pushMatrix();
+            pose.translate(0, ADVANCED_TOP);
+            int x = (int) localX(mouseX);
+            int y = (int) localY(mouseY) - ADVANCED_TOP;
+            if (editorTool == null) advanced.drawInMenu(graphics, x, y, delta);
+            else editorTool.extractRenderState(graphics, x, y, delta);
+            pose.popMatrix();
+            super.extractRenderState(graphics, (int) localX(mouseX), (int) localY(mouseY), delta);
+            pose.popMatrix();
+            return;
+        }
+        if (tab == Tab.VIDEO || tab == Tab.BUILD && !areaMode) {
+            label(graphics, font, breadcrumb(), bodyX, 76, bodyW, MUTED);
+        }
+        if (tab == Tab.VIDEO) graphics.fill(177, 102, right, 103, LINE);
+        if (tab != Tab.SETTINGS) graphics.fill(177, footerY, right, footerY + 1, LINE);
         drawSidebar(graphics);
+        int localMouseX = (int) localX(mouseX);
+        int localMouseY = (int) localY(mouseY);
+        boolean watch = tab == Tab.VIDEO || tab == Tab.QUEUE;
+        Component hoveredLabel = watch && !modeMenuOpen ? watchTooltip(localMouseX, localMouseY) : null;
         switch (tab) {
             case VIDEO -> {
                 if (music) drawMusic(graphics);
                 else drawVideo(graphics);
             }
-            case QUEUE -> drawQueue(graphics);
+            case QUEUE -> {
+                Component queueTooltip = drawQueue(graphics, localMouseX, localMouseY);
+                if (queueTooltip != null) hoveredLabel = queueTooltip;
+            }
             case BUILD -> drawBuild(graphics);
-            case SETTINGS -> drawSettings(graphics);
+            case ADVANCED -> {}
+            case SETTINGS -> {
+                headingAt(graphics, playbackSettings.title(), bodyW - 185, CloudVideoPlaybackSettings.HEADER_Y);
+                playbackSettings.draw(graphics, font, bodyX, bodyW);
+            }
         }
-        var dependencyStatus = CloudVideoDependencies.status();
-        boolean watch = tab == Tab.VIDEO || tab == Tab.QUEUE;
+        var dependencyStatus = CloudVideoDependencies.state().message();
         Component panelStatus = tab == Tab.VIDEO && !music && selected != null && !catalogStatus.getString().isBlank() ? catalogStatus
-                : watch && dependencyStatus.key().equals("cloudvideo.dependencies.ready") ? Component.empty() : VpTexts.text(dependencyStatus);
+                : tab == Tab.VIDEO && !dependencyStatus.key().equals("cloudvideo.dependencies.ready")
+                        ? VpTexts.text(dependencyStatus) : Component.empty();
         Component status = feedback.getString().isBlank() ? panelStatus : feedback;
         if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
             int targetW = bodyW * 47 / 100;
@@ -861,15 +1085,20 @@ final class CloudVideoScreen extends Screen {
             if (tab == Tab.BUILD) {
                 label(graphics, font, tr("build_hint", "In the world: left click to select, right click to undo, %s to return.", editor.openKeyText().getString()),
                         bodyX, footerY + 29, bodyW - 220, MUTED);
-                label(graphics, font, status, bodyX, footerY + 48, bodyW - 220, MUTED);
-            } else label(graphics, font, status, bodyX, 663, bodyW, MUTED);
+                label(graphics, font, feedback, bodyX, footerY + 48, bodyW - 220, MUTED);
+            }
         }
-        super.extractRenderState(graphics, (int) localX(mouseX), (int) localY(mouseY), delta);
-        int queued = watch ? CloudVideoQueueView.upcomingCount(destination) : 0;
+        super.extractRenderState(graphics, localMouseX, localMouseY, delta);
+        if (modeMenuButton != null) {
+            int x = queueModeX() + QUEUE_MODE_WIDTH - 23;
+            dropdownIcon(graphics, x, QUEUE_HEADER_Y - 7, modeMenuOpen, MUTED);
+        }
+        int queued = tab == Tab.VIDEO ? CloudVideoQueueView.upcomingCount(destination) : 0;
         if (queued > 0) {
             Component count = text(Component.literal(Integer.toString(queued)));
             graphics.text(font, count, sidebarW - 22 - font.width(count), SIDEBAR_QUEUE_Y + 15, MUTED, false);
         }
+        if (hoveredLabel != null) listTooltip(graphics, font, hoveredLabel, localMouseX, localMouseY, right, bottom);
         pose.popMatrix();
     }
 
@@ -878,28 +1107,54 @@ final class CloudVideoScreen extends Screen {
             case VIDEO -> music ? tr("music_breadcrumb", "Music / Browse") : authorSearch ? tr("author_breadcrumb", "Bilibili / Creators")
                     : tr("bilibili", "Bilibili");
             case QUEUE -> tr("queue", "Queue");
-            case BUILD -> area == null ? tr("build", "Edit")
+            case ADVANCED, BUILD -> area == null ? tr("build", "Edit")
                     : Component.literal(area.menuLabel() + " / ").append(buildTitle());
             case SETTINGS -> tr("settings", "Settings");
         };
     }
 
     private void drawSidebar(GuiGraphicsExtractor graphics) {
-        if (tab != Tab.SETTINGS) graphics.fill(20, 180, sidebarW - 20, 181, LINE);
+        graphics.fill(20, 183, sidebarW - 20, 184, LINE);
         if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
             label(graphics, font, tr("watch_areas", "My viewing areas"), 20, 200, sidebarW - 40, MUTED);
             if (watchRows.isEmpty()) {
-                label(graphics, font, tr("no_watch_areas", "No viewing areas available"), 20, 232, sidebarW - 40, MUTED);
-            } else if (watchRows.size() > sidebarRows()) {
+                label(graphics, font, tr("no_watch_areas", "No viewing areas available"), 20, WATCH_GROUP_Y + 15, sidebarW - 40, MUTED);
+            } else {
+                drawWatchGroup(graphics, watchRows.get(watchOffset - 1).areaTitle(), WATCH_GROUP_Y, true);
                 int visibleRows = sidebarRows();
-                int height = visibleRows * WATCH_ROW_HEIGHT;
-                int thumb = Math.max(24, height * visibleRows / watchRows.size());
-                int y = WATCH_SCREENS_Y + (height - thumb) * screenOffset / (watchRows.size() - visibleRows);
-                rounded(graphics, sidebarW - 6, y, 3, thumb, FOCUS);
+                scrollbar(graphics, sidebarW - 7, WATCH_SCREENS_Y, visibleRows * WATCH_ROW_HEIGHT - 3,
+                        watchRows.size() - 1, visibleRows, watchOffset - 1);
             }
         } else if (tab == Tab.BUILD) {
             label(graphics, font, tr("screens", "Screens"), 20, 280, sidebarW - 40, MUTED);
         }
+    }
+
+    private void drawWatchGroup(GuiGraphicsExtractor graphics, Component title, int y, boolean pinned) {
+        int x = left + GAP;
+        int width = sidebarW - 2 * GAP;
+        if (pinned) rounded(graphics, x, y, width, WATCH_ROW_HEIGHT - 5, CARD);
+        Icon.FOLDER.draw(graphics, x + 8, y + 5, 18, pinned ? ACCENT : MUTED);
+        label(graphics, font, semibold(title), x + WATCH_GROUP_INSET, y + 14, width - WATCH_GROUP_INSET - 9,
+                pinned ? TEXT : MUTED);
+    }
+
+    private Component watchTooltip(int mouseX, int mouseY) {
+        if (watchRows.isEmpty() || mouseX < left + GAP || mouseX >= sidebarW - GAP || mouseY < WATCH_GROUP_Y) return null;
+        int groupWidth = sidebarW - 2 * GAP - WATCH_GROUP_INSET - 9;
+        if (mouseY < WATCH_SCREENS_Y) {
+            return clippedLabel(font, semibold(watchRows.get(watchOffset - 1).areaTitle()), groupWidth);
+        }
+        int visibleRow = (mouseY - WATCH_SCREENS_Y) / WATCH_ROW_HEIGHT;
+        int index = watchOffset + visibleRow;
+        if (visibleRow >= sidebarRows() || index >= watchRows.size()) return null;
+        WatchRow row = watchRows.get(index);
+        if (row.heading()) {
+            return clippedLabel(font, semibold(row.title()), groupWidth);
+        }
+        if (row.screen() == null) return null;
+        var title = row.screen() == displayedDestination ? semibold(row.title()) : row.title();
+        return clippedLabel(font, title, sidebarW - WATCH_SCREEN_X - GAP - WATCH_SCREEN_INSET - 9);
     }
 
     @Override
@@ -981,20 +1236,42 @@ final class CloudVideoScreen extends Screen {
     }
 
     private void heading(GuiGraphicsExtractor graphics, Component title, int width) {
+        headingAt(graphics, title, width, HEADING_CENTER_Y);
+    }
+
+    private void headingAt(GuiGraphicsExtractor graphics, Component title, int width, int y) {
         var pose = graphics.pose();
         pose.pushMatrix();
-        pose.translate(bodyX, HEADING_CENTER_Y).scale(1.4f);
+        pose.translate(bodyX, y).scale(1.4f);
         label(graphics, font, semibold(title), 0, 0, (int) (width / 1.4f), TEXT);
         pose.popMatrix();
     }
 
-    private void drawQueue(GuiGraphicsExtractor graphics) {
-        heading(graphics, tr("queue", "Queue"));
-        CloudVideoQueueView.draw(graphics, font, destination, bodyX, bodyW, footerY, queueOffset);
+    private Component drawQueue(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate(0, QUEUE_HEADER_Y - HEADING_CENTER_Y);
+        heading(graphics, tr("queue", "Queue"), queueModeX() - bodyX - 12);
+        pose.popMatrix();
+        var hoveredLabel = CloudVideoQueueView.draw(graphics, font, destination, bodyX, bodyW, footerY, queueOffset,
+                mouseX, modeMenuOpen ? -1 : mouseY);
+        if (modeMenuButton != null) {
+            CloudVideoSkin.field(graphics, modeMenuButton.getX(), modeMenuButton.getY(), modeMenuButton.getWidth(), CONTROL, CARD, LINE);
+            CloudVideoSkin.field(graphics, skipButton.getX(), skipButton.getY(), skipButton.getWidth(), CONTROL, SIDEBAR, LINE);
+        }
+        if (modeMenuOpen) {
+            int x = queueModeX();
+            card(graphics, x, queueMenuTop(), QUEUE_MODE_WIDTH, queueMenuHeight(), CARD);
+        }
+        return hoveredLabel;
     }
 
     private void drawBuild(GuiGraphicsExtractor graphics) {
         heading(graphics, buildTitle());
+        if (areaMode) {
+            drawAreaForm(graphics);
+            return;
+        }
         var texture = !areaMode && editing != null ? ScreenRenderer.textureIdentifier(editing.displayTextureId()) : null;
         geometry.draw(graphics, texture, font);
         int fieldY = 514;
@@ -1009,8 +1286,46 @@ final class CloudVideoScreen extends Screen {
         label(graphics, font, tr("points", "Selected points · %s", points), panelX + 8, fieldY + 7, panelW - 10, TEXT);
     }
 
+    private void drawAreaForm(GuiGraphicsExtractor graphics) {
+        int formX = bodyX + AREA_FORM_PADDING;
+        int formWidth = AREA_FORM_WIDTH - AREA_FORM_PADDING * 2;
+        int previewCardX = bodyX + AREA_FORM_WIDTH + AREA_PREVIEW_GAP;
+        int previewCardWidth = bodyX + bodyW - previewCardX;
+        int previewX = previewCardX + AREA_FORM_PADDING;
+        int previewWidth = previewCardWidth - AREA_FORM_PADDING * 2;
+        int selectedPoints = editor.selecting() ? Math.min(2, editor.points().size()) : 0;
+        card(graphics, bodyX, AREA_FORM_Y, AREA_FORM_WIDTH, AREA_FORM_HEIGHT, SIDEBAR);
+        card(graphics, previewCardX, AREA_FORM_Y, previewCardWidth, AREA_FORM_HEIGHT, SIDEBAR);
+        label(graphics, font, semibold(tr("area_form", "Viewing area")), formX, AREA_FORM_Y + 27, formWidth, TEXT);
+        label(graphics, font, tr("area_name", "Viewing area name"), formX, AREA_FORM_Y + 69, formWidth, MUTED);
+        graphics.fill(formX, AREA_FORM_Y + 150, formX + formWidth, AREA_FORM_Y + 151, LINE);
+        label(graphics, font, semibold(tr("area_corners", "Select two corners")), formX, AREA_FORM_Y + 177, formWidth, TEXT);
+        drawAreaCorner(graphics, formX, AREA_FORM_Y + 201, formWidth, tr("area_first_corner", "First corner"), selectedPoints >= 1);
+        drawAreaCorner(graphics, formX, AREA_FORM_Y + 247, formWidth, tr("area_second_corner", "Opposite corner"), selectedPoints >= 2);
+        label(graphics, font, tr("area_return", "Press %s to return and confirm", editor.openKeyText().getString()),
+                formX, AREA_FORM_Y + 308, formWidth, MUTED);
+
+        label(graphics, font, semibold(tr("area_preview", "Area preview")), previewX, AREA_FORM_Y + 27, previewWidth - 92, TEXT);
+        var count = text(tr("area_selected_count", "%s / 2 selected", selectedPoints));
+        graphics.text(font, count, previewX + previewWidth - font.width(count), AREA_FORM_Y + 23, MUTED, false);
+        geometry.draw(graphics, null, font);
+        if (selectedPoints == 0) {
+            Component empty = text(tr("area_preview_empty", "Select corners in the world to preview the area"));
+            int captionW = Math.min(previewWidth - 30, font.width(empty) + 26);
+            int captionX = previewX + (previewWidth - captionW) / 2;
+            rounded(graphics, captionX, AREA_FORM_Y + 224, captionW, 34, BASE);
+            label(graphics, font, empty, captionX + 13, AREA_FORM_Y + 238, captionW - 26, MUTED);
+        }
+    }
+
+    private void drawAreaCorner(GuiGraphicsExtractor graphics, int x, int y, int width, Component name, boolean selected) {
+        CloudVideoSkin.field(graphics, x, y, width, 36, CARD, selected ? ACCENT : LINE);
+        rounded(graphics, x + 12, y + 13, 10, 10, selected ? ACCENT : LINE);
+        label(graphics, font, name, x + 31, y + 16, width - 45, selected ? TEXT : MUTED);
+    }
+
     private Component buildTitle() {
-        if (areaMode) return tr("area_bounds", "Area bounds");
+        if (areaMode) return tr("create_viewing_area", "Create viewing area");
         if (editing != null) return Component.literal(editing.name);
         if (editor.selecting()) return Component.literal(draftName);
         return tr("new_screen", "New screen");
@@ -1018,6 +1333,18 @@ final class CloudVideoScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (modeMenuOpen && event.isEscape()) {
+            setModeMenuOpen(false);
+            return true;
+        }
+        if (tab == Tab.ADVANCED) {
+            if (advancedContent().keyPressed(event)) return true;
+            if (event.isEscape()) {
+                closeAdvanced();
+                return true;
+            }
+            return super.keyPressed(event);
+        }
         if (tab == Tab.VIDEO && event.key() == InputConstants.KEY_F && event.hasControlDown()) {
             setInitialFocus(textField);
             textField.setCursorPosition(textField.getValue().length());
@@ -1029,7 +1356,8 @@ final class CloudVideoScreen extends Screen {
             search();
             return true;
         }
-        if (editor.matchesOpenKey(event) && (textField == null || !textField.isFocused())) {
+        if (editor.matchesOpenKey(event) && (textField == null || !textField.isFocused())
+                && (tab != Tab.SETTINGS || !playbackSettings.editing())) {
             onClose();
             return true;
         }
@@ -1041,13 +1369,21 @@ final class CloudVideoScreen extends Screen {
         x = localX(x);
         y = localY(y);
         if (vertical == 0 || x < left || x > right || y < 60 || y > bottom) return false;
+        if (tab == Tab.QUEUE && modeMenuOpen) return true;
+        if (tab == Tab.SETTINGS) return playbackSettings.scroll(x, y, vertical, bodyX, bodyW);
+        if (tab == Tab.ADVANCED) return advancedContent().mouseScrolled(x, y - ADVANCED_TOP, horizontal, vertical);
         if (x < bodyX - 12) {
-            if (tab == Tab.SETTINGS || y < (tab == Tab.BUILD ? EDIT_SCREENS_Y : WATCH_SCREENS_Y)) return false;
-            int size = tab == Tab.BUILD ? sortedBuildScreens().size() : watchRows.size();
-            int rows = tab == Tab.BUILD ? 8 : sidebarRows();
-            int next = Math.clamp(screenOffset - (int) Math.signum(vertical), 0, Math.max(0, size - rows));
-            if (next == screenOffset) return false;
-            screenOffset = next;
+            boolean editing = tab == Tab.BUILD;
+            if (x >= sidebarW || y < (editing ? EDIT_SCREENS_Y : WATCH_GROUP_Y)) return false;
+            if (!editing && watchRows.isEmpty()) return false;
+            int offset = editing ? editScreenOffset : watchOffset;
+            int size = editing ? sortedBuildScreens().size() : watchRows.size();
+            int rows = editing ? 8 : sidebarRows();
+            int min = editing ? 0 : 1;
+            int next = Math.clamp(offset - (int) Math.signum(vertical), min, Math.max(min, size - rows));
+            if (next == offset) return false;
+            if (editing) editScreenOffset = next;
+            else watchOffset = next;
             layout();
             return true;
         }
@@ -1064,8 +1400,8 @@ final class CloudVideoScreen extends Screen {
             moveTiles(vertical < 0 ? 1 : -1);
             return true;
         }
-        if (tab != Tab.QUEUE || y < CloudVideoQueueView.UPCOMING_Y || y >= footerY) return false;
-        int max = Math.max(0, CloudVideoQueueView.upcomingCount(destination) - CloudVideoQueueView.rows(footerY));
+        if (tab != Tab.QUEUE || x < bodyX || x >= bodyX + bodyW || y < CloudVideoQueueView.UPCOMING_Y || y >= footerY) return false;
+        int max = CloudVideoQueueView.maxOffset(destination, footerY);
         int start = Math.clamp(queueOffset, 0, max);
         int next = Math.clamp(start - (int) Math.signum(vertical), 0, max);
         if (next == start) return false;
@@ -1088,6 +1424,14 @@ final class CloudVideoScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         var local = localEvent(event);
+        if (modeMenuOpen && !modeMenuButton.isMouseOver(local.x(), local.y())
+                && (local.x() < queueModeX() || local.x() >= queueModeX() + QUEUE_MODE_WIDTH
+                || local.y() < queueMenuTop() || local.y() >= queueMenuTop() + queueMenuHeight())) {
+            setModeMenuOpen(false);
+        }
+        if (tab == Tab.ADVANCED && local.y() >= ADVANCED_TOP) {
+            return advancedContent().mouseClicked(advancedEvent(local), doubleClick);
+        }
         int searchY = music ? MUSIC_SEARCH_Y : SEARCH_Y;
         if (tab == Tab.VIDEO && textField != null && local.buttonInfo().button() == InputConstants.MOUSE_BUTTON_LEFT
                 && local.y() >= searchY && local.y() < searchY + SEARCH_HEIGHT
@@ -1100,16 +1444,35 @@ final class CloudVideoScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        return super.mouseReleased(localEvent(event));
+        var local = localEvent(event);
+        return tab == Tab.ADVANCED && advancedContent().mouseReleased(advancedEvent(local)) || super.mouseReleased(local);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
-        return super.mouseDragged(localEvent(event), deltaX / panelScale, deltaY / panelScale);
+        var local = localEvent(event);
+        if (tab == Tab.ADVANCED && advancedContent().mouseDragged(advancedEvent(local), deltaX / panelScale, deltaY / panelScale)) return true;
+        return super.mouseDragged(local, deltaX / panelScale, deltaY / panelScale);
+    }
+
+    private static MouseButtonEvent advancedEvent(MouseButtonEvent local) {
+        return new MouseButtonEvent(local.x(), local.y() - ADVANCED_TOP, local.buttonInfo());
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        return tab == Tab.ADVANCED && advancedContent().charTyped(event) || super.charTyped(event);
+    }
+
+    @Override
+    public boolean keyReleased(KeyEvent event) {
+        return tab == Tab.ADVANCED && advancedContent().keyReleased(event) || super.keyReleased(event);
     }
 
     @Override
     public void removed() {
+        if (editorTool != null) editorTool.removed();
+        playbackSettings.flush();
         if (request != null) {
             request.cancel();
             request = null;
@@ -1203,12 +1566,13 @@ final class CloudVideoScreen extends Screen {
     private List<WatchRow> screenRoster() {
         var rows = new ArrayList<WatchRow>();
         for (var item : ownedAreas()) {
-            rows.add(new WatchRow(Component.literal(item.menuLabel()), null, true));
+            Component areaTitle = Component.literal(item.menuLabel());
+            rows.add(new WatchRow(areaTitle, areaTitle, null, true));
             int firstScreen = rows.size();
             item.screens.stream().map(ClientVideoScreen.class::cast).filter(screen -> screen.interactable)
                     .sorted(Comparator.comparing(screen -> screen.name))
-                    .forEach(screen -> rows.add(new WatchRow(Component.literal(screen.name), screen, false)));
-            if (rows.size() == firstScreen) rows.add(new WatchRow(tr("no_screen_short", "No screen"), null, false));
+                    .forEach(screen -> rows.add(new WatchRow(areaTitle, Component.literal(screen.name), screen, false)));
+            if (rows.size() == firstScreen) rows.add(new WatchRow(areaTitle, tr("no_screen_short", "No screen"), null, false));
         }
         return rows;
     }
@@ -1261,7 +1625,7 @@ final class CloudVideoScreen extends Screen {
         area = areas.get((areas.indexOf(area) + 1) % areas.size());
         editing = null;
         draftName = "";
-        screenOffset = 0;
+        editScreenOffset = 0;
         layout();
     }
 
@@ -1320,7 +1684,7 @@ final class CloudVideoScreen extends Screen {
             draft.surface = editing.surface;
             draft.stereo3d = editing.stereo3d;
             if (editing.surface != com.github.squi2rel.vp.video.ScreenSurface.FLAT) {
-                editor.openBuildConfigScreen(editing);
+                openAdvanced(editing);
                 return;
             }
         }
@@ -1343,7 +1707,12 @@ final class CloudVideoScreen extends Screen {
     }
 
     private EditBox field(int x, int y, int w, String value, Component hint, java.util.function.Consumer<String> onChange) {
-        EditBox field = input(x + 11, y + CONTROL / 2 - 1, Math.max(1, w - 22), value, hint, 96);
+        return field(x, y, w, value, hint, 96, onChange);
+    }
+
+    EditBox field(int x, int y, int w, String value, Component hint, int maxLength,
+                  java.util.function.Consumer<String> onChange) {
+        EditBox field = input(x + 11, y + CONTROL / 2 - 1, Math.max(1, w - 22), value, hint, maxLength);
         field.setResponder(onChange);
         addRenderableOnly((graphics, mouseX, mouseY, delta) ->
                 CloudVideoSkin.field(graphics, x, y, w, CONTROL, CARD, field.isFocused() ? ACCENT : LINE));
@@ -1361,16 +1730,16 @@ final class CloudVideoScreen extends Screen {
         return input;
     }
 
-    private CloudVideoButton button(int x, int y, int w, int h, Component caption, boolean prominent, boolean selected, Runnable action) {
+    CloudVideoButton button(int x, int y, int w, int h, Component caption, boolean prominent, boolean selected, Runnable action) {
         var button = new CloudVideoButton(x, y, Math.max(1, w), h, caption, prominent, selected, action);
         if (x == left + GAP && w == sidebarW - 2 * GAP) button.leftAlign(24);
         return addRenderableWidget(button);
     }
 
-    private static Component tr(String key, String fallback, Object... args) {
+    static Component tr(String key, String fallback, Object... args) {
         return VpTexts.tr("cloudvideo." + key, fallback, args);
     }
 
-    private enum Tab { VIDEO, QUEUE, BUILD, SETTINGS }
-    private record WatchRow(Component title, ClientVideoScreen screen, boolean heading) {}
+    private enum Tab { VIDEO, QUEUE, BUILD, ADVANCED, SETTINGS }
+    private record WatchRow(Component areaTitle, Component title, ClientVideoScreen screen, boolean heading) {}
 }

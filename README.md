@@ -16,21 +16,22 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0--only-blue" alt="AGPL-3.0-only"></a>
 </p>
 
-> CloudVideo 从 [squi2rel/VideoPlayer](https://github.com/squi2rel/VideoPlayer) 分叉 由 [xWtree](https://github.com/xWtree) 维护 非常感谢上游作者 [squi2rel](https://github.com/squi2rel) 和贡献者 [cloudfl4re](https://github.com/cloudfl4re)
+> CloudVideo 是 VideoPlayer 的分叉，由 xWtree 维护。感谢上游作者和贡献者。[上游项目](https://github.com/squi2rel/VideoPlayer) · [维护者](https://github.com/xWtree)
 
 ## 界面预览
 
 | 视频点播 | 音乐播放 |
 | --- | --- |
 | ![B 站推荐和观影区](docs/images/video-panel.png) | ![网易云热歌榜与歌曲选择](docs/images/music-panel.png) |
+| ![播放与依赖设置](docs/images/playback-settings.png) | ![输出声道与音效设置](docs/images/audio-settings.png) |
 
 ## 主要功能
 
-- **视频点播** · B 站直播、热门、推荐、动画和影视。支持关键词、作者、BV 号及链接搜索，可选分集、顺序入队和跳到下一集。
+- **视频点播** · B 站直播、热门、推荐、动画和影视。支持关键词、作者、BV 号及链接搜索，可选分集、顺序入队和跳到下一集。播放队列支持顺序播放、单条循环、列表循环和随机播放。
 - **音乐播放** · 切换网易云热歌榜与酷狗 TOP500，按歌名、歌手或链接点播，支持加入屏幕队列。
 - **观影区与屏幕** · 左栏按观影区列出自己的可用屏幕，支持同名观影区。顶部「编辑」可新建区域和屏幕，支持自由顶点、曲面、360° 球面、裁切和缩放。
-- **播放与音效** · 支持 MPV 和 VLC、进度同步、弹幕、字幕、投票跳过及空闲播放。默认使用屏幕作为 3D 声源，MPV 支持方向平衡和多种音效。
-- **依赖管理** · Fabric 26.3 首次按 `V` 时会检查并下载缺失的播放依赖，也可在「设置」使用自动修复。
+- **播放与音效** · 支持 MPV 和 VLC、进度同步、弹幕、字幕、投票跳过及空闲播放。默认使用屏幕作为 3D 声源，MPV 支持方向平衡，音效列表共 14 种，可在设置页上下滚动。
+- **设置** · 「播放与依赖」集中管理 MPV、VLC、yt-dlp、HTTP 下载代理和自动修复，可查看下载进度。「声音」包含输出声道和 14 种音效。设置自动保存。Fabric 26.3 首次按 `V` 时会检查并下载缺失的播放依赖。
 - **服务端权限** · 支持 Paper/Folia、Bukkit 权限节点和可选 Residence 领地适配。
 
 ## 安装与使用
@@ -44,10 +45,10 @@
 
 ### 服务端配置
 
-- 默认配置在 `plugins/VideoPlayer/config.yml`。可配置播放后端、下载代理和 GitHub 版本检查。[中文配置模板](paper-plugin-26.3/src/main/resources/config.yml)
+- 默认配置在 `plugins/CloudVideo/config.yml`。升级前请关服并移除旧插件 JAR，启动时会迁移原来的 `plugins/VideoPlayer` 目录。可配置播放后端、下载代理和 GitHub 版本检查。[中文配置模板](paper-plugin-26.3/src/main/resources/config.yml)
 - 插件在启动后和约每 6 小时检查 [CloudVideo Releases](https://github.com/xWtree/CloudVideo/releases)。有更新时在控制台提示。在插件配置中设置 `updates.enabled: false` 可关闭检查。
 - bStats 项目 ID 为 `36127`。统计开关位于 `plugins/bStats/config.yml`，设置 `enabled: false` 后重启生效。[统计页](https://bstats.org/plugin/bukkit/CloudVideo/36127)
-- `/videoplayer help` 查看客户端命令，`/videoplayer boot` 打开依赖向导。服务端用 `/vlcversion` 查看已连接客户端的版本。[服务端权限](paper-plugin-26.3/src/main/resources/plugin.yml)
+- `/cloudvideo help` 查看客户端命令，`/cloudvideo boot` 打开 CloudVideo 设置。旧指令 `/videoplayer` 和 `/vlc` 继续兼容。服务端用 `/vlcversion` 查看已连接客户端的版本。[服务端权限](paper-plugin-26.3/src/main/resources/plugin.yml)
 
 ## 从源码构建
 

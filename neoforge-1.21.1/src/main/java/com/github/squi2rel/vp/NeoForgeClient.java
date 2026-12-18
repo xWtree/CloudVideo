@@ -65,7 +65,7 @@ public final class NeoForgeClient {
     }
 
     private void commands(RegisterClientCommandsEvent event) {
-        for (String root : new String[]{"videoplayer", "vlc"}) {
+        for (String root : new String[]{"cloudvideo", "videoplayer", "vlc"}) {
             event.getDispatcher().register(Commands.literal(root)
                     .executes(context -> ClientCommandManager.execute(root))
                     .then(Commands.argument("arguments", StringArgumentType.greedyString())
