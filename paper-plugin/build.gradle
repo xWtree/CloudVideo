@@ -67,6 +67,10 @@ tasks.test {
 }
 
 tasks.processResources {
+    from(rootProject.file('LICENSE')) {
+        into 'META-INF'
+        rename { 'LICENSE_CloudVideo' }
+    }
     from("${rootProject.projectDir}/src/main/resources/assets/videoplayer/bilibili-messages.properties") {
         into 'assets/videoplayer'
     }
