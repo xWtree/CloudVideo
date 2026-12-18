@@ -62,6 +62,6 @@ Windows 使用 `gradlew.bat`。产物位于 `fabric-26.3/build/libs/` 和 `paper
 ## 开源与致谢
 
 - 上游项目由 **squi2rel** 创建，保留 **cloudfl4re** 等贡献者的署名及原有历史。[VideoPlayer 源码](https://github.com/squi2rel/VideoPlayer)
-- CloudVideo 源码采用 GNU AGPLv3（`AGPL-3.0-only`）。如果你修改了 CloudVideo，并允许用户通过网络与该修改版交互，须按第 13 条向这些用户提供免费获取对应源码的入口。[许可证全文](LICENSE)
+- CloudVideo 自 2.0.27 起采用 GNU AGPLv3（`AGPL-3.0-only`）。如果你修改了 CloudVideo，并允许用户通过网络与该修改版交互，须按第 13 条向这些用户提供免费获取对应源码的入口。[许可证全文](LICENSE)
 - 上游贡献者 squi2rel 和 cloudfl4re 均已同意按 AGPLv3 发布他们的代码。[squi2rel 的授权](https://github.com/squi2rel/VideoPlayer/issues/7#issuecomment-7838632481) · [cloudfl4re 的授权](https://github.com/squi2rel/VideoPlayer/issues/7#issuecomment-7838790877)
 - 随客户端提供的 Noto Sans SC 字体采用 [SIL Open Font License 1.1](fabric-26.3/src/client/resources/cloudvideo-font-ofl.txt)。
