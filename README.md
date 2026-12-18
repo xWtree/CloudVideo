@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">CloudVideo</h1>
-<p align="center">在 Minecraft 里建影院、看视频、听音乐。</p>
+<p align="center">在 Minecraft 里建影院、看视频、听音乐</p>
 <p align="center">
   <a href="https://github.com/xWtree/CloudVideo/releases"><strong>发行</strong></a> ·
   <a href="https://github.com/squi2rel/VideoPlayer">上游 VideoPlayer</a> ·
@@ -16,7 +16,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue" alt="GPL-3.0"></a>
 </p>
 
-> CloudVideo 从 [squi2rel/VideoPlayer](https://github.com/squi2rel/VideoPlayer) 分叉，由 [xWtree](https://github.com/xWtree) 维护。感谢上游作者 [squi2rel](https://github.com/squi2rel) 和贡献者 [cloudfl4re](https://github.com/cloudfl4re)。
+> CloudVideo 从 [squi2rel/VideoPlayer](https://github.com/squi2rel/VideoPlayer) 分叉 由 [xWtree](https://github.com/xWtree) 维护 非常感谢上游作者 [squi2rel](https://github.com/squi2rel) 和贡献者 [cloudfl4re](https://github.com/cloudfl4re)
 
 ## 界面预览
 
