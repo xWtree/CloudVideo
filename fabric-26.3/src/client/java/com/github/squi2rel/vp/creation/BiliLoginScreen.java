@@ -24,9 +24,9 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import static com.github.squi2rel.vp.creation.CloudVideoSkin.*;
 
 public class BiliLoginScreen extends Screen {
-    private static final VpUiTheme THEME = VpUiTheme.classic();
     private static final AtomicInteger TEXTURE_COUNTER = new AtomicInteger();
     private static final int PANEL_WIDTH = 420;
     private static final int PANEL_HEIGHT = 328;
@@ -35,8 +35,7 @@ public class BiliLoginScreen extends Screen {
 
     private final Screen parent;
 
-    private VpButtonWidget refreshButton;
-    private VpButtonWidget closeButton;
+    private CloudVideoButton refreshButton;
     private BiliQrLoginClient.QrCode qrCode;
     private BiliQrLoginClient.State state = BiliQrLoginClient.State.WAITING;
     private VpTranslation status = VpTranslation.of("message.videoplayer.bili_login_loading", "Loading QR code");
@@ -55,20 +54,20 @@ public class BiliLoginScreen extends Screen {
 
     @Override
     protected void init() {
+        closing = false;
         int panelW = panelWidth();
         int left = (width - panelW) / 2;
         int top = panelTop();
-        int buttonY = top + panelHeight() - 34;
-        int buttonW = Math.max(88, Math.min(120, (panelW - 56) / 2));
+        int buttonY = top + panelHeight() - 36;
+        int buttonW = Math.min(120, (panelW - 42) / 2);
         int gap = 8;
-        int rightButtonX = left + panelW - 24 - buttonW;
+        int rightButtonX = left + panelW - 17 - buttonW;
 
-        refreshButton = new VpButtonWidget(rightButtonX - gap - buttonW, buttonY, buttonW, 22,
-                VpTexts.tr("button.videoplayer.refresh", "Refresh"), ignored -> startGenerate(), THEME);
-        closeButton = new VpButtonWidget(rightButtonX, buttonY, buttonW, 22,
-                VpTexts.tr("button.videoplayer.close", "Close"), ignored -> onClose(), THEME);
+        refreshButton = new CloudVideoButton(rightButtonX - gap - buttonW, buttonY, buttonW, 24,
+                VpTexts.tr("button.videoplayer.refresh", "Refresh"), false, false, this::startGenerate);
         addRenderableWidget(refreshButton);
-        addRenderableWidget(closeButton);
+        addRenderableWidget(new CloudVideoButton(rightButtonX, buttonY, buttonW, 24,
+                VpTexts.tr("button.videoplayer.close", "Close"), true, false, this::onClose));
         syncButtons();
 
         if (qrCode == null && activeRequest == null) {
@@ -104,6 +103,7 @@ public class BiliLoginScreen extends Screen {
         activeRequest = null;
         if (task != null) task.cancel(true);
         destroyQrTexture();
+        qrCode = null;
     }
 
     @Override
@@ -113,7 +113,7 @@ public class BiliLoginScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xB0000000);
+        context.fill(0, 0, width, height, 0x88000000);
 
         int panelW = panelWidth();
         int panelH = panelHeight();
@@ -122,21 +122,22 @@ public class BiliLoginScreen extends Screen {
         int right = left + panelW;
         int bottom = top + panelH;
 
-        context.fill(left, top, right, bottom, THEME.panelBackgroundColor());
-        context.outline(left, top, panelW, panelH, THEME.panelBorderColor());
-        context.centeredText(font, title, width / 2, top + 14, THEME.primaryTextColor());
+        card(context, left, top, panelW, panelH, BASE);
+        label(context, font, semibold(title), left + 16, top + 18, panelW - 32, TEXT);
+        context.fill(left + 1, top + 34, right - 1, top + 35, LINE);
 
         int qrSize = qrDisplaySize(panelW, panelH);
         int qrX = left + (panelW - qrSize) / 2;
-        int qrY = top + 42;
-        VpUiRenderer.drawBox(context, qrX - 4, qrY - 4, qrSize + 8, qrSize + 8, 0xFFFFFFFF, THEME.panelBorderColor());
+        int qrY = top + 47;
+        card(context, qrX - 5, qrY - 5, qrSize + 10, qrSize + 10, qrIdentifier == null ? CARD : 0xFFFFFFFF);
         if (qrIdentifier != null) {
             context.blit(qrIdentifier, qrX, qrY, qrX + qrSize, qrY + qrSize, 0, 1, 0, 1);
         }
 
-        Component statusText = VpTexts.text(status);
-        int statusY = Math.min(bottom - 62, qrY + qrSize + 16);
-        context.centeredText(font, statusText, width / 2, statusY, statusColor());
+        Component statusText = fit(font, VpTexts.text(status), panelW - 32);
+        int statusY = Math.min(bottom - 53, qrY + qrSize + 20);
+        context.text(font, statusText, (width - font.width(statusText)) / 2, statusY, statusColor(), false);
+        context.fill(left + 1, bottom - 44, right - 1, bottom - 43, LINE);
 
         super.extractRenderState(context, mouseX, mouseY, delta);
     }
@@ -287,31 +288,30 @@ public class BiliLoginScreen extends Screen {
 
     private void syncButtons() {
         if (refreshButton != null) refreshButton.active = activeRequest == null && !closing;
-        if (closeButton != null) closeButton.active = true;
     }
 
     private int statusColor() {
         return switch (state) {
-            case SCANNED -> THEME.accentColor();
-            case EXPIRED, ERROR -> THEME.errorColor();
-            case SUCCESS -> THEME.executionColor();
-            default -> THEME.secondaryTextColor();
+            case SCANNED -> ACCENT;
+            case EXPIRED, ERROR -> 0xFFFFB2BE;
+            case SUCCESS -> 0xFF9DDBBD;
+            default -> MUTED;
         };
     }
 
     private int panelWidth() {
-        return Math.max(160, Math.min(PANEL_WIDTH, Math.max(0, width - 32)));
+        return Math.max(120, Math.min(PANEL_WIDTH, width - 20));
     }
 
     private int panelHeight() {
-        return Math.max(220, Math.min(PANEL_HEIGHT, Math.max(0, height - 32)));
+        return Math.max(148, Math.min(PANEL_HEIGHT, height - 16));
     }
 
     private int panelTop() {
-        return Math.max(16, (height - panelHeight()) / 2);
+        return (height - panelHeight()) / 2;
     }
 
     private int qrDisplaySize(int panelW, int panelH) {
-        return Math.max(96, Math.min(220, Math.max(0, Math.min(panelW - 76, panelH - 128))));
+        return Math.min(220, Math.min(panelW - 32, panelH - 120));
     }
 }

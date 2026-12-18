@@ -369,6 +369,20 @@ public class MpvVideoBackend implements VideoBackend {
         submit(ctx -> setDouble(ctx, "volume", volume));
     }
 
+    void setScreenAudioFilter(int balance, ScreenAudio.Mode mode) {
+        String filter = AUDIO_METER_FILTER;
+        if (balance != 0) filter += ",lavfi=[aformat=channel_layouts=stereo,stereotools=balance_out=" + (balance * 0.1875) + "]";
+        filter += switch (mode) {
+            case UNDERWATER -> ",lavfi=[lowpass=f=650]";
+            case DIALOGUE -> ",lavfi=[highpass=f=100,equalizer=f=2200:t=o:w=1.2:g=4]";
+            case BASS -> ",lavfi=[bass=f=90:g=5]";
+            case ROOM -> ",lavfi=[aecho=0.8:0.85:42|82:0.18|0.11]";
+            default -> "";
+        };
+        String chain = filter;
+        submit(ctx -> setString(ctx, "af", chain));
+    }
+
     @Override
     public AudioLevelSnapshot audioLevel() {
         return audioLevel;

@@ -103,11 +103,14 @@ public class VideoPlayerClient implements ClientModInitializer {
     public static final ArrayList<ClientVideoScreen> screens = new ArrayList<>();
     private static final TouchHandler touchHandler = new TouchHandler();
     private static ClientVideoScreen currentLooking, currentScreen;
+
+    public static ClientVideoScreen currentPlaybackScreen() {
+        return currentScreen;
+    }
     private static boolean isInArea = false;
     private static final BossEvent bossBar = new LerpingBossEvent(UUID.randomUUID(), Component.nullToEmpty(""), 0, BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.PROGRESS, false, false, false);
     private static boolean bossBarAdded = false;
     private static boolean keyPressed = false;
-    private static boolean startupGuideOpened = false;
     private static boolean pendingStartupGuideScreen = false;
     private static boolean pendingBiliLoginScreen = false;
     private static boolean pendingYouTubeAuthScreen = false;
@@ -181,8 +184,8 @@ public class VideoPlayerClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             BiliAuthRefresher.tick();
             tickHandshake(client);
+            ClientPacketHandler.tickAreaPlayback();
         });
-        registerStartupGuide();
         registerStartupGuideScreenOpener();
         registerBiliLoginScreenOpener();
         registerYouTubeAuthScreenOpener();
@@ -1300,6 +1303,7 @@ public class VideoPlayerClient implements ClientModInitializer {
             if (config == null) config = new Config();
         } catch (Exception e) {
             config = new Config();
+            if (!existed && !VideoPlayerMain.android) config.videoBackend = VideoBackends.MPV;
             changed = true;
             preserveInvalidFile = existed;
             LOGGER.warn("Failed to read client configuration {}; keeping the original file", configPath, e);
@@ -1378,15 +1382,6 @@ public class VideoPlayerClient implements ClientModInitializer {
         }
         savedVolume = config.volume;
         if (changed && !preserveInvalidFile) saveConfig();
-    }
-
-    private static void registerStartupGuide() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (startupGuideOpened || config == null || Boolean.TRUE.equals(config.startupGuideShown)) return;
-            if (client.level != null || client.gui.screen() == null || client.gui.screen() instanceof StartupGuideScreen) return;
-            startupGuideOpened = true;
-            client.gui.setScreen(new StartupGuideScreen(client.gui.screen()));
-        });
     }
 
     private static void registerStartupGuideScreenOpener() {

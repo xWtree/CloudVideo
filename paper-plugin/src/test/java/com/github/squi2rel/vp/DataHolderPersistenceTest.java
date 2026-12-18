@@ -1,6 +1,7 @@
 package com.github.squi2rel.vp;
 
 import com.github.squi2rel.vp.video.VideoArea;
+import com.github.squi2rel.vp.video.VideoAreaNames;
 import com.github.squi2rel.vp.video.VideoScreen;
 import com.google.gson.Gson;
 import org.joml.Vector3f;
@@ -15,6 +16,8 @@ import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -71,6 +74,22 @@ class DataHolderPersistenceTest {
         DataHolder.validateConfig(restored);
         VideoScreen restoredScreen = restored.areas.getFirst().screens.getFirst();
         assertEquals(expectedVertices, restoredScreen.vertices);
+    }
+
+    @Test
+    void worldSnapshotKeepsSameNamedAreasAndTheirOwnersSeparate() {
+        String title = "云".repeat(VideoScreen.MAX_NAME_LENGTH);
+        String secondId = VideoAreaNames.uniqueId(title, Set.of(title));
+        UUID owner = UUID.randomUUID();
+        VideoArea first = new VideoArea(new Vector3f(), new Vector3f(2), title, "minecraft:overworld");
+        VideoArea second = new VideoArea(new Vector3f(4), new Vector3f(6), secondId, first.dim, owner, title);
+        WorldConfigSnapshot snapshot = WorldConfigSnapshot.capture(new ServerConfig(), List.of(first, second), 3L);
+        ServerConfig restored = new Gson().fromJson(snapshot.serialize(new Gson()), ServerConfig.class);
+
+        DataHolder.validateConfig(restored);
+        assertEquals(List.of(title, secondId), restored.areas.stream().map(area -> area.name).toList());
+        assertEquals(List.of(title, title), restored.areas.stream().map(VideoArea::displayName).toList());
+        assertEquals(owner, restored.areas.getLast().ownerId());
     }
 
     private static WorldSaveQueue.Snapshot snapshot(Path path, long generation, String marker) {

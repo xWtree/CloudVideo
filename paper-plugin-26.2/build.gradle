@@ -44,6 +44,7 @@ dependencies {
     compileOnly "io.papermc.paper:paper-api:${rootProject.paper_api_26_2_version}"
     compileOnly 'org.jetbrains:annotations:26.0.2'
     compileOnly 'org.slf4j:slf4j-api:2.0.16'
+    compileOnly 'org.bstats:bstats-base:3.2.1'
     implementation 'io.netty:netty-buffer:4.1.118.Final'
     implementation 'org.joml:joml:1.10.8'
     implementation 'com.google.code.gson:gson:2.11.0'

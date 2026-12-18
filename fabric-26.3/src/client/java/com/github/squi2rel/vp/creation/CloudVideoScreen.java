@@ -1,0 +1,1376 @@
+package com.github.squi2rel.vp.creation;
+
+import com.github.squi2rel.vp.ClientPacketHandler;
+import com.github.squi2rel.vp.ClientPermissionCache;
+import com.github.squi2rel.vp.VideoPlayerClient;
+import com.github.squi2rel.vp.i18n.VpTexts;
+import com.github.squi2rel.vp.permission.VideoPermissionAction;
+import com.github.squi2rel.vp.provider.bilibili.BiliCatalogClient;
+import com.github.squi2rel.vp.provider.bilibili.BiliCatalogClient.Author;
+import com.github.squi2rel.vp.provider.bilibili.BiliCatalogClient.Feed;
+import com.github.squi2rel.vp.provider.bilibili.BiliCatalogClient.Episode;
+import com.github.squi2rel.vp.provider.bilibili.BiliCatalogClient.Video;
+import com.github.squi2rel.vp.provider.music.CloudMusicCatalog;
+import com.github.squi2rel.vp.video.ClientVideoArea;
+import com.github.squi2rel.vp.video.ClientVideoScreen;
+import com.github.squi2rel.vp.video.VideoBackends;
+import com.github.squi2rel.vp.video.ScreenAudio;
+import com.github.squi2rel.vp.ScreenRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import com.mojang.blaze3d.platform.InputConstants;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.ArrayList;
+import org.joml.Vector3f;
+
+import static com.github.squi2rel.vp.creation.CloudVideoSkin.*;
+
+final class CloudVideoScreen extends Screen {
+    private static final int DESIGN_WIDTH = 1024;
+    private static final int DESIGN_HEIGHT = 684;
+    private static final int GAP = 10;
+    private static final int CONTROL = 32;
+    private static final int SIDEBAR_QUEUE_Y = 142;
+    private static final int WATCH_SCREENS_Y = 218;
+    private static final int WATCH_ROW_HEIGHT = 30;
+    private static final int EDIT_SCREENS_Y = 301;
+    private static final int HEADER_TOOL_WIDTH = 63;
+    private static final int COVER_WIDTH = 438;
+    private static final int FEATURE_TEXT_X = 657;
+    private static final float FEATURE_TITLE_SCALE = 1.3f;
+    private static final int EPISODES_PER_PAGE = 12;
+    private static final int CATALOG_TABS_X = 501;
+    private static final int CATALOG_TAB_WIDTH = 82;
+    private static final Feed[] FEEDS = Feed.values();
+    private static final int AUTHOR_ROWS = 6;
+    private static final int HEADING_CENTER_Y = 137;
+    private static final int EPISODE_ROW_Y = 448;
+    private static final int EPISODE_ROW_HEIGHT = 43;
+    private static final int EPISODE_GAP = 6;
+    private static final int EPISODES_COLUMNS = 6;
+    private static final int SEARCH_Y = 607;
+    private static final int SEARCH_HEIGHT = 43;
+    private static final int SEARCH_BUTTON_WIDTH = 74;
+    private static final int MUSIC_SEARCH_Y = 169;
+    private static final int MUSIC_FEATURE_Y = 226;
+    private static final int MUSIC_LIST_Y = 382;
+    private static final int MUSIC_NAV_Y = 327;
+    private final VideoCreationEditor editor;
+    private final CloudVideoCovers covers = new CloudVideoCovers();
+    private Tab tab;
+    private ClientVideoScreen destination;
+    private ClientVideoScreen displayedDestination;
+    private ClientVideoScreen editing;
+    private ClientVideoArea area;
+    private BiliCatalogClient.Call<BiliCatalogClient.Page> request;
+    private BiliCatalogClient.Call<List<Episode>> episodeRequest;
+    private List<Episode> episodes = List.of();
+    private int episodeIndex;
+    private int episodeOffset;
+    private boolean episodePanel;
+    private boolean bangumi;
+    private boolean authorSearch;
+    private Feed feed = Feed.RECOMMENDED;
+    private boolean music;
+    private boolean kugou;
+    private List<Author> authors = List.of();
+    private Author openedAuthor;
+    private List<Video> videos = List.of();
+    private Video selected;
+    private List<Component> featureTitle = List.of();
+    private String query = "";
+    private String searchText = "";
+    private String draftName = "";
+    private Component feedback = Component.empty();
+    private Component catalogStatus = Component.empty();
+    private Component episodeStatus = Component.empty();
+    private boolean catalogFailed;
+    private boolean episodesFailed;
+    private boolean loadAttempted;
+    private boolean hasNext;
+    private boolean sending;
+    private boolean skipping;
+    private int page = 1;
+    private int requestedPage = 1;
+    private int offset;
+    private int queueOffset;
+    private int tileCount;
+    private int featureY, featureH, tileY, tileH, footerY;
+    private int left, top, right, bottom, bodyX, bodyW, sidebarW;
+    private float panelScale, panelX, panelY;
+    private EditBox textField;
+    private CloudVideoButton repairButton;
+    private CloudVideoButton playButton;
+    private CloudVideoButton queueButton;
+    private CloudVideoButton skipButton;
+    private CloudVideoButton followingButton;
+    private CloudVideoGeometryPreview geometry;
+    private int screenOffset;
+    private long watchRosterRevision = -1;
+    private long editRosterRevision = -1;
+    private List<WatchRow> watchRows = List.of();
+    private boolean areaMode;
+    private VideoCreationEditor.ScreenMode screenMode = VideoCreationEditor.ScreenMode.RECTANGLE;
+
+    CloudVideoScreen(VideoCreationEditor editor, ClientVideoScreen current) {
+        super(Component.literal("CloudVideo"));
+        this.editor = editor;
+        tab = editor.selecting() ? Tab.BUILD : Tab.VIDEO;
+        displayedDestination = current;
+        destination = current == null ? null : current.getScreen();
+        if (editor.selecting()) {
+            area = VideoPlayerClient.areas.get(editor.draft().areaName);
+            editing = area == null ? null : area.getScreen(editor.draft().name);
+            draftName = editor.draft().name;
+            areaMode = editor.draft().operation == VideoCreationEditor.Operation.CREATE_AREA;
+            screenMode = editor.draft().screenMode;
+        } else if (destination != null && isOwnLoadedArea((ClientVideoArea) destination.area)) {
+            area = (ClientVideoArea) destination.area;
+            editing = destination;
+            draftName = editing.name;
+        }
+    }
+
+    @Override
+    protected void init() {
+        panelScale = Math.min((width - 12f) / DESIGN_WIDTH, (height - 12f) / DESIGN_HEIGHT);
+        panelScale = Math.max(0.01f, panelScale);
+        panelX = (width - DESIGN_WIDTH * panelScale) / 2f;
+        panelY = (height - DESIGN_HEIGHT * panelScale) / 2f;
+        CloudVideoDependencies.checkOnFirstOpen();
+        layout();
+        if (tab == Tab.VIDEO && !loadAttempted && (!authorSearch || !query.isBlank())) fetch(1);
+    }
+
+    private void layout() {
+        clearWidgets();
+        textField = null;
+        repairButton = null;
+        playButton = null;
+        queueButton = null;
+        skipButton = null;
+        followingButton = null;
+        left = 1;
+        right = DESIGN_WIDTH - 1;
+        top = 1;
+        bottom = DESIGN_HEIGHT - 1;
+        sidebarW = 176;
+        bodyX = 201;
+        bodyW = 798;
+
+        int closeX = right - 42;
+        int settingsX = closeX - 10 - HEADER_TOOL_WIDTH;
+        nav(Tab.BUILD, tr("build", "Edit"), settingsX - 5 - HEADER_TOOL_WIDTH, 15, HEADER_TOOL_WIDTH, tab == Tab.BUILD);
+        nav(Tab.SETTINGS, tr("settings", "Settings"), settingsX, 15, HEADER_TOOL_WIDTH, tab == Tab.SETTINGS);
+        button(closeX, 15, 28, 28, VpTexts.tr("button.videoplayer.close", "Close"), false, false, this::onClose)
+                .iconOnly(Icon.CLOSE);
+        layoutPlaybackNav();
+        if (tab == Tab.VIDEO || tab == Tab.QUEUE) layoutWatchSidebar();
+        switch (tab) {
+            case VIDEO -> {
+                if (music) layoutMusic();
+                else layoutVideo();
+            }
+            case QUEUE -> layoutQueue();
+            case BUILD -> layoutBuild();
+            case SETTINGS -> layoutSettings();
+        }
+    }
+
+    private CloudVideoButton nav(Tab target, Component title, int x, int y, int width, boolean selected) {
+        return button(x, y, width, CONTROL - 2, title, false, selected, () -> {
+            tab = target;
+            feedback = Component.empty();
+            if (target == Tab.QUEUE) queueOffset = 0;
+            screenOffset = 0;
+            layout();
+            if (target == Tab.VIDEO && !loadAttempted && (!authorSearch || !query.isBlank())) fetch(1);
+        });
+    }
+
+    private void layoutPlaybackNav() {
+        int x = left + GAP;
+        int width = sidebarW - 2 * GAP;
+        button(x, 72, width, 30, tr("video_playback", "Video playback"), false, tab == Tab.VIDEO && !music,
+                () -> showSource(false)).leftAlign(9);
+        button(x, 107, width, 30, tr("music_playback", "Music playback"), false, tab == Tab.VIDEO && music,
+                () -> showSource(true)).leftAlign(9);
+        nav(Tab.QUEUE, tr("queue", "Queue"), x, SIDEBAR_QUEUE_Y, width, tab == Tab.QUEUE).leftAlign(9);
+    }
+
+    private void layoutWatchSidebar() {
+        long currentRevision = ClientPacketHandler.watchRosterRevision();
+        if (watchRosterRevision != currentRevision) {
+            watchRows = screenRoster();
+            watchRosterRevision = currentRevision;
+        }
+        if (displayedDestination == null || !isWatchScreen(displayedDestination)) {
+            displayedDestination = watchRows.stream().map(WatchRow::screen).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        }
+        ClientVideoScreen target = displayedDestination == null ? null : displayedDestination.getScreen();
+        if (destination != target) {
+            queueOffset = 0;
+            feedback = Component.empty();
+        }
+        destination = target;
+        int navW = sidebarW - 2 * GAP;
+        int rows = sidebarRows();
+        screenOffset = Math.clamp(screenOffset, 0, Math.max(0, watchRows.size() - rows));
+        for (int i = screenOffset; i < Math.min(watchRows.size(), screenOffset + rows); i++) {
+            WatchRow row = watchRows.get(i);
+            int rowY = WATCH_SCREENS_Y + (i - screenOffset) * WATCH_ROW_HEIGHT;
+            ClientVideoScreen screen = row.screen();
+            if (row.heading()) {
+                addRenderableOnly((graphics, mouseX, mouseY, delta) ->
+                        label(graphics, font, semibold(row.title()), 20, rowY + 14, navW - 18, TEXT));
+            } else {
+                boolean last = i + 1 == watchRows.size() || watchRows.get(i + 1).heading();
+                addRenderableOnly((graphics, mouseX, mouseY, delta) -> {
+                    graphics.fill(24, rowY, 25, rowY + (last ? 15 : WATCH_ROW_HEIGHT), LINE);
+                    graphics.fill(24, rowY + 14, 33, rowY + 15, LINE);
+                    if (screen == null) label(graphics, font, row.title(), 43, rowY + 14, navW - 39, MUTED);
+                });
+                if (screen == null) continue;
+                button(34, rowY, left + GAP + navW - 34, WATCH_ROW_HEIGHT - 2, row.title(), false,
+                        screen == displayedDestination, () -> {
+                            displayedDestination = screen;
+                            layout();
+                        }).leftAlign(9);
+            }
+        }
+    }
+
+    private int sidebarRows() {
+        return Math.max(1, (bottom - WATCH_SCREENS_Y - 10) / WATCH_ROW_HEIGHT);
+    }
+
+    private void layoutVideo() {
+        footerY = 594;
+        layoutCatalogTabs();
+        layoutSearchBar(SEARCH_Y);
+        tileCount = 4;
+        int tileW = (bodyW - (tileCount - 1) * 10) / tileCount;
+        featureY = 169;
+        tileH = 154;
+        tileY = 429;
+        featureH = 248;
+        if (authorSearch && openedAuthor == null && !authors.isEmpty()) {
+            layoutAuthors();
+            return;
+        }
+        if (catalogFailed && selected == null) {
+            button(bodyX + bodyW - 114, featureY + 17, 98, CONTROL, tr("retry", "Retry"), false, false, () -> fetch(1));
+        }
+        if (openedAuthor != null) {
+            button(938, HEADING_CENTER_Y - 15, 61, 30, tr("back_short", "Back"), false, false, this::closeAuthor);
+        }
+        int detailsX = FEATURE_TEXT_X;
+        if (selected != null) {
+            int actionY = 312;
+            int playW = 56;
+            int queueW = 104;
+            playButton = button(detailsX, actionY, playW, CONTROL, tr("play_now", "Play"), true, false, () -> submitPlayback(false));
+            queueButton = button(detailsX + playW + 5, actionY, queueW, CONTROL, tr("enqueue", "Add to queue"),
+                    false, false, () -> submitPlayback(true));
+            if (selected.hasEpisodes()) button(detailsX + playW + queueW + 13, actionY, 92, CONTROL,
+                    tr("episodes", "Episodes"), false, episodePanel, this::toggleEpisodes);
+            updatePlayButton();
+        }
+        List<Video> displayed = new ArrayList<>();
+        if (selected != null) displayed.add(selected);
+        if (episodePanel) {
+            layoutEpisodePicker();
+            showCovers(displayed);
+            return;
+        }
+        boolean previous = offset > 0 || page > 1;
+        boolean next = offset + tileCount < videos.size() || hasNext;
+        if (openedAuthor == null) catalogArrows(previous, next);
+        int start = openedAuthor == null ? offset : 0;
+        for (int i = start; i < Math.min(videos.size(), start + tileCount); i++) {
+            Video video = videos.get(i);
+            displayed.add(video);
+            addRenderableWidget(new CloudVideoTile(bodyX + (i - start) * (tileW + 10), tileY, tileW, tileH, video, covers,
+                    video.equals(selected), () -> {
+                selectVideo(video);
+                layout();
+            }));
+        }
+        showCovers(displayed);
+    }
+
+    private void layoutCatalogTabs() {
+        int y = HEADING_CENTER_Y - 15;
+        for (int index = 0; index < FEEDS.length; index++) {
+            Feed choice = FEEDS[index];
+            button(CATALOG_TABS_X + 4 + 86 * index, y, CATALOG_TAB_WIDTH, 30, feedLabel(choice), false,
+                    !authorSearch && choice == feed, () -> {
+                        if (choice == feed && !authorSearch && query.isBlank()) return;
+                        feed = choice;
+                        openCatalog(choice == Feed.ANIMATION);
+                    });
+        }
+    }
+
+    private void layoutMusic() {
+        footerY = 620;
+        int sourceY = HEADING_CENTER_Y - 15;
+        int sourceX = bodyX + bodyW - 254;
+        button(sourceX + 4, sourceY, 120, 30, tr("netease", "NetEase Music"), false, !kugou, () -> selectMusic(false));
+        button(sourceX + 129, sourceY, 120, 30, tr("kugou", "KuGou Music"), false, kugou, () -> selectMusic(true));
+        layoutSearchBar(MUSIC_SEARCH_Y);
+        if (!query.isBlank()) {
+            button(bodyX + bodyW - 183, MUSIC_NAV_Y, 111, 28, tr("music_back_to_chart", "Back to chart"),
+                    false, false, () -> openCatalog(false));
+            if (page > 1 || hasNext) {
+                pageButton(bodyX + bodyW - 59, MUSIC_NAV_Y, 26, -1, () -> fetch(page - 1)).active = page > 1 && request == null;
+                pageButton(bodyX + bodyW - 26, MUSIC_NAV_Y, 26, 1, () -> fetch(page + 1)).active = hasNext && request == null;
+            }
+        }
+        if (catalogFailed) {
+            button(bodyX + bodyW - 114, MUSIC_FEATURE_Y + 31, 98, CONTROL, tr("retry", "Retry"), false, false, () -> fetch(requestedPage));
+        }
+        if (request != null || catalogFailed) return;
+        for (int i = 0; i < videos.size(); i++) {
+            Video track = videos.get(i);
+            int rowY = MUSIC_LIST_Y + i * CloudVideoTrackRow.HEIGHT;
+            addRenderableWidget(new CloudVideoTrackRow(bodyX, rowY, bodyW, track, musicAccent(), track.equals(selected), () -> {
+                selectVideo(track);
+                feedback = Component.empty();
+                layout();
+            }));
+        }
+        if (selected == null) return;
+        int right = bodyX + bodyW;
+        playButton = button(right - 226, MUSIC_FEATURE_Y + 31, 83, CONTROL, tr("play_now", "Play"), true, false, () -> submitPlayback(false));
+        queueButton = button(right - 133, MUSIC_FEATURE_Y + 31, 114, CONTROL, tr("enqueue", "Add to queue"), false, false, () -> submitPlayback(true));
+        updatePlayButton();
+    }
+
+    private int musicAccent() {
+        return kugou ? 0xFF9EC9FF : 0xFFFFA4AC;
+    }
+
+    private Component feedLabel(Feed choice) {
+        return switch (choice) {
+            case LIVE -> tr("feed_live", "Live");
+            case POPULAR -> tr("feed_popular", "Popular");
+            case RECOMMENDED -> tr("feed_recommended", "For you");
+            case ANIMATION -> tr("feed_animation", "Animation");
+            case FILM -> tr("feed_film", "Film & TV");
+        };
+    }
+
+    private void showSource(boolean songs) {
+        if (music == songs) {
+            tab = Tab.VIDEO;
+            layout();
+            if (!loadAttempted && (!authorSearch || !query.isBlank())) fetch(1);
+            return;
+        }
+        music = songs;
+        if (music) covers.show(List.of(), null, 0);
+        openCatalog(!music && feed == Feed.ANIMATION);
+    }
+
+    private void selectMusic(boolean kuGou) {
+        if (kugou == kuGou) return;
+        kugou = kuGou;
+        String previousSearch = searchText.strip();
+        openCatalog(false, false, CloudMusicCatalog.isMusicLink(previousSearch) ? "" : previousSearch);
+    }
+
+    private void catalogArrows(boolean previous, boolean next) {
+        pageButton(940, HEADING_CENTER_Y - 15, 26, -1, () -> moveTiles(-1)).active = previous && request == null;
+        pageButton(973, HEADING_CENTER_Y - 15, 26, 1, () -> moveTiles(1)).active = next && request == null;
+    }
+
+    private void layoutAuthors() {
+        var visibleAuthors = authors.subList(offset, Math.min(authors.size(), offset + AUTHOR_ROWS));
+        covers.showImages(visibleAuthors.stream().map(Author::avatar).filter(java.util.Objects::nonNull).toList());
+        for (int i = 0; i < visibleAuthors.size(); i++) {
+            var author = visibleAuthors.get(i);
+            addRenderableWidget(new CloudVideoAuthorButton(bodyX, featureY + i * 70, bodyW, author, covers,
+                    () -> openAuthor(author)));
+        }
+        catalogArrows(offset > 0 || page > 1, offset + AUTHOR_ROWS < authors.size() || hasNext);
+    }
+
+    private void openAuthors() {
+        String previousSearch = searchText.strip();
+        openCatalog(false, true);
+        if (!previousSearch.isBlank() && !BiliCatalogClient.isVideoLookup(previousSearch)) {
+            searchText = previousSearch;
+            search();
+        }
+    }
+
+    private void openAuthor(Author author) {
+        if (request != null) return;
+        openedAuthor = author;
+        videos = author.posts();
+        selectVideo(videos.isEmpty() ? null : videos.getFirst());
+        catalogStatus = videos.isEmpty() ? tr("author_no_posts", "No videos available for this creator") : Component.empty();
+        layout();
+    }
+
+    private void closeAuthor() {
+        openedAuthor = null;
+        videos = List.of();
+        selectVideo(null);
+        catalogStatus = Component.empty();
+        layout();
+    }
+
+    private void showCovers(List<Video> displayed) {
+        float pixelsPerUnit = panelScale * minecraft.getWindow().getWidth() / width;
+        covers.show(displayed, selected, Math.round(COVER_WIDTH * pixelsPerUnit));
+    }
+
+    private void moveTiles(int direction) {
+        if (request != null || openedAuthor != null) return;
+        int next = offset + direction * (authorSearch ? AUTHOR_ROWS : tileCount);
+        if (next >= 0 && next < (authorSearch ? authors.size() : videos.size())) {
+            offset = next;
+            if (!authorSearch) selectVideo(videos.get(offset));
+            layout();
+        } else if (direction < 0 && page > 1 || direction > 0 && hasNext) {
+            fetch(page + direction);
+        }
+    }
+
+    private void openCatalog(boolean seasons) {
+        openCatalog(seasons, false);
+    }
+
+    private void openCatalog(boolean seasons, boolean creators) {
+        openCatalog(seasons, creators, "");
+    }
+
+    private void openCatalog(boolean seasons, boolean creators, String initialQuery) {
+        cancelEpisodes();
+        tab = Tab.VIDEO;
+        bangumi = seasons;
+        authorSearch = creators;
+        openedAuthor = null;
+        authors = List.of();
+        query = initialQuery;
+        searchText = initialQuery;
+        selectVideo(null);
+        videos = List.of();
+        offset = 0;
+        page = 1;
+        hasNext = false;
+        if (request != null) request.cancel();
+        request = null;
+        loadAttempted = creators;
+        feedback = Component.empty();
+        catalogFailed = false;
+        catalogStatus = creators ? searchHint() : Component.empty();
+        if (creators) {
+            layout();
+            setInitialFocus(textField);
+        } else fetch(1);
+    }
+
+    private void selectVideo(Video video) {
+        cancelEpisodes();
+        selected = video;
+        featureTitle = video == null || music ? List.of() : wrap(font, semibold(Component.literal(video.title())), 249, 2);
+        episodePanel = false;
+        episodesFailed = false;
+        episodeStatus = Component.empty();
+        episodes = List.of();
+        episodeIndex = 0;
+        episodeOffset = 0;
+    }
+
+    private void cancelEpisodes() {
+        if (episodeRequest != null) {
+            var previous = episodeRequest;
+            episodeRequest = null;
+            previous.cancel();
+            episodeStatus = Component.empty();
+        }
+    }
+
+    private void toggleEpisodes() {
+        episodePanel = !episodePanel;
+        if (episodePanel && episodes.isEmpty() && episodeRequest == null) loadEpisodes();
+        layout();
+    }
+
+    private void loadEpisodes() {
+        var call = BiliCatalogClient.episodes(selected);
+        episodeRequest = call;
+        episodesFailed = false;
+        episodeStatus = tr("episode_loading", "Loading episodes…");
+        call.result().whenComplete((result, error) -> minecraft.execute(() -> {
+            if (episodeRequest != call || minecraft.gui.screen() != this) return;
+            episodeRequest = null;
+            if (error == null) {
+                episodes = result;
+                String target = selected.episodeId().isBlank() ? Integer.toString(selected.part()) : selected.episodeId();
+                for (int i = 0; i < episodes.size(); i++) {
+                    if (episodes.get(i).id().equals(target)) {
+                        episodeIndex = i;
+                        episodeOffset = i / EPISODES_PER_PAGE * EPISODES_PER_PAGE;
+                        break;
+                    }
+                }
+            }
+            episodesFailed = error != null;
+            episodeStatus = episodesFailed ? tr("episode_error", "Could not load the episodes. Try again.")
+                    : episodes.isEmpty() ? tr("episode_empty", "No playable episodes found") : Component.empty();
+            layout();
+        }));
+    }
+
+    private void layoutEpisodePicker() {
+        if (episodesFailed) {
+            button(bodyX, EPISODE_ROW_Y, 98, CONTROL, tr("retry", "Retry"), false, false, () -> {
+                loadEpisodes();
+                layout();
+            });
+            return;
+        }
+        if (episodes.isEmpty() && episodeStatus.getString().isEmpty() && episodeRequest == null) loadEpisodes();
+        int columnWidth = (bodyW - (EPISODES_COLUMNS - 1) * EPISODE_GAP) / EPISODES_COLUMNS;
+        for (int i = episodeOffset; i < Math.min(episodes.size(), episodeOffset + EPISODES_PER_PAGE); i++) {
+            int index = i;
+            int slot = i - episodeOffset;
+            Episode episode = episodes.get(i);
+            int x = bodyX + (slot % EPISODES_COLUMNS) * (columnWidth + EPISODE_GAP);
+            int y = EPISODE_ROW_Y + (slot / EPISODES_COLUMNS) * (EPISODE_ROW_HEIGHT + EPISODE_GAP);
+            addRenderableWidget(new CloudVideoEpisodeButton(x, y, columnWidth, EPISODE_ROW_HEIGHT,
+                    episode, i == episodeIndex, () -> {
+                        episodeIndex = index;
+                        layout();
+                    }));
+        }
+        if (episodes.isEmpty()) return;
+        pageButton(bodyX, 552, 30, -1, () -> moveEpisodes(-1)).active = episodeOffset > 0;
+        pageButton(bodyX + 35, 552, 30, 1, () -> moveEpisodes(1)).active =
+                episodeOffset + EPISODES_PER_PAGE < episodes.size();
+        followingButton = button(bodyX + bodyW - 258, 551, 258, 32, tr("enqueue_following", "Queue from selected episode"),
+                true, false, this::submitFollowing);
+        updatePlayButton();
+    }
+
+    private CloudVideoButton pageButton(int x, int y, int width, int direction, Runnable action) {
+        boolean previous = direction < 0;
+        return button(x, y, width, 30, previous ? tr("previous_page", "Previous page") : tr("next_page", "Next page"),
+                false, false, action).iconOnly(previous ? Icon.PREVIOUS : Icon.NEXT);
+    }
+
+    private boolean moveEpisodes(int direction) {
+        int lastPage = Math.max(0, episodes.size() - 1) / EPISODES_PER_PAGE;
+        int next = Math.clamp(episodeOffset / EPISODES_PER_PAGE + direction, 0, lastPage) * EPISODES_PER_PAGE;
+        if (next == episodeOffset) return false;
+        episodeOffset = next;
+        layout();
+        return true;
+    }
+
+    private void submitFollowing() {
+        if (sending || !canSubmit() || episodes.isEmpty()) return;
+        sending = true;
+        var screen = destination;
+        var batch = episodes.subList(episodeIndex, Math.min(episodes.size(), episodeIndex + EPISODES_PER_PAGE));
+        submitEpisodeBatch(screen, batch, 0);
+    }
+
+    private void submitEpisodeBatch(ClientVideoScreen screen, List<Episode> batch, int accepted) {
+        if (accepted == batch.size() || minecraft.gui.screen() != this || !VideoPlayerClient.screens.contains(screen)
+                || !((ClientVideoArea) screen.area).loaded) {
+            sending = false;
+            feedback = accepted == batch.size() ? tr("episodes_added", "%s episodes added", accepted)
+                    : tr("episodes_interrupted", "Stopped adding episodes. %s added.", accepted);
+            if (minecraft.gui.screen() == this) layout();
+            return;
+        }
+        feedback = tr("episodes_sending", "Adding episodes · %s / %s", accepted, batch.size());
+        ClientPacketHandler.request(screen, batch.get(accepted).url(), result -> {
+            if (ClientPacketHandler.failed(result)) {
+                sending = false;
+                feedback = tr("episodes_partial", "%s added · %s", accepted, VpTexts.text(result.message()).getString());
+                if (minecraft.gui.screen() == this) layout();
+            } else {
+                // 逐集等待服务端确认，权限拒绝或队列已满时保留已成功的集数。
+                minecraft.execute(() -> submitEpisodeBatch(screen, batch, accepted + 1));
+            }
+        });
+    }
+
+    private void layoutQueue() {
+        footerY = bottom - 34;
+        if (destination == null) return;
+        skipButton = button(769, HEADING_CENTER_Y - 16, 230, 32, nextEpisodeLabel(), false, false, this::skipEpisode);
+        updateSkipButton();
+    }
+
+    private Component nextEpisodeLabel() {
+        return ClientPermissionCache.allowedForScreen(VideoPermissionAction.FORCE_SKIP, destination)
+                ? tr("next_episode", "Next episode") : tr("vote_next_episode", "Vote to skip this episode");
+    }
+
+    private void updateSkipButton() {
+        skipButton.active = !skipping && CloudVideoQueueView.upcomingCount(destination) > 0
+                && (ClientPermissionCache.allowedForScreen(VideoPermissionAction.FORCE_SKIP, destination)
+                || ClientPermissionCache.allowedOrUnknown(VideoPermissionAction.VOTE_SKIP, destination));
+        skipButton.setMessage(nextEpisodeLabel());
+    }
+
+    private void skipEpisode() {
+        if (!skipButton.active) return;
+        skipping = true;
+        updateSkipButton();
+        var screen = destination;
+        boolean force = ClientPermissionCache.allowedForScreen(VideoPermissionAction.FORCE_SKIP, screen);
+        ClientPacketHandler.skip(screen, force, result -> {
+            skipping = false;
+            if (destination != screen || tab != Tab.QUEUE) return;
+            feedback = ClientPacketHandler.failed(result) || !result.message().isEmpty() ? VpTexts.text(result.message())
+                    : force ? tr("skip_sent", "Next episode requested") : tr("skip_vote_sent", "Skip vote submitted");
+        });
+    }
+
+    private void layoutBuild() {
+        editRosterRevision = ClientPacketHandler.watchRosterRevision();
+        var areas = ownedAreas();
+        if (!editor.selecting() && (area == null || !areas.contains(area))) {
+            area = areas.stream().findFirst().orElse(null);
+            if (editing != null) draftName = "";
+            editing = null;
+            areaMode = area == null;
+        }
+        layoutBuildSidebar(areas);
+        footerY = 570;
+        int fieldY = 514;
+        int fieldW = 318;
+        textField = field(bodyX, fieldY, fieldW, draftName, tr("name", "Area or screen name"), value -> draftName = value);
+        textField.setEditable(!editor.selecting() && editing == null);
+        if (!areaMode) {
+            button(bodyX + 329, fieldY, 254, CONTROL, screenMode.labelText(), false, false, () -> {
+                screenMode = screenMode.next();
+                layout();
+            }).active = !editor.selecting();
+        }
+        int actionW = 152;
+        int actionX = bodyX + bodyW - 2 * actionW - 5;
+        int actionY = footerY + 20;
+        geometry = new CloudVideoGeometryPreview(bodyX, 169, bodyW, 312,
+                buildVertices(), areaMode);
+        if (editor.selecting()) {
+            button(actionX, actionY, actionW, CONTROL, tr("reselect", "Reselect points"), false, false, () -> {
+                var previous = editor.draft().copy();
+                editor.clearSelection();
+                editor.beginSelection(previous);
+            });
+            button(actionX + actionW + 5, actionY, actionW, CONTROL, tr("save", "Save selection"), true, false,
+                    this::saveSelection).active = editor.ready();
+        } else {
+            button(actionX, actionY, actionW, CONTROL, tr("advanced_build", "Advanced"),
+                    false, false,
+                    () -> editor.openBuildConfigScreen(editing));
+            button(actionX + actionW + 5, actionY, actionW, CONTROL, areaMode ? tr("new_area", "Select area bounds")
+                    : tr("place", "Place / move screen"), true, false, () -> startSelection(areaMode)).active = areaMode || area != null;
+        }
+    }
+
+    private void layoutBuildSidebar(List<ClientVideoArea> areas) {
+        int navW = sidebarW - 2 * GAP;
+        int x = left + GAP;
+        addRenderableOnly((graphics, mouseX, mouseY, delta) -> {
+            Component title = isOwnLoadedArea(area) ? Component.literal(area.menuLabel()) : tr("no_watch_areas", "No viewing areas available");
+            label(graphics, font, semibold(title), 20, 204, navW - (areas.size() > 1 ? 46 : 18), TEXT);
+        });
+        if (areas.size() > 1) {
+            button(x + navW - 27, 190, 26, 28, tr("next_area", "Next viewing area"), false, false, this::cycleArea)
+                    .iconOnly(Icon.NEXT).active = !editor.selecting();
+        }
+        button(x, 226, navW, 32, tr("area_bounds", "Area bounds"), false, areaMode, () -> switchBuildMode(true, null));
+        var screens = sortedBuildScreens();
+        int newY = EDIT_SCREENS_Y + Math.min(8, screens.size()) * 35 + 10;
+        button(x, newY, navW, 32, tr("new_screen", "New screen"), false, !areaMode && editing == null,
+                () -> switchBuildMode(false, null)).active = area != null && !editor.selecting();
+        if (area == null) return;
+        int rows = 8;
+        screenOffset = Math.clamp(screenOffset, 0, Math.max(0, screens.size() - rows));
+        for (int i = screenOffset; i < Math.min(screens.size(), screenOffset + rows); i++) {
+            var screen = screens.get(i);
+            button(x, EDIT_SCREENS_Y + (i - screenOffset) * 35, navW, 34, Component.literal(screen.name),
+                    false, !areaMode && editing == screen, () -> switchBuildMode(false, screen)).active = !editor.selecting();
+        }
+    }
+
+    private List<ClientVideoScreen> sortedBuildScreens() {
+        if (!isOwnLoadedArea(area)) return List.of();
+        return area.screens.stream().map(ClientVideoScreen.class::cast).sorted(Comparator.comparing(screen -> screen.name)).toList();
+    }
+
+    private void switchBuildMode(boolean bounds, ClientVideoScreen screen) {
+        if (editor.selecting()) return;
+        areaMode = bounds;
+        editing = screen;
+        draftName = screen == null ? "" : screen.name;
+        screenMode = screen != null && screen.vertices.size() != 4 ? VideoCreationEditor.ScreenMode.FREE
+                : VideoCreationEditor.ScreenMode.RECTANGLE;
+        feedback = Component.empty();
+        layout();
+    }
+
+    private List<Vector3f> buildVertices() {
+        if (areaMode) {
+            var bounds = editor.selecting() ? editor.areaPreview() : null;
+            if (bounds != null) return box(new Vector3f((float) bounds.minX, (float) bounds.minY, (float) bounds.minZ),
+                    new Vector3f((float) bounds.maxX, (float) bounds.maxY, (float) bounds.maxZ));
+            if (!editor.selecting() && area != null) return box(area.min, area.max);
+        } else if (editor.selecting()) {
+            var vertices = editor.completeVertices();
+            if (vertices != null) return vertices;
+        } else if (editing != null) {
+            return editing.vertices;
+        }
+        return editor.selecting() ? editor.points().stream().map(point -> point.point).toList() : List.of();
+    }
+
+    private static List<Vector3f> box(Vector3f min, Vector3f max) {
+        var corners = new ArrayList<Vector3f>(8);
+        for (int index = 0; index < 8; index++) {
+            corners.add(new Vector3f((index & 1) == 0 ? min.x : max.x, (index & 2) == 0 ? min.y : max.y,
+                    (index & 4) == 0 ? min.z : max.z));
+        }
+        return corners;
+    }
+
+    private void layoutSettings() {
+        footerY = bottom - 34;
+        repairButton = button(826, 226, 153, CONTROL, tr("repair", "Automatic repair"), true, false, CloudVideoDependencies::repair);
+        repairButton.active = !CloudVideoDependencies.running();
+        button(826, 323, 153, CONTROL, tr("runtime_settings", "Playback settings"), false, false,
+                () -> minecraft.gui.setScreen(new StartupGuideScreen(this)));
+        ScreenAudio.Mode mode = ScreenAudio.Mode.from(VideoPlayerClient.config.cloudVideoAudioMode);
+        var modes = ScreenAudio.Mode.values();
+        for (int i = 0; i < modes.length; i++) {
+            ScreenAudio.Mode choice = modes[i];
+            int x = 548 + (i % 3) * 143;
+            int y = 416 + (i / 3) * 39;
+            button(x, y, 135, CONTROL, audioLabel(choice), false, choice == mode, () -> {
+                VideoPlayerClient.config.cloudVideoAudioMode = choice.name();
+                VideoPlayerClient.saveConfig();
+                layout();
+            }).active = i < 2 || VideoBackends.MPV.equals(VideoBackends.normalize(VideoPlayerClient.config.videoBackend));
+        }
+    }
+
+    private void drawSettings(GuiGraphicsExtractor graphics) {
+        heading(graphics, tr("settings", "Settings"));
+        settingsRow(graphics, 204, tr("dependency_settings", "Playback dependencies"),
+                VpTexts.text(CloudVideoDependencies.status()));
+        settingsRow(graphics, 300, tr("backend", "Playback backend · %s",
+                VideoBackends.normalize(VideoPlayerClient.config.videoBackend).toUpperCase(Locale.ROOT)),
+                tr("backend_details", "Choose the backend and set a download proxy"));
+        card(graphics, bodyX, 396, bodyW, 108, SIDEBAR);
+        label(graphics, font, semibold(tr("audio_effects", "Sound effects")), bodyX + 17, 419, 310, TEXT);
+        label(graphics, font, tr("audio_screen_source", "3D sound comes from the screen"), bodyX + 17, 448, 310, MUTED);
+        label(graphics, font, tr("audio_mpv", "Filters and directional panning use MPV"), bodyX + 17, 473, 310, MUTED);
+    }
+
+    private Component audioLabel(ScreenAudio.Mode mode) {
+        return switch (mode) {
+            case SCREEN -> tr("audio_3d", "3D");
+            case STEREO -> tr("audio_2d", "2D");
+            case UNDERWATER -> tr("audio_underwater", "Underwater");
+            case DIALOGUE -> tr("audio_dialogue", "Dialogue boost");
+            case BASS -> tr("audio_bass", "Bass boost");
+            case ROOM -> tr("audio_room", "Small room");
+        };
+    }
+
+    private void settingsRow(GuiGraphicsExtractor graphics, int y, Component title, Component description) {
+        card(graphics, bodyX, y, bodyW, 81, SIDEBAR);
+        label(graphics, font, semibold(title), bodyX + 17, y + 20, 570, TEXT);
+        label(graphics, font, description, bodyX + 17, y + 46, 570, MUTED);
+    }
+
+    @Override
+    public void tick() {
+        long revision = ClientPacketHandler.watchRosterRevision();
+        boolean watchChanged = (tab == Tab.VIDEO || tab == Tab.QUEUE) && watchRosterRevision != revision;
+        boolean editChanged = tab == Tab.BUILD && editRosterRevision != revision;
+        if (watchChanged || editChanged) {
+            int cursor = textField != null && textField.isFocused() ? textField.getCursorPosition() : -1;
+            layout();
+            if (cursor >= 0 && textField != null) {
+                setInitialFocus(textField);
+                textField.setCursorPosition(cursor);
+                textField.setHighlightPos(cursor);
+            }
+        }
+        if (repairButton != null) repairButton.active = !CloudVideoDependencies.running();
+        if (playButton != null) updatePlayButton();
+        if (skipButton != null) updateSkipButton();
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        extractBackground(graphics, mouseX, mouseY, delta);
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate(panelX, panelY).scale(panelScale);
+        shell(graphics, DESIGN_WIDTH, DESIGN_HEIGHT, 59, sidebarW);
+        graphics.fill(left, 59, right, 60, LINE);
+        graphics.fill(176, 60, 177, bottom, LINE);
+        rounded(graphics, 16, 19, 22, 22, ACCENT);
+        triangle(graphics, 22, 24, 12, ON_ACCENT);
+        label(graphics, font, semibold(getTitle()), 47, 30, 124, TEXT);
+        label(graphics, font, breadcrumb(), bodyX, 76, bodyW, MUTED);
+        graphics.fill(177, 102, right, 103, LINE);
+        graphics.fill(177, footerY, right, footerY + 1, LINE);
+        drawSidebar(graphics);
+        switch (tab) {
+            case VIDEO -> {
+                if (music) drawMusic(graphics);
+                else drawVideo(graphics);
+            }
+            case QUEUE -> drawQueue(graphics);
+            case BUILD -> drawBuild(graphics);
+            case SETTINGS -> drawSettings(graphics);
+        }
+        var dependencyStatus = CloudVideoDependencies.status();
+        boolean watch = tab == Tab.VIDEO || tab == Tab.QUEUE;
+        Component panelStatus = tab == Tab.VIDEO && !music && selected != null && !catalogStatus.getString().isBlank() ? catalogStatus
+                : watch && dependencyStatus.key().equals("cloudvideo.dependencies.ready") ? Component.empty() : VpTexts.text(dependencyStatus);
+        Component status = feedback.getString().isBlank() ? panelStatus : feedback;
+        if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
+            int targetW = bodyW * 47 / 100;
+            int statusY = tab == Tab.VIDEO && music ? 649 : 659;
+            label(graphics, font, screenLabel(), bodyX, statusY, targetW, MUTED);
+            int statusWidth = bodyW - targetW - 8;
+            var clipped = fit(font, status, statusWidth);
+            graphics.text(font, clipped, bodyX + bodyW - font.width(clipped), statusY, MUTED, false);
+        } else {
+            if (tab == Tab.BUILD) {
+                label(graphics, font, tr("build_hint", "In the world: left click to select, right click to undo, %s to return.", editor.openKeyText().getString()),
+                        bodyX, footerY + 29, bodyW - 220, MUTED);
+                label(graphics, font, status, bodyX, footerY + 48, bodyW - 220, MUTED);
+            } else label(graphics, font, status, bodyX, 663, bodyW, MUTED);
+        }
+        super.extractRenderState(graphics, (int) localX(mouseX), (int) localY(mouseY), delta);
+        int queued = watch ? CloudVideoQueueView.upcomingCount(destination) : 0;
+        if (queued > 0) {
+            Component count = text(Component.literal(Integer.toString(queued)));
+            graphics.text(font, count, sidebarW - 22 - font.width(count), SIDEBAR_QUEUE_Y + 15, MUTED, false);
+        }
+        pose.popMatrix();
+    }
+
+    private Component breadcrumb() {
+        return switch (tab) {
+            case VIDEO -> music ? tr("music_breadcrumb", "Music / Browse") : authorSearch ? tr("author_breadcrumb", "Bilibili / Creators")
+                    : tr("bilibili", "Bilibili");
+            case QUEUE -> tr("queue", "Queue");
+            case BUILD -> area == null ? tr("build", "Edit")
+                    : Component.literal(area.menuLabel() + " / ").append(buildTitle());
+            case SETTINGS -> tr("settings", "Settings");
+        };
+    }
+
+    private void drawSidebar(GuiGraphicsExtractor graphics) {
+        if (tab != Tab.SETTINGS) graphics.fill(20, 180, sidebarW - 20, 181, LINE);
+        if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
+            label(graphics, font, tr("watch_areas", "My viewing areas"), 20, 200, sidebarW - 40, MUTED);
+            if (watchRows.isEmpty()) {
+                label(graphics, font, tr("no_watch_areas", "No viewing areas available"), 20, 232, sidebarW - 40, MUTED);
+            } else if (watchRows.size() > sidebarRows()) {
+                int visibleRows = sidebarRows();
+                int height = visibleRows * WATCH_ROW_HEIGHT;
+                int thumb = Math.max(24, height * visibleRows / watchRows.size());
+                int y = WATCH_SCREENS_Y + (height - thumb) * screenOffset / (watchRows.size() - visibleRows);
+                rounded(graphics, sidebarW - 6, y, 3, thumb, FOCUS);
+            }
+        } else if (tab == Tab.BUILD) {
+            label(graphics, font, tr("screens", "Screens"), 20, 280, sidebarW - 40, MUTED);
+        }
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        graphics.fill(0, 0, width, height, 0x77000000);
+    }
+
+    private void drawVideo(GuiGraphicsExtractor graphics) {
+        Component title = openedAuthor != null ? tr("author_posts", "%s’s videos", openedAuthor.name())
+                : authorSearch ? tr("author_results", "Creator search")
+                : query.isBlank() ? feedLabel(feed) : tr("results", "Search results");
+        heading(graphics, title, CATALOG_TABS_X - bodyX - 14);
+        CloudVideoSkin.field(graphics, CATALOG_TABS_X, HEADING_CENTER_Y - 19, 933 - CATALOG_TABS_X, 38, BASE, LINE);
+        if (authorSearch && openedAuthor == null && !authors.isEmpty()) return;
+        if (selected == null) {
+            card(graphics, bodyX, featureY, bodyW, 66, SIDEBAR);
+            label(graphics, font, catalogStatus, bodyX + 16, featureY + 32, bodyW - (catalogFailed ? 146 : 32), MUTED);
+            return;
+        }
+        card(graphics, bodyX, featureY, bodyW, featureH, SIDEBAR);
+        featuredPoster(graphics, covers.texture(selected, true), bodyX + 1, featureY + 1, COVER_WIDTH, featureH - 2);
+        durationBadge(graphics, font, selected.duration(), bodyX + COVER_WIDTH - 8, featureY + featureH - 7);
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate(FEATURE_TEXT_X, featureTitle.size() == 1 ? 242 : 222).scale(FEATURE_TITLE_SCALE);
+        for (int i = 0; i < featureTitle.size(); i++) {
+            graphics.text(font, featureTitle.get(i), 0, i * 18, TEXT, false);
+        }
+        pose.popMatrix();
+        Component detail = episodePanel && !episodes.isEmpty()
+                ? tr("episode_current", "Episode %s · %s", episodes.get(episodeIndex).number(), episodes.get(episodeIndex).title())
+                : Component.literal(selected.author());
+        label(graphics, font, detail, FEATURE_TEXT_X, 281, 326, MUTED);
+        if (episodePanel) {
+            Component summary = episodes.isEmpty() ? episodeStatus : tr("episode_total", "Episodes · %s", episodes.size());
+            label(graphics, font, summary, bodyX, 433, bodyW, MUTED);
+            if (!episodes.isEmpty()) {
+                int first = episodeOffset + 1;
+                int last = Math.min(episodeOffset + EPISODES_PER_PAGE, episodes.size());
+                label(graphics, font, tr("episode_range", "%s–%s of %s", first, last, episodes.size()),
+                        bodyX + 78, 567, 280, MUTED);
+            }
+        }
+    }
+
+    private void drawMusic(GuiGraphicsExtractor graphics) {
+        heading(graphics, tr("music_playback", "Music playback"), bodyW - 270);
+        CloudVideoSkin.field(graphics, bodyX + bodyW - 254, HEADING_CENTER_Y - 19, 254, 38, BASE, LINE);
+        Component listTitle = query.isBlank()
+                ? kugou ? tr("kugou_chart", "KuGou TOP500") : tr("netease_chart", "NetEase Top Songs")
+                : tr("results", "Search results");
+        label(graphics, font, semibold(listTitle), bodyX, MUSIC_NAV_Y + 14, bodyW - 206, TEXT);
+        card(graphics, bodyX, MUSIC_FEATURE_Y, bodyW, 94, SIDEBAR);
+        if (request != null || catalogFailed || videos.isEmpty()) {
+            label(graphics, font, catalogStatus, bodyX + 17, MUSIC_FEATURE_Y + 47, bodyW - (catalogFailed ? 145 : 34), MUTED);
+            return;
+        }
+
+        label(graphics, font, tr("track_title", "Track"), bodyX + CloudVideoTrackRow.TITLE_X, MUSIC_LIST_Y - 17, 150, MUTED);
+        label(graphics, font, tr("track_artist", "Artist"), bodyX + CloudVideoTrackRow.ARTIST_X, MUSIC_LIST_Y - 17, 162, MUTED);
+        Component duration = text(tr("track_duration", "Duration"));
+        graphics.text(font, duration, bodyX + bodyW - CloudVideoTrackRow.DURATION_MARGIN - font.width(duration), MUSIC_LIST_Y - 17, MUTED, false);
+        graphics.fill(bodyX, MUSIC_LIST_Y - 6, bodyX + bodyW, MUSIC_LIST_Y - 5, LINE);
+
+        if (selected != null) {
+            rounded(graphics, bodyX + 15, MUSIC_FEATURE_Y + 14, 66, 66, FOCUS);
+            musicIcon(graphics, bodyX + 30, MUSIC_FEATURE_Y + 29, 36, musicAccent());
+            var pose = graphics.pose();
+            pose.pushMatrix();
+            pose.translate(bodyX + 99, MUSIC_FEATURE_Y + 35).scale(1.18f);
+            label(graphics, font, semibold(Component.literal(selected.title())), 0, 0, (int) ((bodyW - 343) / 1.18f), TEXT);
+            pose.popMatrix();
+            label(graphics, font, Component.literal(selected.author()), bodyX + 99, MUSIC_FEATURE_Y + 61, bodyW - 343, MUTED);
+        }
+    }
+
+    private void heading(GuiGraphicsExtractor graphics, Component title) {
+        heading(graphics, title, bodyW - 70);
+    }
+
+    private void heading(GuiGraphicsExtractor graphics, Component title, int width) {
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate(bodyX, HEADING_CENTER_Y).scale(1.4f);
+        label(graphics, font, semibold(title), 0, 0, (int) (width / 1.4f), TEXT);
+        pose.popMatrix();
+    }
+
+    private void drawQueue(GuiGraphicsExtractor graphics) {
+        heading(graphics, tr("queue", "Queue"));
+        CloudVideoQueueView.draw(graphics, font, destination, bodyX, bodyW, footerY, queueOffset);
+    }
+
+    private void drawBuild(GuiGraphicsExtractor graphics) {
+        heading(graphics, buildTitle());
+        var texture = !areaMode && editing != null ? ScreenRenderer.textureIdentifier(editing.displayTextureId()) : null;
+        geometry.draw(graphics, texture, font);
+        int fieldY = 514;
+        label(graphics, font, tr("name_short", "Name"), bodyX, fieldY - 21, 318, MUTED);
+        if (!areaMode) label(graphics, font, tr("shape", "Screen shape"), bodyX + 329, fieldY - 21, 254, MUTED);
+        int panelX = bodyX + 594;
+        int panelW = bodyX + bodyW - panelX;
+        int points = editor.selecting() ? editor.points().size() : editing == null ? 0 : editing.vertices.size();
+        label(graphics, font, areaMode ? tr("area_bounds", "Area bounds") : tr("geometry", "Screen geometry"),
+                panelX, fieldY - 21, panelW, MUTED);
+        rounded(graphics, panelX, fieldY, panelW, CONTROL, CARD);
+        label(graphics, font, tr("points", "Selected points · %s", points), panelX + 8, fieldY + 7, panelW - 10, TEXT);
+    }
+
+    private Component buildTitle() {
+        if (areaMode) return tr("area_bounds", "Area bounds");
+        if (editing != null) return Component.literal(editing.name);
+        if (editor.selecting()) return Component.literal(draftName);
+        return tr("new_screen", "New screen");
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (tab == Tab.VIDEO && event.key() == InputConstants.KEY_F && event.hasControlDown()) {
+            setInitialFocus(textField);
+            textField.setCursorPosition(textField.getValue().length());
+            textField.setHighlightPos(0);
+            return true;
+        }
+        if (tab == Tab.VIDEO && textField != null && textField.isFocused()
+                && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
+            search();
+            return true;
+        }
+        if (editor.matchesOpenKey(event) && (textField == null || !textField.isFocused())) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        x = localX(x);
+        y = localY(y);
+        if (vertical == 0 || x < left || x > right || y < 60 || y > bottom) return false;
+        if (x < bodyX - 12) {
+            if (tab == Tab.SETTINGS || y < (tab == Tab.BUILD ? EDIT_SCREENS_Y : WATCH_SCREENS_Y)) return false;
+            int size = tab == Tab.BUILD ? sortedBuildScreens().size() : watchRows.size();
+            int rows = tab == Tab.BUILD ? 8 : sidebarRows();
+            int next = Math.clamp(screenOffset - (int) Math.signum(vertical), 0, Math.max(0, size - rows));
+            if (next == screenOffset) return false;
+            screenOffset = next;
+            layout();
+            return true;
+        }
+        if (tab == Tab.VIDEO) {
+            if (music) {
+                if (request != null || query.isBlank() || y < MUSIC_LIST_Y || y >= footerY) return false;
+                if (vertical < 0 && hasNext) fetch(page + 1);
+                else if (vertical > 0 && page > 1) fetch(page - 1);
+                else return false;
+                return true;
+            }
+            if (episodePanel) return y >= 429 && y < footerY && moveEpisodes(vertical < 0 ? 1 : -1);
+            if (y < featureY || y >= footerY) return false;
+            moveTiles(vertical < 0 ? 1 : -1);
+            return true;
+        }
+        if (tab != Tab.QUEUE || y < CloudVideoQueueView.UPCOMING_Y || y >= footerY) return false;
+        int max = Math.max(0, CloudVideoQueueView.upcomingCount(destination) - CloudVideoQueueView.rows(footerY));
+        int start = Math.clamp(queueOffset, 0, max);
+        int next = Math.clamp(start - (int) Math.signum(vertical), 0, max);
+        if (next == start) return false;
+        queueOffset = next;
+        return true;
+    }
+
+    private double localX(double x) {
+        return (x - panelX) / panelScale;
+    }
+
+    private double localY(double y) {
+        return (y - panelY) / panelScale;
+    }
+
+    private MouseButtonEvent localEvent(MouseButtonEvent event) {
+        return new MouseButtonEvent(localX(event.x()), localY(event.y()), event.buttonInfo());
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        var local = localEvent(event);
+        int searchY = music ? MUSIC_SEARCH_Y : SEARCH_Y;
+        if (tab == Tab.VIDEO && textField != null && local.buttonInfo().button() == InputConstants.MOUSE_BUTTON_LEFT
+                && local.y() >= searchY && local.y() < searchY + SEARCH_HEIGHT
+                && local.x() >= bodyX && local.x() < textField.getRight() + 5) {
+            double x = Math.max(textField.getX(), Math.min(local.x(), textField.getRight() - 1));
+            local = new MouseButtonEvent(x, textField.getY() + 1, local.buttonInfo());
+        }
+        return super.mouseClicked(local, doubleClick);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        return super.mouseReleased(localEvent(event));
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        return super.mouseDragged(localEvent(event), deltaX / panelScale, deltaY / panelScale);
+    }
+
+    @Override
+    public void removed() {
+        if (request != null) {
+            request.cancel();
+            request = null;
+            loadAttempted = false;
+        }
+        cancelEpisodes();
+        covers.close();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    private void search() {
+        String nextQuery = searchText.trim();
+        if ((music || authorSearch) && nextQuery.isBlank()) {
+            openCatalog(bangumi, authorSearch);
+            return;
+        }
+        boolean videoLink = BiliCatalogClient.isVideoLookup(nextQuery);
+        boolean kuGouLink = CloudMusicCatalog.isKuGouLink(nextQuery);
+        boolean musicLink = kuGouLink || CloudMusicCatalog.isNetEaseLink(nextQuery);
+        boolean changedSource = videoLink && (music || authorSearch) || musicLink && (!music || kugou != kuGouLink);
+        if (changedSource) {
+            music = musicLink;
+            if (music) {
+                kugou = kuGouLink;
+                covers.show(List.of(), null, 0);
+            }
+            authorSearch = false;
+        }
+        if (!nextQuery.equals(query) || openedAuthor != null || changedSource) {
+            query = nextQuery;
+            openedAuthor = null;
+            authors = List.of();
+            selectVideo(null);
+            videos = List.of();
+            offset = 0;
+            page = 1;
+            hasNext = false;
+        }
+        fetch(1);
+    }
+
+    private void fetch(int nextPage) {
+        if (request != null) request.cancel();
+        requestedPage = nextPage;
+        loadAttempted = true;
+        feedback = Component.empty();
+        catalogFailed = false;
+        catalogStatus = tr("search_loading", "Loading results…");
+        BiliCatalogClient.Call<BiliCatalogClient.Page> call = catalogRequest(nextPage);
+        request = call;
+        layout();
+        call.result().whenComplete((result, error) -> minecraft.execute(() -> {
+            if (request != call || minecraft.gui.screen() != this) return;
+            request = null;
+            if (error == null) {
+                page = nextPage;
+                offset = 0;
+                videos = result.videos();
+                authors = result.authors();
+                hasNext = result.hasNext();
+                selectVideo(videos.stream().findFirst().orElse(null));
+                catalogStatus = videos.isEmpty() && authors.isEmpty() ? tr("empty", "No matching results") : Component.empty();
+                if (selected != null && (!selected.episodeId().isBlank() || selected.part() > 1)) {
+                    episodePanel = true;
+                    loadEpisodes();
+                }
+            } else {
+                catalogFailed = true;
+                catalogStatus = tr("search_error", "Could not load results. Try again.");
+            }
+            layout();
+        }));
+    }
+
+    private BiliCatalogClient.Call<BiliCatalogClient.Page> catalogRequest(int nextPage) {
+        if (music) return CloudMusicCatalog.fetch(query, nextPage, kugou);
+        if (authorSearch) return BiliCatalogClient.fetchAuthors(query, nextPage);
+        if (query.isBlank()) return BiliCatalogClient.feed(feed, nextPage);
+        if (feed == Feed.LIVE && !BiliCatalogClient.isVideoLookup(query)) return BiliCatalogClient.live(query, nextPage);
+        return BiliCatalogClient.fetch(query, nextPage, bangumi);
+    }
+
+    private boolean isWatchScreen(ClientVideoScreen screen) {
+        return screen.interactable && isOwnLoadedArea((ClientVideoArea) screen.area) && VideoPlayerClient.screens.contains(screen);
+    }
+
+    private List<WatchRow> screenRoster() {
+        var rows = new ArrayList<WatchRow>();
+        for (var item : ownedAreas()) {
+            rows.add(new WatchRow(Component.literal(item.menuLabel()), null, true));
+            int firstScreen = rows.size();
+            item.screens.stream().map(ClientVideoScreen.class::cast).filter(screen -> screen.interactable)
+                    .sorted(Comparator.comparing(screen -> screen.name))
+                    .forEach(screen -> rows.add(new WatchRow(Component.literal(screen.name), screen, false)));
+            if (rows.size() == firstScreen) rows.add(new WatchRow(tr("no_screen_short", "No screen"), null, false));
+        }
+        return rows;
+    }
+
+    private Component screenLabel() {
+        return destination == null ? tr("no_screen", "None of your screens is available here")
+                : tr("destination", "Play to · %s / %s", ((ClientVideoArea) displayedDestination.area).menuLabel(), displayedDestination.name);
+    }
+
+    private void updatePlayButton() {
+        boolean available = !sending && canSubmit();
+        playButton.active = available && destination.infos.isEmpty();
+        queueButton.active = available;
+        if (followingButton != null) followingButton.active = available;
+    }
+
+    private boolean canSubmit() {
+        return request == null && episodeRequest == null && selected != null && (selected.season().isEmpty() || !episodes.isEmpty())
+                && displayedDestination != null && isWatchScreen(displayedDestination)
+                && destination != null && VideoPlayerClient.screens.contains(destination)
+                && ((ClientVideoArea) destination.area).loaded && ClientPermissionCache.allowedOrUnknown(VideoPermissionAction.PLAY, destination);
+    }
+
+    private void submitPlayback(boolean enqueue) {
+        if (sending || !canSubmit() || (!enqueue && !destination.infos.isEmpty())) return;
+        sending = true;
+        feedback = tr("sending", "Sending playback request…");
+        String url = episodes.isEmpty() ? selected.url() : episodes.get(episodeIndex).url();
+        var target = destination;
+        ClientPacketHandler.request(target, url, result -> {
+            sending = false;
+            if (destination != target) return;
+            feedback = ClientPacketHandler.failed(result) ? VpTexts.text(result.message())
+                    : enqueue ? tr("queued", "Sent to playback queue") : tr("play_requested", "Playback requested");
+        });
+    }
+
+    private boolean isOwnLoadedArea(ClientVideoArea area) {
+        return area != null && area.loaded && VideoPlayerClient.areas.get(area.name) == area && ClientPermissionCache.isOwnArea(area.name);
+    }
+
+    private List<ClientVideoArea> ownedAreas() {
+        return VideoPlayerClient.areas.values().stream().filter(this::isOwnLoadedArea)
+                .sorted(Comparator.comparing(ClientVideoArea::displayName).thenComparing(item -> item.name)).toList();
+    }
+
+    private void cycleArea() {
+        List<ClientVideoArea> areas = ownedAreas();
+        if (areas.isEmpty()) return;
+        area = areas.get((areas.indexOf(area) + 1) % areas.size());
+        editing = null;
+        draftName = "";
+        screenOffset = 0;
+        layout();
+    }
+
+    private void layoutSearchBar(int y) {
+        int searchButtonX = bodyX + bodyW - SEARCH_BUTTON_WIDTH - 6;
+        int modeX = searchButtonX - 92;
+        int clearX = (music ? searchButtonX : modeX) - 34;
+        int inputX = bodyX + 36;
+        EditBox input = input(inputX, y + SEARCH_HEIGHT / 2, clearX - inputX - 5, searchText, searchHint(), 512);
+        textField = input;
+        addRenderableOnly((graphics, mouseX, mouseY, delta) -> {
+            CloudVideoSkin.field(graphics, bodyX, y, bodyW, SEARCH_HEIGHT, CARD, input.isFocused() ? ACCENT : LINE);
+            searchIcon(graphics, bodyX + 13, y + (SEARCH_HEIGHT - 15) / 2);
+        });
+        addRenderableWidget(input);
+        var clear = button(clearX, y + 7, 28, 29, tr("clear_search", "Clear search"), false, false, () -> {
+            input.setValue("");
+            search();
+            setInitialFocus(textField);
+        }).iconOnly(Icon.CLOSE);
+        clear.visible = !searchText.isEmpty();
+        input.setResponder(value -> {
+            searchText = value;
+            clear.visible = !value.isEmpty();
+        });
+        if (!music) button(modeX, y + 6, 86, 31, authorSearch ? tr("videos_short", "Videos") : tr("authors", "Creators"),
+                false, authorSearch, () -> {
+                    if (authorSearch) openCatalog(feed == Feed.ANIMATION);
+                    else openAuthors();
+                });
+        button(searchButtonX, y + 6, SEARCH_BUTTON_WIDTH, 31, tr("search", "Search"), true, false, this::search);
+    }
+
+    private Component searchHint() {
+        if (music) return tr("music_search_hint", "Enter a song, artist, or song link");
+        if (authorSearch) return tr("author_hint", "Search by Bilibili creator name");
+        if (bangumi) return tr("bangumi_hint", "Enter a title or a Bilibili season link");
+        return tr("search_hint", "Search Bilibili by keyword or link");
+    }
+
+    private void startSelection(boolean bounds) {
+        if (draftName.isBlank()) {
+            feedback = tr("needs_name", "Enter a name first");
+            setInitialFocus(textField);
+            return;
+        }
+        var draft = new VideoCreationEditor.Draft();
+        draft.operation = bounds ? VideoCreationEditor.Operation.CREATE_AREA
+                : editing == null ? VideoCreationEditor.Operation.CREATE_SCREEN : VideoCreationEditor.Operation.EDIT_SCREEN_GEOMETRY;
+        draft.target = draft.operation.target();
+        draft.screenMode = screenMode;
+        draft.name = draftName;
+        draft.areaName = area == null ? "" : area.name;
+        if (!bounds && editing != null) {
+            draft.source = editing.source == null ? "" : editing.source;
+            draft.surface = editing.surface;
+            draft.stereo3d = editing.stereo3d;
+            if (editing.surface != com.github.squi2rel.vp.video.ScreenSurface.FLAT) {
+                editor.openBuildConfigScreen(editing);
+                return;
+            }
+        }
+        editor.beginSelection(draft);
+        if (minecraft.gui.screen() == this) feedback = editor.status();
+    }
+
+    private void saveSelection() {
+        if (sending) return;
+        sending = true;
+        feedback = tr("saving", "Saving selection…");
+        if (!editor.confirm(result -> {
+            sending = false;
+            feedback = ClientPacketHandler.failed(result) ? VpTexts.text(result.message()) : tr("saved", "Selection saved");
+            if (minecraft.gui.screen() == this) layout();
+        })) {
+            sending = false;
+            feedback = editor.status();
+        }
+    }
+
+    private EditBox field(int x, int y, int w, String value, Component hint, java.util.function.Consumer<String> onChange) {
+        EditBox field = input(x + 11, y + CONTROL / 2 - 1, Math.max(1, w - 22), value, hint, 96);
+        field.setResponder(onChange);
+        addRenderableOnly((graphics, mouseX, mouseY, delta) ->
+                CloudVideoSkin.field(graphics, x, y, w, CONTROL, CARD, field.isFocused() ? ACCENT : LINE));
+        return addRenderableWidget(field);
+    }
+
+    private EditBox input(int x, int y, int width, String value, Component hint, int maxLength) {
+        var input = new EditBox(font, x, y, width, 18, text(hint));
+        input.setBordered(false);
+        input.setMaxLength(maxLength);
+        input.setTextColor(TEXT);
+        input.addFormatter((content, index) -> text(Component.literal(content)).getVisualOrderText());
+        input.setHint(text(hint).withColor(MUTED));
+        input.setValue(value);
+        return input;
+    }
+
+    private CloudVideoButton button(int x, int y, int w, int h, Component caption, boolean prominent, boolean selected, Runnable action) {
+        var button = new CloudVideoButton(x, y, Math.max(1, w), h, caption, prominent, selected, action);
+        if (x == left + GAP && w == sidebarW - 2 * GAP) button.leftAlign(24);
+        return addRenderableWidget(button);
+    }
+
+    private static Component tr(String key, String fallback, Object... args) {
+        return VpTexts.tr("cloudvideo." + key, fallback, args);
+    }
+
+    private enum Tab { VIDEO, QUEUE, BUILD, SETTINGS }
+    private record WatchRow(Component title, ClientVideoScreen screen, boolean heading) {}
+}

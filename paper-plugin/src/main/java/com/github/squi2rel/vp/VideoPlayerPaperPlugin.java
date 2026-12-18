@@ -2,12 +2,15 @@ package com.github.squi2rel.vp;
 
 import com.github.squi2rel.vp.command.VlcCommand;
 import com.github.squi2rel.vp.command.VlcVersionCommand;
+import com.github.squi2rel.vp.config.ReleaseUpdateConfig;
+import com.github.squi2rel.vp.lib.bstats.CloudVideoMetrics;
 import com.github.squi2rel.vp.network.ServerPacketHandler;
 import com.github.squi2rel.vp.provider.VideoProviders;
 import com.github.squi2rel.vp.provider.paper.PaperVideoProviders;
 import com.github.squi2rel.vp.provider.paper.PaperBiliBiliConfig;
 import com.github.squi2rel.vp.permission.ResidencePermissionBridge;
 import com.github.squi2rel.vp.permission.VideoPermissions;
+import com.github.squi2rel.vp.update.ReleaseUpdateChecker;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import org.bukkit.Bukkit;
@@ -36,6 +39,8 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
     private FoliaScheduler.TaskHandle ytDlpTask;
     private FoliaScheduler.TaskHandle commandRepairTask;
     private PaperNativeRuntime nativeRuntime;
+    private CloudVideoMetrics metrics;
+    private ReleaseUpdateChecker updateChecker;
     private final AtomicLong lifecycleEpoch = new AtomicLong();
     private volatile boolean active;
 
@@ -89,11 +94,21 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
                 () -> repairCommandsAfterReload(epoch, vlcPluginCommand, versionPluginCommand),
                 1L
         );
+        metrics = CloudVideoMetrics.start(this);
+        if (ReleaseUpdateConfig.enabled(this)) updateChecker = ReleaseUpdateChecker.start(VideoPlayerMain.version);
     }
 
     @Override
     public void onDisable() {
         active = false;
+        if (updateChecker != null) {
+            updateChecker.close();
+            updateChecker = null;
+        }
+        if (metrics != null) {
+            metrics.close();
+            metrics = null;
+        }
         PaperVideoProviders.shutdown();
         ClientVersionTracker.shutdown();
         ServerPacketHandler.shutdownPermissionRefresh();

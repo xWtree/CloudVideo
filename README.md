@@ -1,125 +1,65 @@
-# VideoPlayer
-
 <p align="center">
-  <img src="src/main/resources/assets/videoplayer/icon.png" width="112" alt="VideoPlayer">
+  <img src="src/main/resources/assets/videoplayer/icon.png" width="160" alt="CloudVideo Logo">
 </p>
 
+<h1 align="center">CloudVideo</h1>
+<p align="center">在 Minecraft 里建影院、看视频、听音乐。</p>
 <p align="center">
-  <a href="https://github.com/squi2rel/VideoPlayer/actions/workflows/build.yml"><img src="https://github.com/squi2rel/VideoPlayer/actions/workflows/build.yml/badge.svg" alt="Build"></a>
-  <a href="https://www.minecraft.net/"><img src="https://img.shields.io/badge/Minecraft-1.21.11-62B47A" alt="Minecraft 1.21.11"></a>
-  <a href="https://adoptium.net/"><img src="https://img.shields.io/badge/Java-21-ED8B00" alt="Java 21"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/squi2rel/VideoPlayer" alt="GPL-3.0 license"></a>
+  <a href="https://github.com/xWtree/CloudVideo/releases"><strong>发行</strong></a> ·
+  <a href="https://github.com/squi2rel/VideoPlayer">上游 VideoPlayer</a> ·
+  <a href="https://bstats.org/plugin/bukkit/CloudVideo/36127">bStats</a>
+</p>
+<p align="center">
+  <a href="https://github.com/xWtree/CloudVideo/releases"><img src="https://img.shields.io/github/v/release/xWtree/CloudVideo?label=CloudVideo" alt="CloudVideo 最新发行"></a>
+  <img src="https://img.shields.io/badge/Minecraft-26.3-62B47A" alt="Minecraft 26.3">
+  <img src="https://img.shields.io/badge/Java-25-ED8B00" alt="Java 25">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue" alt="GPL-3.0"></a>
 </p>
 
-VideoPlayer 支持 Minecraft 1.21.1 NeoForge，以及 1.21.11、26.2 和 26.3 Fabric，配套提供 Paper/Folia 服务端桥接插件。客户端负责解码与渲染，服务端负责区域、屏幕、权限、持久化和玩家间同步；多人服务器中的观看者需要安装相同兼容版本的客户端模组。
+> CloudVideo 从 [squi2rel/VideoPlayer](https://github.com/squi2rel/VideoPlayer) 分叉，由 [xWtree](https://github.com/xWtree) 维护。感谢上游作者 [squi2rel](https://github.com/squi2rel) 和贡献者 [cloudfl4re](https://github.com/cloudfl4re)。
 
-## 特性
+## 界面预览
 
-- VLC 与 MPV 双播放后端，启动向导可检测、安装运行库并配置下载代理。
-- 客户端音量会在重连和重启游戏后恢复：MPV 按服务器及屏幕保存，VLC 使用全局音量设置。
-- 支持直链和网络流，以及哔哩哔哩视频/直播、YouTube、网易云音乐和 MV等来源。
-- 支持播放队列、空闲时播放、客户端同步、跳过投票、弹幕、字幕、音频通道和。
-- 支持自由顶点屏幕、UV 裁切、缩放、360 球面和可选 Vivecraft VR 集成。
-- Paper/Folia 服务端桥接支持Luckperms权限节点和 Residence 区域控制。
-- 曲面屏沿用既有 `FLAT` 曲面：以闭合的非共面顶点条带表达，兼容客户端可直接渲染和交互。
-
-## 环境要求
-
-| 组件 | 要求 |
+| 视频点播 | 音乐播放 |
 | --- | --- |
-| NeoForge 客户端 / 服务端模组 | Minecraft 1.21.1、NeoForge 21.1（构建验证版本 21.1.259）、Java 21 |
-| Fabric 客户端 / 服务端模组 | Minecraft 1.21.11/26.2/26.3、Fabric Loader、Fabric API、Java 21/25 |
-| 服务端桥接 | Paper/Folia 1.21.11/26.2/26.3、Java 21/25 |
+| ![B 站推荐和观影区](docs/images/video-panel.png) | ![网易云热歌榜与歌曲选择](docs/images/music-panel.png) |
 
-26.3 使用 Java 25、Fabric Loader 0.20.1 或更新版本、Fabric API 0.166.2+26.3 或更新的 26.3 版本。
-可选集成按 Mod Menu 21.0.1、Iris 1.11.7+26.3-fabric、Vivecraft 26.3-1.3.18-fabric 编译。
-26.3 服务端插件使用 Folia API 26.3.build.26-stable 编译，公共 Java 依赖由服务端通过 `plugin.yml` 的 `libraries` 下载；首次启动需要能够访问 Maven Central。
+## 主要功能
 
-运行库下载源覆盖 Windows、Linux、macOS 和 Android 的常见架构。MPV 与 VLC 的实际可用性取决于所选平台和本机运行库；可通过启动向导安装或改用已有运行库。
+- **视频点播** · B 站直播、热门、推荐、动画和影视。支持关键词、作者、BV 号及链接搜索，可选分集、顺序入队和跳到下一集。
+- **音乐播放** · 切换网易云热歌榜与酷狗 TOP500，按歌名、歌手或链接点播，支持加入屏幕队列。
+- **观影区与屏幕** · 左栏按观影区列出自己的可用屏幕，支持同名观影区。顶部「编辑」可新建区域和屏幕，支持自由顶点、曲面、360° 球面、裁切和缩放。
+- **播放与音效** · 支持 MPV 和 VLC、进度同步、弹幕、字幕、投票跳过及空闲播放。默认使用屏幕作为 3D 声源，MPV 支持方向平衡和多种音效。
+- **依赖管理** · Fabric 26.3 首次按 `V` 时会检查并下载缺失的播放依赖，也可在「设置」使用自动修复。
+- **服务端权限** · 支持 Paper/Folia、Bukkit 权限节点和可选 Residence 领地适配。
 
-## 安装
+## 安装与使用
 
-1. 从 GitHub Release 或 [Actions 构建产物](https://github.com/squi2rel/VideoPlayer/actions) 获取对应 JAR。
-2. 将对应加载器的模组 JAR 放入每位观看者的 `mods` 目录。NeoForge 1.21.1 版只需 NeoForge；Fabric 版还需匹配的 Fabric API。
-3. NeoForge 1.21.1 多人服务器将同一个 NeoForge JAR 放入服务端 `mods` 目录。Paper/Folia 服务器使用相应版本的插件 JAR，放入 `plugins` 目录后重启。服务端组件不能单独让原版客户端播放视频。
-4. 进入游戏后执行 `/videoplayer boot`，选择 VLC 或 MPV，并按向导完成运行库，可选 `yt-dlp` 配置。
-5. 使用客户端的创建、管理界面或命令建立区域和屏幕，再将可播放 URL 加入屏幕队列。
+1. 从 [GitHub Releases](https://github.com/xWtree/CloudVideo/releases) 下载适合游戏版本的 JAR。
+2. Minecraft **26.3** 客户端安装 **Java 25**、**Fabric Loader 0.20.1** 或更新版本和与游戏版本匹配的 **Fabric API**（构建基线为 `0.166.2+26.3`），将 `CloudVideo-<版本>-26.3.jar` 放入 `mods/`。
+3. 多人服务器将 `CloudVideo-Paper-<版本>-26.3.jar` 放入 Paper/Folia 26.3 服务端的 `plugins/` 后重启。每位观看者都需要安装兼容的客户端模组。首次启动时服务端会从 Maven Central 下载 Java 依赖。
+4. 进游戏按 **`V`**，从左栏选屏幕，再在视频或音乐页点播。需要新建观影区时，点击右上角「编辑」。
 
-请只播放拥有授权或允许公开播放的内容，并遵守视频源及其所在地区的服务条款。
+新版界面以 **Fabric 26.3** 为目标。仓库另有 26.2、1.21.11 Fabric，以及 1.21.1 NeoForge 模块；可用下载以发行页为准。
 
-## 常用命令
+### 服务端配置
 
-以下是客户端命令；`/vlc` 或 `/videoplayer` 
+- 默认配置在 `plugins/VideoPlayer/config.yml`。可配置播放后端、下载代理和 GitHub 版本检查。[中文配置模板](paper-plugin-26.3/src/main/resources/config.yml)
+- 插件在启动后和约每 6 小时检查 [CloudVideo Releases](https://github.com/xWtree/CloudVideo/releases)。有更新时在控制台提示。在插件配置中设置 `updates.enabled: false` 可关闭检查。
+- bStats 项目 ID 为 `36127`。统计开关位于 `plugins/bStats/config.yml`，设置 `enabled: false` 后重启生效。[统计页](https://bstats.org/plugin/bukkit/CloudVideo/36127)
+- `/videoplayer help` 查看客户端命令，`/videoplayer boot` 打开依赖向导。服务端用 `/vlcversion` 查看已连接客户端的版本。[服务端权限](paper-plugin-26.3/src/main/resources/plugin.yml)
 
-| 命令 | 用途 |
-| --- | --- |
-| `/videoplayer help` | 查看客户端命令及子命令说明 |
-| `/videoplayer boot` | 打开设置向导 |
-| `/videoplayer backend <backend>` | 查看或切换新播放任务使用的后端；`backend` 为 `vlc` 或 `mpv` |
-| `/videoplayer play <url>` | 向当前选中的屏幕请求播放 |
-| `/videoplayer biliAuth` | 打开或管理哔哩哔哩认证 |
-| `/videoplayer youtubeAuth` | 打开或管理 YouTube Cookie 认证 |
+## 从源码构建
 
-Paper 插件提供的管理命令如下：
-
-| 命令 | 所需权限 | 用途 |
-| --- | --- | --- |
-| `/videoplayer:vlc joinmessage` | `videoplayer.joinmessage` | 切换客户端版本加入提示 |
-| `/vlcversion` | `videoplayer.version` | 查看已连接客户端的 VideoPlayer 版本 |
-
-完整的权限节点见 [plugin.yml](paper-plugin/src/main/resources/plugin.yml)。`videoplayer.admin` 默认授予 OP，并包含服务端管理权限；在 Residence 区域中，创建与编辑操作还会遵循区域所有者和 `padd` 控制。
-
-## 曲面屏顶点约定
-
-曲面屏不使用新的服务端类型。将屏幕表面保留为 `FLAT`，并按以下顺序提交闭合条带顶点：
-
-1. 上边沿弧线从左到右。
-2. 下边沿弧线从右到左返回。
-
-顶点总数最多为 64，建议弧角小于 180 度。服务端会沿用现有创建、更新、校验、广播和世界持久化路径，保持顶点顺序及显示配置；兼容客户端会按弧长展开 UV、三角化并参与射线命中。
-
-## 构建
-
-项目使用 Gradle Wrapper：
-
-单独构建 NeoForge 1.21.1（Java 21）并运行其测试：
+使用 JDK 25 和仓库自带的 Gradle Wrapper。
 
 ```bash
-./gradlew :neoforge-1.21.1:build
+./gradlew :fabric-26.3:build :paper-plugin-26.3:build --configure-on-demand
 ```
 
-构建全部版本需要 Java 25；Gradle 会自动获取其他模块所需的 Java 21 工具链：
+Windows 使用 `gradlew.bat`。产物位于 `fabric-26.3/build/libs/` 和 `paper-plugin-26.3/build/libs/`。
 
-```powershell
-.\gradlew.bat build
-.\gradlew.bat test
-.\gradlew.bat :paper-plugin:test
-```
+## 开源与致谢
 
-构建产物：
-
-单独构建 26.3 两端（Java 25）：
-
-```powershell
-.\gradlew.bat :fabric-26.3:build :paper-plugin-26.3:build --configure-on-demand
-```
-
-26.3 产物为 `fabric-26.3/build/libs/VideoPlayer-2.0.6-26.3.jar` 和
-`paper-plugin-26.3/build/libs/VideoPlayer-Paper-2.0.6-26.3.jar`。
-
-| 模块 | 产物路径 |
-| --- | --- |
-| 1.21.1 NeoForge 模组 | `neoforge-1.21.1/build/libs/VideoPlayer-NeoForge-1.21.1-<版本>.jar` |
-| 1.21.11Fabric 客户端模组 | `build/libs/VideoPlayer-Fabric-1.21.11.jar` |
-| 1.21.11Paper/Folia 服务端插件 | `paper-plugin/build/libs/VideoPlayer-Paper-1.21.11.jar` |
-| 26.2Fabric 客户端模组 | `build/libs/VideoPlayer-Fabric-26.2.jar` |
-| 26.2Paper/Folia 服务端插件 | `paper-plugin/build/libs/VideoPlayer-Paper-26.2.jar` |
-
-GitHub Actions 会在每次推送后使用 Java 25 执行构建，并上传这七个产物。
-
-## 开源协议与作者
-
-本项目以 [GPL-3.0](LICENSE) 发布。
-
-作者：squi2rel
-协作者： cloudfl4re
+- 上游项目由 **squi2rel** 创建，保留 **cloudfl4re** 等贡献者的署名及原有历史。[VideoPlayer 源码](https://github.com/squi2rel/VideoPlayer)
+- CloudVideo 源码采用 [GNU GPL v3](LICENSE)。随客户端提供的 Noto Sans SC 字体采用 [SIL Open Font License 1.1](fabric-26.3/src/client/resources/cloudvideo-font-ofl.txt)。

@@ -25,6 +25,7 @@ public class VideoProviders {
         providers.add(new BiliBiliVideoProvider());
         providers.add(new BiliBiliLiveProvider());
         providers.add(new CloudMusicProvider());
+        providers.add(new KuGouMusicProvider());
         providers.add(new CloudMusicMVProvider());
         providers.add(new YouTubeProvider());
         providers.add(new NetworkProvider());

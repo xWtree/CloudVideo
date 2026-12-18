@@ -918,13 +918,13 @@ public final class DataHolder {
                     if (area.inBounds(location.getX(), location.getY(), location.getZ())) {
                         if (area.addPlayer(uuid)) {
                             sendAreaSnapshot(player, area);
-                            actionBar(player, VpTranslation.of("message.videoplayer.area_enter", "Entered video area %s", area.name), NamedTextColor.DARK_AQUA);
+                            actionBar(player, VpTranslation.of("message.videoplayer.area_enter", "Entered video area %s", area.displayName()), NamedTextColor.DARK_AQUA);
                             area.playerEntered();
                         }
                     } else if (area.removePlayer(uuid)) {
                         sendTo(player, VideoPackets.unloadArea(area));
                         sendTo(player, VideoPackets.removeArea(area));
-                        actionBar(player, VpTranslation.of("message.videoplayer.area_leave", "Left video area %s", area.name), NamedTextColor.DARK_AQUA);
+                        actionBar(player, VpTranslation.of("message.videoplayer.area_leave", "Left video area %s", area.displayName()), NamedTextColor.DARK_AQUA);
                     }
                 }
             }
@@ -1318,7 +1318,8 @@ public final class DataHolder {
     }
 
     private static void sendAreaSnapshot(Player player, VideoArea area) {
-        sendToCurrentThread(player, VideoPackets.createArea(area));
+        sendToCurrentThread(player, VideoPackets.createArea(area,
+                VideoProtocol.supportsAreaDisplayNames(handshakeTokenLocked(player.getUniqueId()))));
         ServerPacketHandler.sendAreaPermissions(player, area);
         for (VideoScreen screen : area.screens) {
             sendToCurrentThread(player, VideoPackets.createScreen(java.util.List.of(screen)));

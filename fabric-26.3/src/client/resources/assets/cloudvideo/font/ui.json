@@ -1,0 +1,11 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "cloudvideo:noto-sans-sc.ttf",
+      "size": 16.0,
+      "oversample": 3.0,
+      "shift": [0, 0]
+    }
+  ]
+}

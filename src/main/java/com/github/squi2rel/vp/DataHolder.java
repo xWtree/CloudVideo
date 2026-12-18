@@ -101,7 +101,7 @@ public class DataHolder {
                         notifications.add(() -> ClientMessageBridge.sendOverlay(player, MinecraftTexts.tr(
                                 "message.videoplayer.area_enter",
                                 "Entered video area %s",
-                                area.name
+                                area.displayName()
                         ).withStyle(ChatFormatting.DARK_AQUA)));
                     }
                 } else {
@@ -111,7 +111,7 @@ public class DataHolder {
                         notifications.add(() -> ClientMessageBridge.sendOverlay(player, MinecraftTexts.tr(
                                 "message.videoplayer.area_leave",
                                 "Left video area %s",
-                                area.name
+                                area.displayName()
                         ).withStyle(ChatFormatting.DARK_AQUA)));
                     }
                 }
@@ -530,7 +530,8 @@ public class DataHolder {
     }
 
     private static void sendAreaSnapshot(ServerPlayer player, VideoArea area) {
-        ServerPacketHandler.sendTo(player, VideoPackets.createArea(area));
+        ServerPacketHandler.sendTo(player, VideoPackets.createArea(area,
+                com.github.squi2rel.vp.network.VideoProtocol.supportsAreaDisplayNames(handshakeToken(player.getUUID()))));
         ServerPacketHandler.sendAreaPermissions(player, area);
         for (VideoScreen screen : area.screens) {
             ServerPacketHandler.sendTo(player, VideoPackets.createScreen(List.of(screen)));

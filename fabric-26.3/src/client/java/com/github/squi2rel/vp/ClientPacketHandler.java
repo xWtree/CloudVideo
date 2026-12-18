@@ -44,6 +44,7 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -59,7 +60,14 @@ public class ClientPacketHandler {
     private static int nextRequestId = 1;
     private static final Map<Integer, PendingRequest> pendingRequests = new HashMap<>();
     private static final Map<ReporterGrantKey, PendingReporterGrant> pendingReporterGrants = new HashMap<>();
+    private static final Map<ClientVideoScreen, AreaPlaybackStart> areaPlaybackStarts = new LinkedHashMap<>();
     private static String serverProtocolToken = "";
+    // 网络包切回客户端线程处理，菜单按版本号刷新，避免每帧排序屏幕。
+    private static long watchRosterRevision;
+
+    public static long watchRosterRevision() {
+        return watchRosterRevision;
+    }
 
     public static void handle(ByteBuf buf) {
         handle(buf, System.currentTimeMillis());
@@ -96,6 +104,7 @@ public class ClientPacketHandler {
                 ClientVideoArea area = areas.remove(areaName);
                 ClientPermissionCache.removeArea(areaName);
                 if (area != null) {
+                    if (area.loaded) watchRosterRevision++;
                     area.remove();
                 }
             }
@@ -107,13 +116,17 @@ public class ClientPacketHandler {
                 if (area != null) {
                     ScreenVolumeCache.invalidate(area.dim, areaName, screenName);
                     area.remove(screenName);
+                    if (area.loaded) watchRosterRevision++;
                 }
                 ClientPermissionCache.removeScreen(areaName, screenName);
             }
             case LOAD_AREA -> handleLoadArea(buf, receivedAt);
             case UNLOAD_AREA -> {
                 ClientVideoArea area = areaOrNull(VideoPackets.readName(buf));
-                if (area != null) area.unload();
+                if (area != null && area.loaded) {
+                    area.unload();
+                    watchRosterRevision++;
+                }
             }
             case UPDATE_PLAYLIST -> handleUpdatePlaylist(buf);
             case SKIP -> {
@@ -171,12 +184,14 @@ public class ClientPacketHandler {
                 MetaValue value = remove ? null : VideoPackets.readMetaValue(buf);
                 ClientVideoScreen screen = screenOrNull(areaName, screenName);
                 if (screen == null) return;
+                boolean wasInteractable = screen.interactable;
                 if (remove) {
                     screen.metadata.remove(key);
                 } else {
                     screen.metadata.set(key, value);
                 }
                 screen.metadataChanged();
+                if (wasInteractable != screen.interactable && ((ClientVideoArea) screen.area).loaded) watchRosterRevision++;
                 if (ScreenMetadata.KEY_BILIBILI_QUALITY.equals(key)
                         || ScreenMetadata.KEY_YOUTUBE_QUALITY.equals(key)) {
                     reloadQualityPlayback(screen);
@@ -277,7 +292,9 @@ public class ClientPacketHandler {
         String areaName = VideoPackets.readName(buf);
         String screenName = VideoPackets.readName(buf);
         long allowedMask = buf.readLong();
+        boolean wasOwned = ClientPermissionCache.isOwnArea(areaName);
         ClientPermissionCache.update(areaName, screenName, allowedMask);
+        if (wasOwned != ClientPermissionCache.isOwnArea(areaName)) watchRosterRevision++;
     }
 
     private static void handleConfig(ByteBuf buf, boolean reset) {
@@ -494,6 +511,7 @@ public class ClientPacketHandler {
             screen.metadataChanged();
             area.addScreen(screen);
         }
+        if (area != null && area.loaded && size > 0) watchRosterRevision++;
     }
 
     private static void handleLoadArea(ByteBuf buf, long receivedAt) {
@@ -526,19 +544,19 @@ public class ClientPacketHandler {
                 }
                 Minecraft.getInstance().execute(() -> {
                     if (!screen.isPlaybackRequestCurrent(playbackToken)) return;
-                    if (resolved.seekable() && seek >= 0) {
-                        screen.setToSeek(seek + Math.max(0L, System.currentTimeMillis() - receivedAt));
-                    }
                     screen.setServerPlaybackResolution(generation, resolved);
-                    screen.setToPlay(resolved, idle);
-                    if (screen.canAcceptPlayback(playbackToken)) {
-                        screen.play(resolved, idle);
-                        reportClientPlaybackResolution(screen, info, generation, resolved);
+                    if (areaPlaybackStarts.size() >= 256 && !areaPlaybackStarts.containsKey(screen)) {
+                        startAreaPlayback(screen, new AreaPlaybackStart(playbackToken, generation, info, resolved, seek, receivedAt, idle));
+                        return;
                     }
+                    areaPlaybackStarts.put(screen, new AreaPlaybackStart(playbackToken, generation, info, resolved, seek, receivedAt, idle));
                 });
             });
         }
-        if (area != null) area.load();
+        if (area != null && !area.loaded) {
+            area.load();
+            watchRosterRevision++;
+        }
     }
 
     private static void handleUpdatePlaylist(ByteBuf buf) {
@@ -587,7 +605,11 @@ public class ClientPacketHandler {
         VideoScreen displayConfig = new VideoScreen(null, screenName, vertices, source);
         VideoScreen.readDisplayConfig(buf, displayConfig);
         ClientVideoScreen screen = screenOrNull(areaName, screenName);
-        if (screen != null) screen.applyUpdate(vertices, source, displayConfig);
+        if (screen != null) {
+            boolean sourceChanged = !java.util.Objects.equals(screen.source, source);
+            screen.applyUpdate(vertices, source, displayConfig);
+            if (sourceChanged && ((ClientVideoArea) screen.area).loaded) watchRosterRevision++;
+        }
     }
 
     private static void send(byte[] bytes) {
@@ -664,6 +686,8 @@ public class ClientPacketHandler {
     }
 
     public static void resetPendingRequests() {
+        areaPlaybackStarts.clear();
+        watchRosterRevision++;
         pendingReporterGrants.clear();
         serverProtocolToken = "";
         if (pendingRequests.isEmpty()) return;
@@ -682,6 +706,32 @@ public class ClientPacketHandler {
         cleanupPendingRequests();
         cleanupPendingReporterGrants();
     }
+
+    static void tickAreaPlayback() {
+        // 切入一个观影区可能同时恢复多块屏幕。每个客户端 tick 最多启动一个解码器。
+        var iterator = areaPlaybackStarts.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            ClientVideoScreen screen = entry.getKey();
+            AreaPlaybackStart start = entry.getValue();
+            iterator.remove();
+            if (startAreaPlayback(screen, start)) return;
+        }
+    }
+
+    private static boolean startAreaPlayback(ClientVideoScreen screen, AreaPlaybackStart start) {
+        if (!screen.canAcceptPlayback(start.token())) return false;
+        if (start.resolved().seekable() && start.seek() >= 0) {
+            screen.setToSeek(start.seek() + Math.max(0L, System.currentTimeMillis() - start.receivedAt()));
+        }
+        screen.setToPlay(start.resolved(), start.idle());
+        screen.play(start.resolved(), start.idle());
+        reportClientPlaybackResolution(screen, start.original(), start.generation(), start.resolved());
+        return true;
+    }
+
+    private record AreaPlaybackStart(int token, long generation, VideoInfo original, VideoInfo resolved, long seek,
+                                     long receivedAt, boolean idle) {}
 
     private static String normalize(String value) {
         return value == null ? "" : value;

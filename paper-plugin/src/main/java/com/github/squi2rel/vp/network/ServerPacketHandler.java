@@ -29,6 +29,7 @@ import com.github.squi2rel.vp.video.ScreenGeometry;
 import com.github.squi2rel.vp.video.ScreenMetadata;
 import com.github.squi2rel.vp.video.ScreenSurface;
 import com.github.squi2rel.vp.video.VideoArea;
+import com.github.squi2rel.vp.video.VideoAreaNames;
 import com.github.squi2rel.vp.video.VideoListeners;
 import com.github.squi2rel.vp.video.VideoScreen;
 import com.github.squi2rel.vp.video.VideoSourceGraph;
@@ -298,20 +299,17 @@ public class ServerPacketHandler {
                     reply.error(VpTranslation.of("error.videoplayer.world_not_ready", "VideoPlayer has not finished loading this world"));
                     return;
                 }
-                if (map.containsKey(name)) {
-                    reply.error(VpTranslation.of("error.videoplayer.area_exists", "A video area named %s already exists", name));
-                    return;
-                }
                 if (map.size() >= VideoArea.MAX_AREAS_PER_WORLD) {
                     reply.error(VpTranslation.of("error.videoplayer.area_limit", "World can contain at most %s video areas", VideoArea.MAX_AREAS_PER_WORLD));
                     return;
                 }
-                VideoArea area = VideoArea.from(p1, p2, name, dim);
+                String areaId = VideoAreaNames.uniqueId(name, map.keySet());
+                VideoArea area = new VideoArea(p1, p2, areaId, dim, player.getUniqueId(), areaId.equals(name) ? null : name);
                 area.initServer();
                 map.put(area.name, area);
                 DataHolder.invalidateWorldTracking(dim);
                 DataHolder.queueWorldSave(dim);
-                VpTranslation confirmation = VpTranslation.of("message.videoplayer.area_created", "Created video area %s in world %s", area.name, dim);
+                VpTranslation confirmation = VpTranslation.of("message.videoplayer.area_created", "Created video area %s in world %s", area.displayName(), dim);
                 message(player, confirmation);
                 sendAreaPermissions(player, area);
                 reply.ok(confirmation);
@@ -341,7 +339,7 @@ public class ServerPacketHandler {
                 DataHolder.queueWorldSave(area.dim);
                 removed.remove();
                 sendToPlayers(receivers, data);
-                VpTranslation confirmation = VpTranslation.of("message.videoplayer.area_removed", "Removed video area %s from world %s", area.name, area.dim);
+                VpTranslation confirmation = VpTranslation.of("message.videoplayer.area_removed", "Removed video area %s from world %s", area.displayName(), area.dim);
                 message(player, confirmation);
                 reply.ok(confirmation);
             });
@@ -367,7 +365,7 @@ public class ServerPacketHandler {
                 }
                 DataHolder.queueWorldSave(area.dim);
                 sendToPlayers(receivers, data);
-                VpTranslation confirmation = VpTranslation.of("message.videoplayer.screen_created", "Created screen %s in video area %s", screen.name, area.name);
+                VpTranslation confirmation = VpTranslation.of("message.videoplayer.screen_created", "Created screen %s in video area %s", screen.name, area.displayName());
                 message(player, confirmation);
                 refreshPermissions(area);
                 reply.ok(confirmation);
@@ -403,7 +401,7 @@ public class ServerPacketHandler {
                 screen.remove();
                 sendToPlayers(receivers, data);
                 if (screen != null) {
-                    VpTranslation confirmation = VpTranslation.of("message.videoplayer.screen_removed", "Removed screen %s from video area %s", screen.name, area.name);
+                    VpTranslation confirmation = VpTranslation.of("message.videoplayer.screen_removed", "Removed screen %s from video area %s", screen.name, area.displayName());
                     message(player, confirmation);
                     refreshPermissions(area);
                     reply.ok(confirmation);
@@ -899,7 +897,7 @@ public class ServerPacketHandler {
                 }
             }
         }
-        long mask = VideoPermissions.mask(VideoPermissions.player(player), current);
+        long mask = permissionPacketMask(player, current);
         DataHolder.sendToCurrentThread(player, VideoPackets.permissions(current.areaName(), current.screenName(), mask));
     }
 
@@ -930,8 +928,19 @@ public class ServerPacketHandler {
     private static void sendPermissionCache(Player player, VideoPermissionContext context) {
         if (player == null) return;
         VideoPermissionContext safeContext = context == null ? VideoPermissionContext.global(null) : context;
-        long mask = VideoPermissions.mask(VideoPermissions.player(player), safeContext);
+        long mask = permissionPacketMask(player, safeContext);
         sendTo(player, VideoPackets.permissions(safeContext.areaName(), safeContext.screenName(), mask));
+    }
+
+    private static long permissionPacketMask(Player player, VideoPermissionContext context) {
+        long mask = VideoPermissions.mask(VideoPermissions.player(player), context);
+        if (!context.hasArea() || context.screenName() != null || context.dimension() == null) return mask;
+        UUID viewerId = player.getUniqueId();
+        synchronized (DataHolder.LOCK) {
+            var worldAreas = DataHolder.areas.get(context.dimension());
+            VideoArea area = worldAreas == null ? null : worldAreas.get(context.areaName());
+            return area != null && viewerId.equals(area.ownerId()) ? mask | VideoPackets.AREA_OWNED_BY_VIEWER : mask;
+        }
     }
 
     private static VideoArea getArea(Player player, String name) {
@@ -980,7 +989,7 @@ public class ServerPacketHandler {
         }
         if (!validName(reply, screen.name, "Screen")) return false;
         if (area.getScreen(screen.name) != null) {
-            reply.error(VpTranslation.of("error.videoplayer.screen_exists", "Video area %s already contains a screen named %s", area.name, screen.name));
+            reply.error(VpTranslation.of("error.videoplayer.screen_exists", "Video area %s already contains a screen named %s", area.displayName(), screen.name));
             return false;
         }
         if (screen.source == null) screen.source = "";

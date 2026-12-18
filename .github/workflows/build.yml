@@ -26,55 +26,55 @@ jobs:
       - name: capture NeoForge 1.21.1 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VideoPlayer-NeoForge-1.21.1
+          name: CloudVideo-NeoForge-1.21.1
           path: |
-            neoforge-1.21.1/build/libs/VideoPlayer-NeoForge-1.21.1-*.jar
+            neoforge-1.21.1/build/libs/CloudVideo-NeoForge-1.21.1-*.jar
             !neoforge-1.21.1/build/libs/*-plain.jar
             !neoforge-1.21.1/build/libs/*-sources.jar
           if-no-files-found: error
       - name: capture Fabric 1.21.11 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VideoPlayer-Fabric-1.21.11
+          name: CloudVideo-Fabric-1.21.11
           path: |
-            fabric-1.21.11/build/libs/VideoPlayer-*.jar
+            fabric-1.21.11/build/libs/CloudVideo-*.jar
             !fabric-1.21.11/build/libs/*-sources.jar
             !fabric-1.21.11/build/libs/*-dev-shadow.jar
           if-no-files-found: error
       - name: capture Fabric 26.2 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VideoPlayer-Fabric-26.2
+          name: CloudVideo-Fabric-26.2
           path: |
-            fabric-26.2/build/libs/VideoPlayer-*-26.2.jar
+            fabric-26.2/build/libs/CloudVideo-*-26.2.jar
             !fabric-26.2/build/libs/*-plain.jar
             !fabric-26.2/build/libs/*-sources.jar
           if-no-files-found: error
       - name: capture Paper 1.21.11 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VideoPlayer-Paper-1.21.11
+          name: CloudVideo-Paper-1.21.11
           path: |
-            paper-plugin/build/libs/VideoPlayer-Paper-*.jar
+            paper-plugin/build/libs/CloudVideo-Paper-*.jar
             !paper-plugin/build/libs/*-plain.jar
           if-no-files-found: error
       - name: capture Paper 26.2 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VideoPlayer-Paper-26.2
+          name: CloudVideo-Paper-26.2
           path: |
-            paper-plugin-26.2/build/libs/VideoPlayer-Paper-*-26.2.jar
+            paper-plugin-26.2/build/libs/CloudVideo-Paper-*-26.2.jar
             !paper-plugin-26.2/build/libs/*-plain.jar
           if-no-files-found: error
       - name: capture Fabric 26.3 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VideoPlayer-Fabric-26.3
-          path: fabric-26.3/build/libs/VideoPlayer-*-26.3.jar
+          name: CloudVideo-Fabric-26.3
+          path: fabric-26.3/build/libs/CloudVideo-*-26.3.jar
           if-no-files-found: error
       - name: capture Paper Folia 26.3 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VideoPlayer-Paper-Folia-26.3
-          path: paper-plugin-26.3/build/libs/VideoPlayer-Paper-*-26.3.jar
+          name: CloudVideo-Paper-Folia-26.3
+          path: paper-plugin-26.3/build/libs/CloudVideo-Paper-*-26.3.jar
           if-no-files-found: error

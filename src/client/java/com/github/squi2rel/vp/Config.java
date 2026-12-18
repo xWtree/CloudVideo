@@ -10,6 +10,7 @@ public class Config {
     public boolean alwaysConnected = false;
     public String videoBackend = "vlc";
     public String audioChannelMode = AudioChannelMode.STEREO.configValue();
+    public String cloudVideoAudioMode = "SCREEN";
     public String nativeVlcPlatform = "";
     public String nativeMpvPlatform = "";
     public String nativeDownloadProxy = "";

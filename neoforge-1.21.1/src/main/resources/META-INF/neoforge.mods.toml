@@ -5,7 +5,7 @@ license="GPL-3.0"
 [[mods]]
 modId="videoplayer"
 version="${version}"
-displayName="VideoPlayer"
+displayName="CloudVideo"
 authors="squi2rel, cloudfl4re"
 description='''
 Play videos in Minecraft using MPV or VLC.

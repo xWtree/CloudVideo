@@ -42,12 +42,12 @@ final class ResidenceReflection {
         } catch (Error error) {
             throw error;
         } catch (Throwable error) {
-            throw new IllegalStateException("Residence method failed: " + handle.owner() + "." + handle.name(), error);
+            throw new IllegalStateException("Residence 接口调用失败：" + handle.owner() + "." + handle.name(), error);
         }
     }
 
     private static IllegalStateException unavailable(Class<?> owner, String name, Throwable error) {
-        return new IllegalStateException("Residence method not found: " + owner.getName() + "." + name, error);
+        return new IllegalStateException("Residence 缺少接口：" + owner.getName() + "." + name, error);
     }
 
     record Handle(String owner, String name, MethodHandle method) {
