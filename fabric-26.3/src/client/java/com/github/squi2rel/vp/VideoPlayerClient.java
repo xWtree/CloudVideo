@@ -194,7 +194,6 @@ public class VideoPlayerClient implements ClientModInitializer {
         disconnectHandler = () -> client.execute(VideoPlayerClient::cleanupClientState);
         ClientLifecycleEvents.CLIENT_STOPPING.register(ignored -> {
             cleanupClientState();
-            com.github.squi2rel.mcng.fabric.client.GraphCursorManager.shutdown();
             connectionDiagnostics.disconnected();
         });
         if (Vivecraft.loaded) LOGGER.info("Found Vivecraft");

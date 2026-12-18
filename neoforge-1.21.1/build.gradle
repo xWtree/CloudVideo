@@ -130,10 +130,6 @@ def prepareNeoForgeClientSources = tasks.register('prepareNeoForgeClientSources'
 		exclude '**/GameRendererAccessor.java', '**/DrawContextAccessor.java'
 		filter portClientLine
 	}
-	from(rootProject.file('mcng-fabric-client/src/main/java')) {
-		exclude '**/MCNGDebug*.java', '**/MCNGFabricClient.java'
-		filter portClientLine
-	}
 	into generatedClientSources
 }
 
@@ -155,15 +151,9 @@ sourceSets {
 dependencies {
 	implementation 'org.brotli:dec:0.1.2'
 	implementation 'com.google.zxing:core:3.5.3'
-	implementation(project(':mcng-core')) {
-		exclude group: 'com.google.code.gson', module: 'gson'
-	}
 
 	shadowBundle 'org.brotli:dec:0.1.2'
 	shadowBundle 'com.google.zxing:core:3.5.3'
-	shadowBundle(project(':mcng-core')) {
-		exclude group: 'com.google.code.gson', module: 'gson'
-	}
 
 	testImplementation platform('org.junit:junit-bom:5.11.4')
 	testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -203,9 +193,6 @@ jar {
 	from(rootProject.file('LICENSE')) {
 		rename { "${it}_${project.base.archivesName.get()}" }
 	}
-	from(rootProject.file('MCNG_LICENSE')) {
-		rename { "${it}_${project.base.archivesName.get()}" }
-	}
 }
 
 shadowJar {
@@ -214,10 +201,6 @@ shadowJar {
 	from(rootProject.file('LICENSE')) {
 		rename { "${it}_${project.base.archivesName.get()}" }
 	}
-	from(rootProject.file('MCNG_LICENSE')) {
-		rename { "${it}_${project.base.archivesName.get()}" }
-	}
-	relocate 'com.github.squi2rel.mcng', 'com.github.squi2rel.vp.shadow.mcng'
 	relocate 'net.fabricmc', 'com.github.squi2rel.vp.shadow.fabric'
 }
 

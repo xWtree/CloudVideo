@@ -83,22 +83,6 @@ dependencies {
 	implementation 'com.google.zxing:core:3.5.3'
 	include 'com.google.zxing:core:3.5.3'
 	shadowBundle 'com.google.zxing:core:3.5.3'
-	// 客户端 MCNG 文件选择器的可选原生库，服务端插件不包含此依赖。
-	implementation 'org.lwjgl:lwjgl-tinyfd:3.4.3'
-	shadowBundle('org.lwjgl:lwjgl-tinyfd:3.4.3') {
-		transitive = false
-	}
-	['windows', 'windows-arm64', 'linux', 'linux-arm64', 'macos', 'macos-arm64'].each { platform ->
-		shadowBundle("org.lwjgl:lwjgl-tinyfd:3.4.3:natives-${platform}") {
-			transitive = false
-		}
-	}
-	implementation project(':mcng-core')
-	implementation project(':mcng-fabric-client-26.3')
-	shadowBundle project(':mcng-core')
-	shadowBundle(project(':mcng-fabric-client-26.3')) {
-		transitive = false
-	}
 	compileOnly "maven.modrinth:modmenu:${rootProject.modmenu_26_3_version}"
 	compileOnly "maven.modrinth:vivecraft:${rootProject.vivecraft_26_3_version}"
 	compileOnly "maven.modrinth:iris:${rootProject.iris_26_3_version}"
@@ -194,9 +178,6 @@ jar {
 	from(rootProject.file('LICENSE')) {
 		rename { "${it}_${inputs.properties.archivesName}" }
 	}
-	from(rootProject.file('MCNG_LICENSE')) {
-		rename { "${it}_${inputs.properties.archivesName}" }
-	}
 }
 
 shadowJar {
@@ -206,10 +187,6 @@ shadowJar {
 	from(rootProject.file('LICENSE')) {
 		rename { "${it}_${project.base.archivesName.get()}" }
 	}
-	from(rootProject.file('MCNG_LICENSE')) {
-		rename { "${it}_${project.base.archivesName.get()}" }
-	}
-	relocate 'com.github.squi2rel.mcng', 'com.github.squi2rel.vp.shadow.mcng'
 }
 
 tasks.named('assemble') {
