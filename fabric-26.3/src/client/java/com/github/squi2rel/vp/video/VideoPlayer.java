@@ -20,6 +20,11 @@ public class VideoPlayer extends AbstractScreenPlayer implements RateAdjustableP
     protected long targetTime = -1;
     protected boolean is3d = false;
     private Integer outputVolumeOverride;
+    private double spatialGain = 1;
+    private int lastSpatialVolume = -1;
+    private int spatialBalance;
+    private ScreenAudio.Mode spatialMode = ScreenAudio.Mode.SCREEN;
+    private long nextAudioUpdate;
     public int videoWidth, videoHeight;
     private String requestedBackend = VideoBackends.VLC;
     private final java.util.function.BiConsumer<Integer, Integer> sizeListener = (w, h) -> {
@@ -35,6 +40,11 @@ public class VideoPlayer extends AbstractScreenPlayer implements RateAdjustableP
     public void updateTexture() {
         if (!initialized) return;
         backend.updateTexture();
+        long now = System.nanoTime();
+        if (now >= nextAudioUpdate) {
+            nextAudioUpdate = now + 200_000_000L;
+            ScreenAudio.update(this, screen, ScreenAudio.Mode.from(config.cloudVideoAudioMode));
+        }
     }
 
     @Override
@@ -81,6 +91,7 @@ public class VideoPlayer extends AbstractScreenPlayer implements RateAdjustableP
 
     @Override
     public void play(VideoInfo info) {
+        ScreenAudio.update(this, screen, ScreenAudio.Mode.from(config.cloudVideoAudioMode));
         backend.play(info, targetTime, backendVolume());
     }
 
@@ -124,7 +135,7 @@ public class VideoPlayer extends AbstractScreenPlayer implements RateAdjustableP
             screen.volume = clamped;
         }
         if (outputVolumeOverride != null) return;
-        backend.setVolume(screen.metadata.getBool("mute", false) ? 0 : clamped);
+        backend.setVolume(screen.metadata.getBool("mute", false) ? 0 : applyGain(clamped));
     }
 
     @Override
@@ -136,7 +147,7 @@ public class VideoPlayer extends AbstractScreenPlayer implements RateAdjustableP
     @Override
     public void clearOutputVolume() {
         outputVolumeOverride = null;
-        if (initialized && backend != null) backend.setVolume(effectiveVolume());
+        if (initialized && backend != null) backend.setVolume(backendVolume());
     }
 
     @Override
@@ -194,8 +205,26 @@ public class VideoPlayer extends AbstractScreenPlayer implements RateAdjustableP
     }
 
     private int backendVolume() {
-        if (outputVolumeOverride == null) return effectiveVolume();
-        return screen.metadata.getBool("mute", false) ? 0 : outputVolumeOverride;
+        if (screen.metadata.getBool("mute", false)) return 0;
+        return applyGain(outputVolumeOverride == null ? effectiveVolume() : outputVolumeOverride);
+    }
+
+    private int applyGain(int volume) {
+        return (int) Math.round(volume * spatialGain);
+    }
+
+    void applySpatialAudio(double gain, int balance, ScreenAudio.Mode mode) {
+        spatialGain = gain;
+        int volume = backendVolume();
+        if (volume != lastSpatialVolume) {
+            lastSpatialVolume = volume;
+            backend.setVolume(volume);
+        }
+        if (backend instanceof MpvVideoBackend mpv && (balance != spatialBalance || mode != spatialMode)) {
+            spatialBalance = balance;
+            spatialMode = mode;
+            mpv.setScreenAudioFilter(balance, mode);
+        }
     }
 
     private int effectiveVolume() {

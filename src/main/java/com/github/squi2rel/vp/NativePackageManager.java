@@ -183,6 +183,16 @@ public final class NativePackageManager {
 
     public static DownloadResult downloadAndInstall(String backend, String platform, List<NativeDownloadConfig.DownloadSource> sources,
                                                     String proxy, ProgressListener listener, BooleanSupplier active) {
+        return downloadAndInstall(backend, platform, sources, proxy, listener, active, false);
+    }
+
+    public static DownloadResult repairInstallation(String backend, String platform, List<NativeDownloadConfig.DownloadSource> sources,
+                                                    String proxy, ProgressListener listener) {
+        return downloadAndInstall(backend, platform, sources, proxy, listener, ALWAYS_ACTIVE, true);
+    }
+
+    private static DownloadResult downloadAndInstall(String backend, String platform, List<NativeDownloadConfig.DownloadSource> sources,
+                                                     String proxy, ProgressListener listener, BooleanSupplier active, boolean replaceExisting) {
         String normalizedBackend = NativeDownloadConfig.normalizeBackend(backend);
         String normalizedPlatform = NativeDownloadConfig.normalizeKnownPlatform(platform);
         BooleanSupplier guard = active == null ? ALWAYS_ACTIVE : active;
@@ -195,7 +205,7 @@ public final class NativePackageManager {
                 checkActive(guard);
             }
             try (InstallFileLock ignored = acquireInstallFileLock(normalizedBackend, normalizedPlatform, guard)) {
-                if (isInstalled(normalizedBackend, normalizedPlatform)) {
+                if (!replaceExisting && isInstalled(normalizedBackend, normalizedPlatform)) {
                     return DownloadResult.ok(VpTranslation.of("message.videoplayer.native.install_complete", "安装完成"));
                 }
                 return downloadAndInstallLocked(normalizedBackend, normalizedPlatform, sources, proxy, listener, guard);
@@ -1167,14 +1177,22 @@ public final class NativePackageManager {
 
     private static String managedPackageVersion() {
         String configured = System.getProperty("videoplayer.version", "").trim();
-        if (!configured.isBlank()) return configured;
+        if (!configured.isBlank()) return nativeCompatibilityVersion(configured);
         Package packageInfo = NativePackageManager.class.getPackage();
         String implementationVersion = packageInfo == null ? null : packageInfo.getImplementationVersion();
-        if (implementationVersion != null && !implementationVersion.isBlank()) return implementationVersion;
+        if (implementationVersion != null && !implementationVersion.isBlank()) return nativeCompatibilityVersion(implementationVersion);
         String applicationVersion = System.getProperty("videoplayer.version", "").trim();
         return applicationVersion.isBlank() || "unknown".equalsIgnoreCase(applicationVersion)
                 ? "manifest-" + PACKAGE_MANIFEST_VERSION
-                : applicationVersion;
+                : nativeCompatibilityVersion(applicationVersion);
+    }
+
+    private static String nativeCompatibilityVersion(String version) {
+        // 界面迭代沿用 2.0.12 的本地运行库和校验记录。
+        return switch (version) {
+            case "2.0.13", "2.0.14", "2.0.15", "2.0.16", "2.0.17", "2.0.18", "2.0.19", "2.0.20", "2.0.21", "2.0.22", "2.0.23", "2.0.24", "2.0.25" -> "2.0.12";
+            default -> version;
+        };
     }
 
     private static String installedPackageVersion(Path root) throws IOException {

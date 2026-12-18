@@ -22,6 +22,7 @@ import com.github.squi2rel.vp.video.ScreenGeometry;
 import com.github.squi2rel.vp.video.ScreenMetadata;
 import com.github.squi2rel.vp.video.ScreenSurface;
 import com.github.squi2rel.vp.video.VideoArea;
+import com.github.squi2rel.vp.video.VideoAreaNames;
 import com.github.squi2rel.vp.DataHolder;
 import com.github.squi2rel.vp.VideoPlayerMain;
 import com.github.squi2rel.vp.video.VideoScreen;
@@ -223,14 +224,12 @@ public class ServerPacketHandler {
                     requestError(player, requestId, VpTranslation.of("error.videoplayer.area_limit", "A world can contain at most %s video areas", VideoArea.MAX_AREAS_PER_WORLD));
                     return;
                 }
-                if (map.containsKey(name)) {
-                    requestError(player, requestId, VpTranslation.of("error.videoplayer.area_exists", "A video area named %s already exists", name));
-                    return;
-                }
-                VideoArea area = VideoArea.from(p1, p2, name, dim);
+                String areaId = VideoAreaNames.uniqueId(name, map.keySet());
+                VideoArea area = new VideoArea(p1, p2, areaId, dim, player.getUUID(), areaId.equals(name) ? null : name);
                 area.initServer();
                 map.put(area.name, area);
-                VpTranslation confirmation = VpTranslation.of("message.videoplayer.area_created", "Created video area %s in world %s", area.name, player.level().dimension().identifier());
+                DataHolder.queueWorldSave(dim);
+                VpTranslation confirmation = VpTranslation.of("message.videoplayer.area_created", "Created video area %s in world %s", area.displayName(), player.level().dimension().identifier());
                 message(player, confirmation);
                 requestOk(player, requestId, confirmation);
                 sendAreaPermissions(player, area);
@@ -254,7 +253,7 @@ public class ServerPacketHandler {
                 }
                 removed.remove();
                 sendToPlayers(receivers, data);
-                VpTranslation confirmation = VpTranslation.of("message.videoplayer.area_removed", "Removed video area %s from world %s", area.name, player.level().dimension().identifier());
+                VpTranslation confirmation = VpTranslation.of("message.videoplayer.area_removed", "Removed video area %s from world %s", area.displayName(), player.level().dimension().identifier());
                 message(player, confirmation);
                 requestOk(player, requestId, confirmation);
             }
@@ -640,6 +639,11 @@ public class ServerPacketHandler {
         if (player == null) return;
         VideoPermissionContext safeContext = context == null ? VideoPermissionContext.global(null) : context;
         long mask = VideoPermissions.mask(VideoPermissions.player(player), safeContext);
+        if (safeContext.hasArea() && safeContext.screenName() == null && safeContext.dimension() != null) {
+            var worldAreas = DataHolder.areas.get(safeContext.dimension());
+            VideoArea area = worldAreas == null ? null : worldAreas.get(safeContext.areaName());
+            if (area != null && player.getUUID().equals(area.ownerId())) mask |= VideoPackets.AREA_OWNED_BY_VIEWER;
+        }
         sendTo(player, VideoPackets.permissions(safeContext.areaName(), safeContext.screenName(), mask));
     }
 

@@ -1,0 +1,193 @@
+package com.github.squi2rel.vp.creation;
+
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
+import java.util.ArrayList;
+import java.util.List;
+
+final class CloudVideoSkin {
+    static final int BASE = 0xFF18191C;
+    static final int SIDEBAR = 0xFF202125;
+    static final int LINE = 0xFF34363D;
+    static final int CARD = 0xFF24262B;
+    static final int FOCUS = 0xFF303748;
+    static final int TEXT = 0xFFF3F5FA;
+    static final int MUTED = 0xFFADB6C9;
+    static final int ACCENT = 0xFFBED0FF;
+    static final int ON_ACCENT = 0xFF182745;
+    private static final FontDescription.Resource REGULAR = new FontDescription.Resource(id("ui"));
+    private static final FontDescription.Resource SEMIBOLD = new FontDescription.Resource(id("ui_semibold"));
+    private static final Identifier WHITE = id("textures/gui/mask.png");
+    private static final RenderPipeline CONTROL = corners("control", 0.24f, 0, 15);
+    private static final RenderPipeline CARD_SHAPE = corners("card", 0.066f, 0, 15);
+    private static final RenderPipeline POSTER = corners("poster", 0.061f, 0, 15);
+    private static final RenderPipeline FEATURE_POSTER = corners("feature_poster", 0.066f, 0, 5);
+    private static final RenderPipeline WINDOW = corners("window", 0.019f, 1, 15);
+    private static final RenderPipeline WINDOW_HEADER = corners("window_header", 0.018f, 1, 3);
+    private static final RenderPipeline WINDOW_SIDEBAR = corners("window_sidebar", 0.029f, 2, 4);
+    private static final RenderPipeline PLAY_ICON = icon("play", 0);
+    private static final RenderPipeline SEARCH_ICON = icon("search", 1);
+    private static final RenderPipeline CLOSE_ICON = icon("close", 2);
+    private static final RenderPipeline ARROW_ICON = icon("arrow", 3);
+    private static final RenderPipeline MUSIC_ICON = icon("music", 4);
+
+    enum Icon {
+        CLOSE(CLOSE_ICON, false), PREVIOUS(ARROW_ICON, true), NEXT(ARROW_ICON, false);
+
+        private final RenderPipeline pipeline;
+        private final boolean flip;
+
+        Icon(RenderPipeline pipeline, boolean flip) {
+            this.pipeline = pipeline;
+            this.flip = flip;
+        }
+
+        void draw(GuiGraphicsExtractor graphics, int x, int y, int size, int color) {
+            graphics.blit(pipeline, WHITE, x, y, flip ? 1 : 0, 0, size, size,
+                    flip ? -1 : 1, 1, 1, 1, color);
+        }
+    }
+
+    private CloudVideoSkin() {}
+
+    static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath("cloudvideo", path);
+    }
+
+    private static RenderPipeline corners(String name, float radius, int axis, int mask) {
+        return RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
+                .withLocation(id("pipeline/" + name)).withFragmentShader(id("core/rounded"))
+                .withShaderDefine("CORNER_RADIUS", radius)
+                .withShaderDefine("RADIUS_AXIS", axis)
+                .withShaderDefine("CORNER_MASK", mask).build());
+    }
+
+    private static RenderPipeline icon(String name, int kind) {
+        return RenderPipelines.register(RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
+                .withLocation(id("pipeline/" + name)).withFragmentShader(id("core/icon"))
+                .withShaderDefine("ICON_KIND", kind).build());
+    }
+
+    static MutableComponent text(Component text) {
+        return SEMIBOLD.equals(text.getStyle().getFont()) ? text.copy()
+                : text.copy().withStyle(style -> style.withFont(REGULAR));
+    }
+
+    static MutableComponent semibold(Component text) {
+        return text.copy().withStyle(Style.EMPTY.withFont(SEMIBOLD));
+    }
+
+    static void triangle(GuiGraphicsExtractor graphics, int x, int y, int size, int color) {
+        shape(graphics, PLAY_ICON, x, y, size, size, color);
+    }
+
+    static void searchIcon(GuiGraphicsExtractor graphics, int x, int y) {
+        shape(graphics, SEARCH_ICON, x, y, 15, 15, MUTED);
+    }
+
+    static void musicIcon(GuiGraphicsExtractor graphics, int x, int y, int size, int color) {
+        shape(graphics, MUSIC_ICON, x, y, size, size, color);
+    }
+
+    static void durationBadge(GuiGraphicsExtractor graphics, Font font, String duration, int right, int bottom) {
+        if (duration.isBlank()) return;
+        var caption = text(Component.literal(duration));
+        int x = right - font.width(caption) - 12;
+        int y = bottom - 18;
+        rounded(graphics, x, y, right - x, 18, 0xDE141519);
+        graphics.text(font, caption, x + 6, y + 9, TEXT, false);
+    }
+
+    static void card(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int background) {
+        card(graphics, x, y, width, height, background, LINE);
+    }
+
+    static void card(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int background, int border) {
+        bordered(graphics, CARD_SHAPE, x, y, width, height, background, border);
+    }
+
+    static void field(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int background, int border) {
+        bordered(graphics, CONTROL, x, y, width, height, background, border);
+    }
+
+    static void shell(GuiGraphicsExtractor graphics, int width, int height, int headerHeight, int sidebarWidth) {
+        bordered(graphics, WINDOW, 0, 0, width, height, BASE, LINE);
+        shape(graphics, WINDOW_HEADER, 1, 1, width - 2, headerHeight - 1, SIDEBAR);
+        shape(graphics, WINDOW_SIDEBAR, 1, headerHeight, sidebarWidth - 1, height - headerHeight - 1, SIDEBAR);
+    }
+
+    private static void bordered(GuiGraphicsExtractor graphics, RenderPipeline pipeline, int x, int y, int width, int height,
+                                 int background, int border) {
+        shape(graphics, pipeline, x, y, width, height, border);
+        shape(graphics, pipeline, x + 1, y + 1, width - 2, height - 2, background);
+    }
+
+    static void rounded(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
+        shape(graphics, CONTROL, x, y, width, height, color);
+    }
+
+    private static void shape(GuiGraphicsExtractor graphics, RenderPipeline pipeline, int x, int y, int width, int height, int color) {
+        if (width > 0 && height > 0) graphics.blit(pipeline, WHITE, x, y, 0, 0, width, height, 1, 1, 1, 1, color);
+    }
+
+    static void poster(GuiGraphicsExtractor graphics, Identifier cover, int x, int y, int width, int height) {
+        poster(graphics, POSTER, cover, x, y, width, height);
+    }
+
+    static void featuredPoster(GuiGraphicsExtractor graphics, Identifier cover, int x, int y, int width, int height) {
+        poster(graphics, FEATURE_POSTER, cover, x, y, width, height);
+    }
+
+    private static void poster(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier cover,
+                               int x, int y, int width, int height) {
+        if (cover == null) {
+            shape(graphics, pipeline, x, y, width, height, 0xFF2C3039);
+            return;
+        }
+        graphics.blit(pipeline, cover, x, y, 0, 0, width, height, 1, 1, 1, 1, 0xFFFFFFFF);
+    }
+
+    static void image(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int width, int height,
+                      boolean flipX, boolean flipY) {
+        graphics.blit(POSTER, texture, x, y, flipX ? 1 : 0, flipY ? 1 : 0, width, height,
+                flipX ? -1 : 1, flipY ? -1 : 1, 1, 1, 0xFFFFFFFF);
+    }
+
+    static Component fit(Font font, Component caption, int width) {
+        Component styled = text(caption);
+        if (font.width(styled) <= width) return styled;
+        Component ellipsis = Component.literal("…").withStyle(styled.getStyle());
+        int remaining = Math.max(0, width - font.width(ellipsis));
+        FormattedText clipped = font.substrByWidth(styled, remaining);
+        return Component.literal(clipped.getString()).append(ellipsis).withStyle(styled.getStyle());
+    }
+
+    static List<Component> wrap(Font font, Component caption, int width, int maxLines) {
+        Component styled = text(caption);
+        Style style = styled.getStyle();
+        var lines = font.splitIgnoringLanguage(styled, width);
+        var result = new ArrayList<Component>(Math.min(lines.size(), maxLines));
+        for (int i = 0; i < Math.min(lines.size(), maxLines); i++) {
+            if (i == maxLines - 1 && lines.size() > maxLines) {
+                Component ellipsis = Component.literal("…").withStyle(style);
+                var clipped = font.substrByWidth(lines.get(i), Math.max(0, width - font.width(ellipsis)));
+                result.add(Component.literal(clipped.getString()).append(ellipsis).withStyle(style));
+            } else {
+                result.add(Component.literal(lines.get(i).getString()).withStyle(style));
+            }
+        }
+        return result;
+    }
+
+    static void label(GuiGraphicsExtractor graphics, Font font, Component caption, int x, int y, int width, int color) {
+        if (width > 0) graphics.text(font, fit(font, caption, width), x, y, color, false);
+    }
+}

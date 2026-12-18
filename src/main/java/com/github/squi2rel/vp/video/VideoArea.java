@@ -19,14 +19,35 @@ public class VideoArea {
     public Vector3f max = new Vector3f();
     public String name;
     public String dim;
+    private final UUID ownerId;
+    // name 是存档及协议标识，displayName 可以在同一世界重复。
+    private final String displayName;
     private transient HashSet<UUID> players;
     public ArrayList<VideoScreen> screens = new ArrayList<>();
 
     public VideoArea(Vector3f v1, Vector3f v2, String name, String dim) {
+        this(v1, v2, name, dim, null);
+    }
+
+    public VideoArea(Vector3f v1, Vector3f v2, String name, String dim, UUID ownerId) {
+        this(v1, v2, name, dim, ownerId, null);
+    }
+
+    public VideoArea(Vector3f v1, Vector3f v2, String name, String dim, UUID ownerId, String displayName) {
         min.set(Math.min(v1.x, v2.x), Math.min(v1.y, v2.y), Math.min(v1.z, v2.z));
         max.set(Math.max(v1.x, v2.x), Math.max(v1.y, v2.y), Math.max(v1.z, v2.z));
         this.name = name;
         this.dim = dim;
+        this.ownerId = ownerId;
+        this.displayName = displayName;
+    }
+
+    public UUID ownerId() {
+        return ownerId;
+    }
+
+    public String displayName() {
+        return displayName == null ? name : displayName;
     }
 
     public void afterLoad() {

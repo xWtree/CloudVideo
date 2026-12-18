@@ -5,11 +5,13 @@
   "client": [
     "CameraMixin",
     "ClientPlayNetworkHandlerMixin",
+    "CloudVideoGuiGlyphMixin",
     "DrawContextAccessor",
     "GameRendererMixin",
     "GameRendererTargetAccessor",
     "GlDeviceAccessor",
     "GpuDeviceAccessor",
+    "GuiTextPipelineAccessor",
     "MinecraftClientMixin",
     "VoxyThreadUtilsMixin",
     "WindowMixin",

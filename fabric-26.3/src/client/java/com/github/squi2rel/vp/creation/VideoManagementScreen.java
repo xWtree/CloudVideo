@@ -170,6 +170,10 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
         this(editor, focusedScreen, focusedScreen == null ? Tab.CREATE_EDIT : Tab.PLAYBACK);
     }
 
+    VideoManagementScreen(VideoCreationEditor editor, ClientVideoScreen focusedScreen, boolean build) {
+        this(editor, focusedScreen, build ? Tab.CREATE_EDIT : Tab.PLAYBACK);
+    }
+
     private VideoManagementScreen(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab) {
         this(editor, focusedScreen, tab, false);
     }
@@ -694,7 +698,7 @@ public class VideoManagementScreen extends Screen implements ServerStateScreen {
         int row = sidebarAreaViewportTop() - areaScroll;
         widgetGroup = WidgetGroup.AREA_SCROLL;
         for (String areaName : areas) {
-            VpButtonWidget button = button(areaName, x, row, sidebarWidth(), () -> {
+            VpButtonWidget button = button(VideoPlayerClient.areas.get(areaName).menuLabel(), x, row, sidebarWidth(), () -> {
                 selectedAreaName = areaName;
                 selectedScreenName = firstScreenName(selectedAreaName);
                 screenScroll = 0;

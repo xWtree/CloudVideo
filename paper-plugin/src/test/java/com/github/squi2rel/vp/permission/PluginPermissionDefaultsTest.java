@@ -31,8 +31,8 @@ class PluginPermissionDefaultsTest {
         String plugin = Files.readString(Path.of("src/main/resources/plugin.yml"))
                 .replace("\r\n", "\n")
                 .replace('\r', '\n');
-        assertTrue(plugin.contains("  vlc:\n    description: Manage VideoPlayer server notifications.\n    usage: /videoplayer:vlc joinmessage\n    permission: videoplayer.joinmessage"));
-        assertTrue(plugin.contains("  vlcversion:\n    description: Show connected VideoPlayer client versions.\n    usage: /vlcversion\n    permission: videoplayer.version"));
+        assertTrue(plugin.contains("  vlc:\n    description: 管理客户端加入时的版本提示。\n    usage: /videoplayer:vlc joinmessage\n    permission: videoplayer.joinmessage"));
+        assertTrue(plugin.contains("  vlcversion:\n    description: 查看在线玩家的 CloudVideo 客户端版本。\n    usage: /vlcversion\n    permission: videoplayer.version"));
     }
 
     private static Map<String, String> readDefaults(Path path) throws IOException {

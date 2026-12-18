@@ -1,56 +1,41 @@
-# Native runtime selection for the server-side stream listener.
-# Leave backend empty to use the default backend: mpv.
-#
-# Available backend / os / arch combinations:
-#   mpv / windows / x86
-#   mpv / windows / x64
-#   mpv / windows / arm64
-#   mpv / macos / x64
-#   mpv / macos / arm64
-#   mpv / linux / x86
-#   mpv / linux / x64
-#   mpv / linux / arm32
-#   mpv / linux / arm64
-#   vlc / windows / x86
-#   vlc / windows / x64
-#   vlc / windows / arm64
-#   vlc / macos / x64
-#   vlc / macos / arm64
-#   vlc / linux / arm64
-#   vlc / linux / x64
-#   vlc / android / arm64-v8a
+# CloudVideo 服务端配置。首次启动自动生成，修改后重启服务端生效。
+# 观影区与屏幕保存在各世界的 videoplayer.json 中。
+# bStats 只采集服务端基础统计。可在 plugins/bStats/config.yml 将 enabled 设为 false。
+# Residence 为可选前置。检测到领地插件时会自动接入并注册权限标志。
+# 观影区中的领地权限仍按实际坐标、领地配置和 Bukkit 权限判断。
+
+# GitHub Releases 版本检查。
+updates:
+  # true 在启动后和约每 6 小时检查正式版，false 关闭。发现新版本时仅在控制台提示。
+  enabled: true
+
+# 服务端播放与依赖下载。
 native:
-  # Options: mpv, vlc. Empty means mpv.
+  # 播放后端。允许 mpv、vlc。留空时使用 mpv。
   backend: ""
-
-  # Manual platform override. Leave both empty to auto-detect from the server JVM.
-  # os options: windows, macos, linux, android
+  # 操作系统。允许 windows、macos、linux、android。留空时自动识别。
   os: ""
-
-  # arch options depend on os:
-  #   windows: x86, x64, arm64
-  #   macos: x64, arm64
-  #   linux: x86, x64, arm32, arm64
-  #   android: arm64-v8a with the vlc backend only
+  # CPU 架构。留空时自动识别。手动填写时请同时确认操作系统与后端。
+  # Windows 支持 x86、x64、arm64。macOS 支持 x64、arm64。
+  # Linux 的 mpv 支持 x86、x64、arm32、arm64，VLC 支持 x64、arm64。
+  # Android 仅支持 VLC，架构为 arm64-v8a。
   arch: ""
-
-  # HTTP(S) proxy used for native runtime downloads and stream playback.
-  # Examples: http://127.0.0.1:7890, http://user:pass@127.0.0.1:7890
+  # 运行库下载和媒体请求代理。留空时直连，或填写 http(s)://主机:端口。
   download-proxy: ""
-
-  # Optional yt-dlp executable path for YouTube metadata and MPV's ytdl hook.
-  # Leave empty to use VideoPlayer's managed version, PATH, or automatic server installation.
-  # Examples: /usr/bin/yt-dlp, C:\Tools\yt-dlp.exe
+  # yt-dlp 可执行文件路径。留空时使用托管版本、系统 PATH 或自动下载。
   mpv-ytdl-path: ""
 
+# YouTube 解析配置。
 youtube:
+  # Netscape 格式的 Cookie 文件路径。留空时不指定文件。
   cookies-file: ""
+  # yt-dlp 支持的浏览器 Cookie 来源。留空时禁用浏览器 Cookie。
   cookies-from-browser: ""
 
+# 哔哩哔哩服务端解析配置。
 bilibili:
-  # 可选服务端认证 Cookie：空字符串使用访客请求；只接受单行 Cookie 值。
-  # 示例格式：SESSDATA=值; bili_jct=值; buvid3=值; buvid4=值，不含 Cookie: 前缀。
-  # 取值为 0～16384 个 ASCII 可打印字符；无效值禁用并提示，不记录原文。
-  # 不会发送给玩家客户端；仅用于 B站 API / 页面，修改后重启插件生效。
-  # B站请求沿用 native.download-proxy；填写 Cookie 不能保证解除出口风控。
+  # 可选的服务端 Cookie。留空时使用访客请求。
+  # 填写单行 Cookie 值，如 SESSDATA=值; bili_jct=值，不含 Cookie: 前缀。
+  # 最多 16384 个 ASCII 可打印字符。无效值会被禁用，原文不会写入日志或发给客户端。
+  # B 站解析沿用 native.download-proxy。
   cookie: ""

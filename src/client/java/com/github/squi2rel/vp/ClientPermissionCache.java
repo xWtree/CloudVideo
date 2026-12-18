@@ -1,5 +1,6 @@
 package com.github.squi2rel.vp;
 
+import com.github.squi2rel.vp.network.VideoPackets;
 import com.github.squi2rel.vp.permission.VideoPermissionAction;
 import com.github.squi2rel.vp.video.VideoScreen;
 
@@ -41,6 +42,10 @@ public final class ClientPermissionCache {
         String area = normalize(areaName);
         areaMasks.remove(area);
         screenMasks.remove(area);
+    }
+
+    public static boolean isOwnArea(String areaName) {
+        return (areaMasks.getOrDefault(normalize(areaName), 0L) & VideoPackets.AREA_OWNED_BY_VIEWER) != 0L;
     }
 
     public static void removeScreen(String areaName, String screenName) {

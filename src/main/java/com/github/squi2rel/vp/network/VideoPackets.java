@@ -25,6 +25,8 @@ import static com.github.squi2rel.vp.network.ByteBufUtils.writeString;
 
 public final class VideoPackets {
     public static final int MAX_PAYLOAD_BYTES = 30_000;
+    // 区域权限包的保留位，只描述发包对象与区域的归属关系，不参与权限判定。
+    public static final long AREA_OWNED_BY_VIEWER = 1L << 62;
 
     private VideoPackets() {
     }
@@ -595,9 +597,14 @@ public final class VideoPackets {
     }
 
     public static byte[] createArea(VideoArea area) {
+        return createArea(area, false);
+    }
+
+    public static byte[] createArea(VideoArea area, boolean includeDisplayName) {
         ByteBuf buf = create(VideoPacketType.CREATE_AREA);
         writeString(buf, area.name);
         VideoArea.write(buf, area);
+        if (includeDisplayName && !area.name.equals(area.displayName())) writeString(buf, area.displayName());
         return toByteArray(buf);
     }
 

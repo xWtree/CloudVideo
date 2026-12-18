@@ -15,12 +15,22 @@ public class ClientVideoArea extends VideoArea {
     public boolean loaded = false, removed = false;
 
     public ClientVideoArea(Vector3f v1, Vector3f v2, String name, String dim) {
-        super(v1, v2, name, dim);
+        this(v1, v2, name, dim, null);
+    }
+
+    private ClientVideoArea(Vector3f v1, Vector3f v2, String name, String dim, String displayName) {
+        super(v1, v2, name, dim, null, displayName);
     }
 
     @Override
     public ClientVideoScreen getScreen(String name) {
         return (ClientVideoScreen) super.getScreen(name);
+    }
+
+    public String menuLabel() {
+        String title = displayName();
+        int suffix = name.lastIndexOf(" #");
+        return title.equals(name) || suffix < 0 ? title : title + " · " + name.substring(suffix + 1);
     }
 
     @Override
@@ -76,6 +86,11 @@ public class ClientVideoArea extends VideoArea {
     }
 
     public static ClientVideoArea read(ByteBuf buf) {
-        return new ClientVideoArea(ByteBufUtils.readVec3(buf), ByteBufUtils.readVec3(buf), ByteBufUtils.readString(buf, MAX_NAME_BYTES), ByteBufUtils.readString(buf, 256));
+        Vector3f min = ByteBufUtils.readVec3(buf);
+        Vector3f max = ByteBufUtils.readVec3(buf);
+        String id = ByteBufUtils.readString(buf, MAX_NAME_BYTES);
+        String dim = ByteBufUtils.readString(buf, 256);
+        String title = buf.isReadable() ? ByteBufUtils.readString(buf, MAX_NAME_BYTES) : null;
+        return new ClientVideoArea(min, max, id, dim, title);
     }
 }

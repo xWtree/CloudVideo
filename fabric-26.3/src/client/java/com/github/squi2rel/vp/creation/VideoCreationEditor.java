@@ -20,6 +20,7 @@ import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -126,7 +127,13 @@ public final class VideoCreationEditor {
         }
         while (openKey.consumeClick()) {
             stopDragging();
-            openConfigScreen();
+            if (selecting) {
+                CLIENT.gui.setScreen(new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()));
+            } else if (client.gui.screen() instanceof CloudVideoScreen panel) {
+                panel.onClose();
+            } else if (client.gui.screen() == null) {
+                client.gui.setScreen(new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()));
+            }
         }
     }
 
@@ -152,6 +159,10 @@ public final class VideoCreationEditor {
 
     public Component openKeyText() {
         return Component.keybind(openKey.getName());
+    }
+
+    boolean matchesOpenKey(KeyEvent event) {
+        return openKey.matches(event);
     }
 
     public Component status() {
@@ -237,12 +248,16 @@ public final class VideoCreationEditor {
     }
 
     public void openConfigScreen() {
-        openConfigScreen(null);
+        CLIENT.gui.setScreen(new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()));
     }
 
     public void openConfigScreen(ClientVideoScreen selectedScreen) {
+        CLIENT.gui.setScreen(new CloudVideoScreen(this, selectedScreen));
+    }
+
+    void openBuildConfigScreen(ClientVideoScreen selectedScreen) {
         ensureDefaults();
-        CLIENT.gui.setScreen(new VideoManagementScreen(this, selecting ? null : selectedScreen));
+        CLIENT.gui.setScreen(new VideoManagementScreen(this, selectedScreen, true));
     }
 
     public void beginSelection(Draft updated) {
@@ -513,10 +528,6 @@ public final class VideoCreationEditor {
             return false;
         }
         if (draft.operation == Operation.CREATE_AREA) {
-            if (VideoPlayerClient.areas.containsKey(name)) {
-                setStatus("error.videoplayer.area_same_name_exists", "An Area with the same name already exists", true);
-                return false;
-            }
             if (requireSelection && areaPreview() == null) {
                 setStatus("error.videoplayer.select_two_blocks", "Select two blocks first", true);
                 return false;

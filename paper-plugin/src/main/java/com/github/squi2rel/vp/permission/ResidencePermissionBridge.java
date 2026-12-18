@@ -114,7 +114,7 @@ public final class ResidencePermissionBridge {
             previous = owner;
         }
         if (previous != null && previous != plugin) {
-            VideoPlayerMain.LOGGER.warn("Replacing an unclosed Residence permission bridge instance");
+            VideoPlayerMain.LOGGER.warn("正在替换尚未关闭的 Residence 权限适配，旧监听器将被清理");
             shutdown();
         }
 
@@ -242,7 +242,7 @@ public final class ResidencePermissionBridge {
 
     private static void refreshFailed(long expectedEpoch, Throwable error) {
         if (!active(expectedEpoch)) return;
-        VideoPlayerMain.LOGGER.warn("Failed to initialize Residence integration; protected area actions will be denied", error);
+        VideoPlayerMain.LOGGER.warn("Residence 权限适配初始化失败，受保护区域的操作已停用", error);
         unregisterResidenceFlagListener(expectedEpoch);
         update(expectedEpoch, new Binding(State.FAILED_DENY, FAILED));
     }
@@ -253,7 +253,7 @@ public final class ResidencePermissionBridge {
             if (binding != failedBinding || owner == null) return;
             expectedEpoch = lifecycleEpoch;
         }
-        VideoPlayerMain.LOGGER.warn("Residence permission check failed; protected area actions will be denied", error);
+        VideoPlayerMain.LOGGER.warn("Residence 权限检查失败，受保护区域的操作已停用", error);
         update(expectedEpoch, new Binding(State.FAILED_DENY, FAILED));
     }
 
@@ -282,7 +282,11 @@ public final class ResidencePermissionBridge {
         }
         cancel(scheduledRetry);
         if (stateChanged) {
-            VideoPlayerMain.LOGGER.info("Residence permission integration state: {}", next.state());
+            VideoPlayerMain.LOGGER.info("Residence 领地适配：{}", switch (next.state()) {
+                case ACTIVE -> "已启用";
+                case ABSENT_ALLOW -> "未安装，使用服务端权限";
+                case FAILED_DENY -> "暂不可用";
+            });
             schedulePermissionCacheRefresh(expectedEpoch);
         }
     }
@@ -320,7 +324,7 @@ public final class ResidencePermissionBridge {
                 }
             }
             if (report) {
-                VideoPlayerMain.LOGGER.warn("Failed to schedule Residence permission integration retry", error);
+                VideoPlayerMain.LOGGER.warn("无法安排 Residence 权限适配重试", error);
             }
         }
     }
@@ -365,7 +369,7 @@ public final class ResidencePermissionBridge {
             }
             unregister(listener);
             if (report) {
-                VideoPlayerMain.LOGGER.warn("Failed to register Residence lifecycle listener; protected area actions will be denied while Residence is present", error);
+                VideoPlayerMain.LOGGER.warn("无法注册 Residence 启停监听器，领地插件存在时将禁用受保护区域的操作", error);
             }
         }
     }
@@ -431,7 +435,7 @@ public final class ResidencePermissionBridge {
             }
             unregister(listener);
             if (report) {
-                VideoPlayerMain.LOGGER.warn("Failed to register Residence flag change listener; permissions will refresh when the menu is reopened", error);
+                VideoPlayerMain.LOGGER.warn("无法监听 Residence 权限变更，重新打开面板时将刷新权限", error);
             }
         }
     }
@@ -479,7 +483,7 @@ public final class ResidencePermissionBridge {
                 }
             }
             if (report) {
-                VideoPlayerMain.LOGGER.warn("Failed to schedule Residence permission cache refresh", error);
+                VideoPlayerMain.LOGGER.warn("无法安排 Residence 权限刷新", error);
             }
         }
     }
@@ -501,11 +505,11 @@ public final class ResidencePermissionBridge {
                     Player player = Bukkit.getPlayer(uuid);
                     if (player != null) ServerPacketHandler.refreshPermissions(uuid, player);
                 } catch (Throwable error) {
-                    VideoPlayerMain.LOGGER.warn("Failed to schedule Residence permission cache refresh for an online player", error);
+                    VideoPlayerMain.LOGGER.warn("无法安排 Residence 权限刷新 for an online player", error);
                 }
             }
         } catch (Throwable error) {
-            VideoPlayerMain.LOGGER.warn("Failed to enumerate players for Residence permission refresh", error);
+            VideoPlayerMain.LOGGER.warn("刷新 Residence 权限时无法获取在线玩家", error);
         }
     }
 
@@ -524,7 +528,7 @@ public final class ResidencePermissionBridge {
         try {
             task.cancel();
         } catch (Throwable error) {
-            VideoPlayerMain.LOGGER.warn("Failed to cancel Residence permission bridge task", error);
+            VideoPlayerMain.LOGGER.warn("无法取消 Residence 权限任务", error);
         }
     }
 
@@ -533,7 +537,7 @@ public final class ResidencePermissionBridge {
         try {
             HandlerList.unregisterAll(listener);
         } catch (Throwable error) {
-            VideoPlayerMain.LOGGER.warn("Failed to unregister Residence permission bridge listener", error);
+            VideoPlayerMain.LOGGER.warn("无法移除 Residence 权限监听器", error);
         }
     }
 

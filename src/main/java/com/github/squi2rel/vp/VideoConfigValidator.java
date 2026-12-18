@@ -39,12 +39,13 @@ public final class VideoConfigValidator {
         HashSet<String> names = new HashSet<>();
         for (VideoArea area : config.areas) {
             validateArea(area);
-            if (!names.add(area.name)) throw new IllegalArgumentException("VideoPlayer area name is duplicated: " + area.name);
+            if (!names.add(area.name)) throw new IllegalArgumentException("VideoPlayer area identifier is duplicated: " + area.name);
         }
     }
 
     public static void validateArea(VideoArea area) {
-        if (area == null || area.min == null || area.max == null || !VideoScreen.validName(area.name)) {
+        if (area == null || area.min == null || area.max == null || !VideoScreen.validName(area.name)
+                || !VideoScreen.validName(area.displayName())) {
             throw new IllegalArgumentException("VideoPlayer area is missing valid required fields");
         }
         if (!VideoArea.validSize(area.min, area.max)) {

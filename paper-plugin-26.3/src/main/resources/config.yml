@@ -1,27 +1,41 @@
-# VideoPlayer 26.3 服务端配置：首次启动自动生成；键名与旧版兼容。
+# CloudVideo 服务端配置。首次启动自动生成，修改后重启服务端生效。
+# 观影区与屏幕保存在各世界的 videoplayer.json 中。
+# bStats 只采集服务端基础统计。可在 plugins/bStats/config.yml 将 enabled 设为 false。
+# Residence 为可选前置。检测到领地插件时会自动接入并注册权限标志。
+# 观影区中的领地权限仍按实际坐标、领地配置和 Bukkit 权限判断。
+
+# GitHub Releases 版本检查。
+updates:
+  # true 在启动后和约每 6 小时检查正式版，false 关闭。发现新版本时仅在控制台提示。
+  enabled: true
+
+# 服务端播放与依赖下载。
 native:
-  # 播放后端：mpv、vlc；空字符串表示默认 mpv。
+  # 播放后端。允许 mpv、vlc。留空时使用 mpv。
   backend: ""
-  # 系统覆盖：windows、macos、linux、android；空字符串自动检测。
+  # 操作系统。允许 windows、macos、linux、android。留空时自动识别。
   os: ""
-  # CPU 架构：windows 为 x86/x64/arm64，macos 为 x64/arm64，
-  # linux 为 x86/x64/arm32/arm64，android 仅支持 vlc + arm64-v8a。
-  # 空字符串表示自动检测。
+  # CPU 架构。留空时自动识别。手动填写时请同时确认操作系统与后端。
+  # Windows 支持 x86、x64、arm64。macOS 支持 x64、arm64。
+  # Linux 的 mpv 支持 x86、x64、arm32、arm64，VLC 支持 x64、arm64。
+  # Android 仅支持 VLC，架构为 arm64-v8a。
   arch: ""
-  # 运行库下载及流播放代理：空字符串直连，或有效的 http(s)://主机:端口。
+  # 运行库下载和媒体请求代理。留空时直连，或填写 http(s)://主机:端口。
   download-proxy: ""
-  # yt-dlp 可执行文件路径：空字符串使用托管版本、PATH 或自动下载。
+  # yt-dlp 可执行文件路径。留空时使用托管版本、系统 PATH 或自动下载。
   mpv-ytdl-path: ""
+
+# YouTube 解析配置。
 youtube:
-  # YouTube Cookie 文件路径：空字符串表示不指定文件。
+  # Netscape 格式的 Cookie 文件路径。留空时不指定文件。
   cookies-file: ""
-  # yt-dlp 浏览器 Cookie 来源：空字符串禁用，或 yt-dlp 支持的浏览器名称。
+  # yt-dlp 支持的浏览器 Cookie 来源。留空时禁用浏览器 Cookie。
   cookies-from-browser: ""
 
+# 哔哩哔哩服务端解析配置。
 bilibili:
-  # 可选服务端认证 Cookie：空字符串使用访客请求；只接受单行 Cookie 值。
-  # 示例格式：SESSDATA=值; bili_jct=值; buvid3=值; buvid4=值，不含 Cookie: 前缀。
-  # 取值为 0～16384 个 ASCII 可打印字符；无效值禁用并提示，不记录原文。
-  # 不会发送给玩家客户端；仅用于 B站 API / 页面，修改后重启插件生效。
-  # B站请求沿用 native.download-proxy；填写 Cookie 不能保证解除出口风控。
+  # 可选的服务端 Cookie。留空时使用访客请求。
+  # 填写单行 Cookie 值，如 SESSDATA=值; bili_jct=值，不含 Cookie: 前缀。
+  # 最多 16384 个 ASCII 可打印字符。无效值会被禁用，原文不会写入日志或发给客户端。
+  # B 站解析沿用 native.download-proxy。
   cookie: ""

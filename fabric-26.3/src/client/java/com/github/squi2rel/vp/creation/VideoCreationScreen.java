@@ -1,5 +1,7 @@
 package com.github.squi2rel.vp.creation;
 
+import com.github.squi2rel.vp.VideoPlayerClient;
+
 import com.github.squi2rel.vp.video.VideoScreen;
 import com.github.squi2rel.vp.ClientPacketHandler;
 import com.github.squi2rel.vp.i18n.VpTexts;
@@ -186,9 +188,10 @@ public class VideoCreationScreen extends Screen {
         editor.draft().copyFrom(draft);
         boolean screen = draft.target == VideoCreationEditor.Target.SCREEN;
         targetButton.setMessage(VpTexts.tr("label.videoplayer.type_value", "Type: %s", draft.target.label()));
-        areaButton.setMessage(draft.areaName.isEmpty()
+        var area = VideoPlayerClient.areas.get(draft.areaName);
+        areaButton.setMessage(area == null
                 ? VpTexts.tr("label.videoplayer.area_none", "Area: None")
-                : VpTexts.tr("label.videoplayer.area_value", "Area: %s", draft.areaName));
+                : VpTexts.tr("label.videoplayer.area_value", "Area: %s", area.menuLabel()));
         areaButton.active = screen && !editor.areaNames().isEmpty();
         screenModeButton.setMessage(VpTexts.tr("label.videoplayer.mode_value", "Mode: %s", draft.screenMode.label()));
         screenModeButton.active = screen;

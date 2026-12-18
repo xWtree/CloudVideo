@@ -69,7 +69,6 @@ public class StartupGuideScreen extends Screen {
     private VpButtonWidget audioChannelMode;
     private VpButtonWidget done;
     private VpButtonWidget skip;
-    private VpButtonWidget biliLogin;
     private VpTextFieldWidget proxyField;
     private VpTextFieldWidget ytdlPathField;
 
@@ -147,10 +146,8 @@ public class StartupGuideScreen extends Screen {
         int footerButtonWidth = footerButtonWidth();
         int footerLeft = panelLeft + 24;
         skip = button(VpTexts.tr("button.videoplayer.skip", "Skip"), footerLeft, footerY, footerButtonWidth, this::finish);
-        biliLogin = button(VpTexts.tr("button.videoplayer.bili_qr_login", "Bili QR"),
-                footerLeft + footerButtonWidth + GAP, footerY, footerButtonWidth, VideoPlayerClient::openBiliLoginScreen);
         done = button(VpTexts.tr("button.videoplayer.done", "Done"),
-                footerLeft + (footerButtonWidth + GAP) * 2, footerY, footerButtonWidth, this::finish);
+                footerLeft + footerButtonWidth + GAP, footerY, footerButtonWidth, this::finish);
 
         addRenderableWidget(proxyField);
         addRenderableWidget(ytdlPathField);
@@ -167,7 +164,6 @@ public class StartupGuideScreen extends Screen {
         addRenderableWidget(vlcDownload);
         addRenderableWidget(vlcCopyLink);
         addRenderableWidget(skip);
-        addRenderableWidget(biliLogin);
         addRenderableWidget(done);
 
         setMpvVisible(!VideoPlayerMain.android);
@@ -231,7 +227,6 @@ public class StartupGuideScreen extends Screen {
         }
 
         renderWidget(skip, context, mouseX, mouseY, delta);
-        renderWidget(biliLogin, context, mouseX, mouseY, delta);
         renderWidget(done, context, mouseX, mouseY, delta);
     }
 
@@ -244,7 +239,7 @@ public class StartupGuideScreen extends Screen {
     }
 
     private int footerButtonWidth() {
-        return Math.max(40, (panelWidth - 48 - GAP * 2) / 3);
+        return Math.max(40, (panelWidth - 48 - GAP) / 2);
     }
 
     private void computeLayout() {
@@ -276,7 +271,7 @@ public class StartupGuideScreen extends Screen {
 
     private void layoutWidgets() {
         if (proxyField == null || ytdlPathField == null || audioChannelMode == null || ytdlpPlatform == null || mpvPlatform == null
-                || skip == null || biliLogin == null || done == null) {
+                || skip == null || done == null) {
             return;
         }
 
@@ -314,10 +309,7 @@ public class StartupGuideScreen extends Screen {
         skip.setX(footerLeft);
         skip.setY(footerY);
         skip.setWidth(footerButtonWidth);
-        biliLogin.setX(footerLeft + footerButtonWidth + GAP);
-        biliLogin.setY(footerY);
-        biliLogin.setWidth(footerButtonWidth);
-        done.setX(footerLeft + (footerButtonWidth + GAP) * 2);
+        done.setX(footerLeft + footerButtonWidth + GAP);
         done.setY(footerY);
         done.setWidth(footerButtonWidth);
     }

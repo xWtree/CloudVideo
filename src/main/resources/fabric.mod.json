@@ -2,14 +2,14 @@
 	"schemaVersion": 1,
 	"id": "videoplayer",
 	"version": "${version}",
-	"name": "VideoPlayer",
+	"name": "CloudVideo",
 	"description": "Player video in-game using MPV/VLC library",
 	"authors": [
 		"squi2rel",
 		"cloudfl4re"
 	],
 	"contact": {
-		"sources": "https://github.com/squi2rel/VideoPlayer"
+		"sources": "https://github.com/CloudXmc/CloudVideo"
 	},
 	"license": "AGPL-3.0-only",
 	"icon": "assets/videoplayer/icon.png",

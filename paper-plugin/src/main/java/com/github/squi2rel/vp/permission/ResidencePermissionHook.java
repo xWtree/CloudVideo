@@ -1,6 +1,5 @@
 package com.github.squi2rel.vp.permission;
 
-import com.github.squi2rel.vp.VideoPlayerMain;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -56,8 +55,7 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
         playerLookup = Bukkit::getPlayer;
         residenceLookup = residence::deepest;
         claimLookup = residence::claims;
-        flagChecker = residence::permission;
-        VideoPlayerMain.LOGGER.info("Registered {} VideoPlayer Residence flags", VideoPermissionNodes.residenceFlags().size());
+        flagChecker = ResidencePermissionHook::permission;
     }
 
     ResidencePermissionHook(
@@ -94,8 +92,8 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
             VideoPermissionContext.Position max = context.screenMax();
             return selectBounds(
                     player,
-                    new Vector3f((float) min.x(), (float) min.y(), (float) min.z()),
-                    new Vector3f((float) max.x(), (float) max.y(), (float) max.z())
+                    new Vector3f(min.x(), min.y(), min.z()),
+                    new Vector3f(max.x(), max.y(), max.z())
             );
         }
         if (context != null && context.anchor() != null) {
@@ -110,8 +108,8 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
             VideoPermissionContext.Position max = context.areaMax();
             return selectBounds(
                     player,
-                    new Vector3f((float) min.x(), (float) min.y(), (float) min.z()),
-                    new Vector3f((float) max.x(), (float) max.y(), (float) max.z())
+                    new Vector3f(min.x(), min.y(), min.z()),
+                    new Vector3f(max.x(), max.y(), max.z())
             );
         }
         return new ClaimSelection(AreaPermissionDecision.NOT_APPLICABLE, null);
@@ -144,8 +142,8 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
             VideoPermissionContext.Position max = context.screenMax();
             return coverageBounds(
                     player,
-                    new Vector3f((float) min.x(), (float) min.y(), (float) min.z()),
-                    new Vector3f((float) max.x(), (float) max.y(), (float) max.z())
+                    new Vector3f(min.x(), min.y(), min.z()),
+                    new Vector3f(max.x(), max.y(), max.z())
             );
         }
         if (context.anchor() != null) {
@@ -159,16 +157,11 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
             VideoPermissionContext.Position max = context.areaMax();
             return coverageBounds(
                     player,
-                    new Vector3f((float) min.x(), (float) min.y(), (float) min.z()),
-                    new Vector3f((float) max.x(), (float) max.y(), (float) max.z())
+                    new Vector3f(min.x(), min.y(), min.z()),
+                    new Vector3f(max.x(), max.y(), max.z())
             );
         }
         return ResidencePermissionBridge.Coverage.UNKNOWN;
-    }
-
-    @Override
-    public ResidencePermissionBridge.Coverage coverageBounds(Player player, Vector3f first, Vector3f second) {
-        return coverageBounds(player, first, second, false);
     }
 
     private AreaPermissionDecision resolveBounds(Player player, VideoPermissionAction action, Vector3f first, Vector3f second, boolean defaultAllowed) {
@@ -178,19 +171,25 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
     private ClaimSelection selectBounds(Player player, Vector3f first, Vector3f second) {
         BlockBox selection = BlockBox.selection(first, second);
         if (selection == null) return new ClaimSelection(AreaPermissionDecision.DENY, null);
-        Collection<Claim> found = claimLookup.apply(player.getWorld());
-        if (found == null) throw new IllegalStateException("Residence claim lookup returned null");
-        ArrayList<Claim> roots = new ArrayList<>();
+        World world = player.getWorld();
+        String worldName = world.getName();
+        Collection<Claim> found = claimLookup.apply(world);
+        if (found == null) throw new IllegalStateException("Residence 未返回领地列表");
+        ArrayList<ClaimIntersection> roots = new ArrayList<>();
+        ArrayList<BlockBox> rootBoxes = new ArrayList<>();
         Set<Claim> rootIdentity = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Claim residence : found) {
-            if (residence != null && residence.parent() == null && rootIdentity.add(residence)) roots.add(residence);
+            if (residence == null || residence.parent() != null || !rootIdentity.add(residence)) continue;
+            List<BlockBox> boxes = intersections(residence, selection, worldName);
+            if (!boxes.isEmpty()) {
+                roots.add(new ClaimIntersection(residence, boxes));
+                rootBoxes.addAll(boxes);
+            }
         }
-        ArrayList<BlockBox> rootBoxes = new ArrayList<>();
-        for (Claim root : roots) rootBoxes.addAll(intersections(root, selection, player.getWorld()));
         boolean wilderness = !covered(selection, rootBoxes);
         Set<Claim> deepest = Collections.newSetFromMap(new IdentityHashMap<>());
         Set<Claim> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (Claim root : roots) collectDeepest(root, selection, player.getWorld(), deepest, visited);
+        for (ClaimIntersection root : roots) collectDeepest(root, selection, worldName, deepest, visited);
         if (deepest.isEmpty()) return new ClaimSelection(wilderness ? AreaPermissionDecision.NOT_APPLICABLE : AreaPermissionDecision.DENY, null);
         if (wilderness || deepest.size() != 1) return new ClaimSelection(AreaPermissionDecision.DENY, null);
         return new ClaimSelection(null, deepest.iterator().next());
@@ -202,14 +201,17 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
         return decision(result == null ? defaultAllowed : result);
     }
 
-    private ResidencePermissionBridge.Coverage coverageBounds(Player player, Vector3f first, Vector3f second, boolean unused) {
+    @Override
+    public ResidencePermissionBridge.Coverage coverageBounds(Player player, Vector3f first, Vector3f second) {
         if (player == null || !player.isOnline()) return ResidencePermissionBridge.Coverage.UNKNOWN;
         BlockBox selection = BlockBox.selection(first, second);
         if (selection == null) return ResidencePermissionBridge.Coverage.UNKNOWN;
-        Collection<Claim> found = claimLookup.apply(player.getWorld());
-        if (found == null) throw new IllegalStateException("Residence claim lookup returned null");
+        World world = player.getWorld();
+        String worldName = world.getName();
+        Collection<Claim> found = claimLookup.apply(world);
+        if (found == null) throw new IllegalStateException("Residence 未返回领地列表");
         for (Claim residence : found) {
-            if (residence != null && !intersections(residence, selection, player.getWorld()).isEmpty()) {
+            if (residence != null && !intersections(residence, selection, worldName).isEmpty()) {
                 return ResidencePermissionBridge.Coverage.PROTECTED;
             }
         }
@@ -217,20 +219,25 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
     }
 
     private static void collectDeepest(
-            Claim residence,
+            ClaimIntersection current,
             BlockBox selection,
-            World world,
+            String worldName,
             Set<Claim> deepest,
             Set<Claim> visited
     ) {
-        if (!visited.add(residence)) throw new IllegalStateException("Residence subzone cycle detected");
-        List<BlockBox> own = intersections(residence, selection, world);
+        Claim residence = current.claim();
+        if (!visited.add(residence)) throw new IllegalStateException("Residence 子领地存在循环引用");
+        List<BlockBox> own = current.boxes();
         if (own.isEmpty()) return;
         List<Claim> children = residence.subzones();
         if (children == null) children = List.of();
         ArrayList<BlockBox> childBoxes = new ArrayList<>();
+        var matches = new ArrayList<ClaimIntersection>();
         for (Claim child : children) {
-            if (child != null) childBoxes.addAll(intersections(child, selection, world));
+            if (child == null) continue;
+            List<BlockBox> boxes = intersections(child, selection, worldName);
+            matches.add(new ClaimIntersection(child, boxes));
+            childBoxes.addAll(boxes);
         }
         for (BlockBox box : own) {
             if (!covered(box, childBoxes)) {
@@ -238,16 +245,13 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
                 break;
             }
         }
-        for (Claim child : children) {
-            if (child != null) collectDeepest(child, selection, world, deepest, visited);
-        }
+        for (ClaimIntersection match : matches) collectDeepest(match, selection, worldName, deepest, visited);
     }
 
-    private static List<BlockBox> intersections(Claim residence, BlockBox selection, World world) {
+    private static List<BlockBox> intersections(Claim residence, BlockBox selection, String worldName) {
         List<Area> areas = residence.areas();
         if (areas == null || areas.isEmpty()) return List.of();
         ArrayList<BlockBox> intersections = new ArrayList<>(areas.size());
-        String worldName = world.getName();
         for (Area area : areas) {
             if (area == null) continue;
             String areaWorld = area.worldName();
@@ -255,7 +259,7 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
             if (areaWorld != null && !areaWorld.equalsIgnoreCase(worldName)) continue;
             Vector low = area.low();
             Vector high = area.high();
-            if (low == null || high == null) throw new IllegalStateException("Residence cuboid is missing bounds");
+            if (low == null || high == null) throw new IllegalStateException("Residence 领地缺少边界坐标");
             BlockBox intersection = selection.intersection(BlockBox.cuboid(low, high));
             if (intersection != null) intersections.add(intersection);
         }
@@ -269,7 +273,7 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
             if (remaining.isEmpty()) return true;
             ArrayList<BlockBox> next = new ArrayList<>();
             for (BlockBox box : remaining) box.subtract(cover, next);
-            if (next.size() > MAX_COVERAGE_FRAGMENTS) throw new IllegalStateException("Residence coverage is too complex");
+            if (next.size() > MAX_COVERAGE_FRAGMENTS) throw new IllegalStateException("Residence 领地覆盖计算超出复杂度上限");
             remaining = next;
         }
         return remaining.isEmpty();
@@ -280,6 +284,9 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
     }
 
     private record ClaimSelection(AreaPermissionDecision decision, Claim claim) {
+    }
+
+    private record ClaimIntersection(Claim claim, List<BlockBox> boxes) {
     }
 
     private Boolean actionPermission(Claim residence, Player player, VideoPermissionAction action) {
@@ -421,7 +428,7 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
                     ResidenceReflection.virtualMethod(residenceType, "getResidenceManager", managerType),
                     plugin
             );
-            if (manager == null) throw new IllegalStateException("Residence manager is not ready");
+            if (manager == null) throw new IllegalStateException("Residence 领地管理器尚未就绪");
             Class<?> flagPermissionsType = loadClass("com.bekvon.bukkit.residence.protection.FlagPermissions", loader);
             Class<?> claimedResidenceType = loadClass("com.bekvon.bukkit.residence.protection.ClaimedResidence", loader);
             Class<?> cuboidAreaType = loadClass("com.bekvon.bukkit.residence.protection.CuboidArea", loader);
@@ -444,7 +451,7 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
             Object allFlags = ResidenceReflection.invoke(getAllPossibleFlags);
             Set<String> registeredFlags = toStringSet(allFlags);
             for (String flag : flags) {
-                if (!registeredFlags.contains(flag)) throw new IllegalStateException("Residence flag registration failed: " + flag);
+                if (!registeredFlags.contains(flag)) throw new IllegalStateException("未能注册 Residence 权限标志 " + flag);
             }
         }
 
@@ -458,7 +465,7 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
                 current = child;
             }
             if (current == null) return null;
-            throw new IllegalStateException("Residence subzone cycle detected");
+            throw new IllegalStateException("Residence 子领地存在循环引用");
         }
 
         private Collection<Claim> claims(World ignored) {
@@ -471,10 +478,6 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
                 if (claim != null) result.add(claim);
             }
             return List.copyOf(result);
-        }
-
-        private Boolean permission(Claim residence, Player player, String flag, boolean fallback) {
-            return ResidencePermissionHook.permission(residence, player, flag, fallback);
         }
 
         private static Collection<?> values(Object value) {

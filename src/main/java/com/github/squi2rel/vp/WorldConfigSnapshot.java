@@ -43,7 +43,8 @@ final class WorldConfigSnapshot {
     private static VideoArea copyArea(VideoArea source) {
         Vector3f min = source.min == null ? new Vector3f() : new Vector3f(source.min);
         Vector3f max = source.max == null ? new Vector3f() : new Vector3f(source.max);
-        VideoArea copy = new VideoArea(min, max, source.name, source.dim);
+        String title = source.displayName();
+        VideoArea copy = new VideoArea(min, max, source.name, source.dim, source.ownerId(), source.name.equals(title) ? null : title);
         copy.screens = new ArrayList<>();
         if (source.screens != null) {
             for (VideoScreen screen : source.screens) {
