@@ -8,7 +8,7 @@
   <a href="https://github.com/squi2rel/VideoPlayer/actions/workflows/build.yml"><img src="https://github.com/squi2rel/VideoPlayer/actions/workflows/build.yml/badge.svg" alt="Build"></a>
   <a href="https://www.minecraft.net/"><img src="https://img.shields.io/badge/Minecraft-1.21.11-62B47A" alt="Minecraft 1.21.11"></a>
   <a href="https://adoptium.net/"><img src="https://img.shields.io/badge/Java-21-ED8B00" alt="Java 21"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/squi2rel/VideoPlayer" alt="GPL-3.0 license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0--only-blue" alt="AGPL-3.0-only"></a>
 </p>
 
 VideoPlayer 支持 Minecraft 1.21.1 NeoForge，以及 1.21.11 和 26.2 Fabric，配套提供 Paper/Folia 服务端桥接插件。客户端负责解码与渲染，服务端负责区域、屏幕、权限、持久化和玩家间同步；多人服务器中的观看者需要安装相同兼容版本的客户端模组。
@@ -106,7 +106,11 @@ GitHub Actions 会在每次推送后使用 Java 25 执行构建，并上传这�
 
 ## 开源协议与作者
 
-本项目以 [GPL-3.0](LICENSE) 发布。
+CloudVideo 分支采用 [GNU AGPLv3（AGPL-3.0-only）](LICENSE)。上游 VideoPlayer 采用 [GPLv3](https://github.com/squi2rel/VideoPlayer/blob/main/LICENSE)。
+
+上游代码的 AGPLv3 授权已获 squi2rel 和 cloudfl4re 同意。[授权记录](https://github.com/squi2rel/VideoPlayer/issues/7)
 
 作者：squi2rel
 协作者： cloudfl4re
+
+MCNG 模块采用单独的 [MCNG 许可证声明](MCNG_LICENSE)。

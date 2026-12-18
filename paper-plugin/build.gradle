@@ -66,6 +66,10 @@ tasks.test {
 }
 
 tasks.processResources {
+    from(rootProject.file('LICENSE')) {
+        into 'META-INF'
+        rename { 'LICENSE_CloudVideo' }
+    }
     doFirst {
         java.nio.file.Files.deleteIfExists(destinationDir.toPath().resolve('assets/videoplayer/native/libmpv-windows-x64.zip'))
     }

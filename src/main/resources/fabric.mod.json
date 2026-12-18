@@ -11,7 +11,7 @@
 	"contact": {
 		"sources": "https://github.com/squi2rel/VideoPlayer"
 	},
-	"license": "GPL-3.0",
+	"license": "AGPL-3.0-only",
 	"icon": "assets/videoplayer/icon.png",
 	"environment": "*",
 	"entrypoints": {
