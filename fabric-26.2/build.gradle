@@ -83,12 +83,6 @@ dependencies {
 	implementation 'com.google.zxing:core:3.5.3'
 	include 'com.google.zxing:core:3.5.3'
 	shadowBundle 'com.google.zxing:core:3.5.3'
-	implementation project(':mcng-core')
-	implementation project(':mcng-fabric-client-26.2')
-	shadowBundle project(':mcng-core')
-	shadowBundle(project(':mcng-fabric-client-26.2')) {
-		transitive = false
-	}
 	compileOnly "maven.modrinth:modmenu:${rootProject.modmenu_26_2_version}"
 	compileOnly "maven.modrinth:vivecraft:${rootProject.vivecraft_26_2_version}"
 	compileOnly "maven.modrinth:iris:${rootProject.iris_26_2_version}"
@@ -182,9 +176,6 @@ jar {
 	from(rootProject.file('LICENSE')) {
 		rename { "${it}_${inputs.properties.archivesName}" }
 	}
-	from(rootProject.file('MCNG_LICENSE')) {
-		rename { "${it}_${inputs.properties.archivesName}" }
-	}
 }
 
 shadowJar {
@@ -194,10 +185,6 @@ shadowJar {
 	from(rootProject.file('LICENSE')) {
 		rename { "${it}_${project.base.archivesName.get()}" }
 	}
-	from(rootProject.file('MCNG_LICENSE')) {
-		rename { "${it}_${project.base.archivesName.get()}" }
-	}
-	relocate 'com.github.squi2rel.mcng', 'com.github.squi2rel.vp.shadow.mcng'
 }
 
 tasks.named('assemble') {

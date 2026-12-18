@@ -34,13 +34,9 @@ tasks.named('build') {
 	dependsOn ':fabric-26.2:build'
 	dependsOn ':paper-plugin:build'
 	dependsOn ':paper-plugin-26.2:build'
-	dependsOn ':mcng-core:build'
-	dependsOn ':mcng-fabric-client:build'
-	dependsOn ':mcng-fabric-client-26.2:build'
 	dependsOn ':neoforge-1.21.1:build'
 	dependsOn ':fabric-26.3:build'
 	dependsOn ':paper-plugin-26.3:build'
-	dependsOn ':mcng-fabric-client-26.3:build'
 }
 
 def releaseVersion = project.version.toString()
@@ -61,7 +57,6 @@ def releaseArtifacts = [
 			'com/github/squi2rel/vp/network/VideoPayload.class',
 			'com/github/squi2rel/vp/network/VideoProtocol.class',
 			'com/github/squi2rel/vp/render/ExternalTextureRegistry.class',
-			'com/github/squi2rel/vp/shadow/mcng/core/GraphExecutor.class',
 			'org/brotli/dec/BrotliInputStream.class',
 			'com/google/zxing/qrcode/QRCodeWriter.class'
 		]

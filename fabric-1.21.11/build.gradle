@@ -62,10 +62,6 @@ dependencies {
 	include 'org.brotli:dec:0.1.2'
 	implementation 'com.google.zxing:core:3.5.3'
 	include 'com.google.zxing:core:3.5.3'
-	implementation project(':mcng-core')
-	implementation project(path: ':mcng-fabric-client', configuration: 'namedElements')
-	shadowBundle project(':mcng-core')
-	shadowBundle project(path: ':mcng-fabric-client', configuration: 'namedElements')
 	modCompileOnly "maven.modrinth:modmenu:${rootProject.modmenu_version}"
 	modApi 'maven.modrinth:vivecraft:1.21.11-1.3.9-fabric'
 	runtimeOnly 'com.electronwill.night-config:core:3.6.6'
@@ -113,9 +109,6 @@ jar {
 	from(rootProject.file('LICENSE')) {
 		rename { "${it}_${inputs.properties.archivesName}" }
 	}
-	from(rootProject.file('MCNG_LICENSE')) {
-		rename { "${it}_${inputs.properties.archivesName}" }
-	}
 }
 
 shadowJar {
@@ -125,10 +118,6 @@ shadowJar {
 	from(rootProject.file('LICENSE')) {
 		rename { "${it}_${project.base.archivesName.get()}" }
 	}
-	from(rootProject.file('MCNG_LICENSE')) {
-		rename { "${it}_${project.base.archivesName.get()}" }
-	}
-	relocate 'com.github.squi2rel.mcng', 'com.github.squi2rel.vp.shadow.mcng'
 }
 
 remapJar {
