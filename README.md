@@ -14,6 +14,7 @@
   <a href="https://github.com/xWtree/CloudVideo/releases"><strong>下载发行版</strong></a> ·
   <a href="#快速安装">快速安装</a> ·
   <a href="#界面预览">界面预览</a> ·
+  <a href="#音乐屏幕与光影">音乐屏幕与光影</a> ·
   <a href="#服务端管理">服务端管理</a> ·
   <a href="#服务端带宽实测">带宽实测</a>
 </p>
@@ -22,6 +23,10 @@
 </p>
 
 ![CloudVideo 播放队列，左侧按观影区列出屏幕，右侧显示当前视频和待播列表](docs/images/playback-queue.png)
+
+| 一起看视频 | 一起听音乐 | 搭建观影区 |
+| --- | --- | --- |
+| 浏览 B 站、选分集、排队播放 | 搜索网易云和酷狗，在世界屏幕看滚动歌词 | 自定义屏幕形状、画面比例和点播权限 |
 
 ## 快速安装
 
@@ -51,6 +56,25 @@ Minecraft **26.3** 使用 **Java 25**。多人服务器使用兼容的客户端�
 <summary>查看播放依赖设置</summary>
 
 ![播放与依赖设置，可切换 MPV 和 VLC、自动修复依赖并隐藏视频 Boss 条](docs/images/playback-settings.png)
+
+</details>
+
+## 音乐屏幕与光影
+
+播放音乐时，世界屏幕左侧展示专辑封面和旋转黑胶，右侧滚动歌词，底部显示播放进度。纯音乐会显示动态波形，渐变色取自封面。
+
+| 屏幕设置 | 实际效果 |
+| --- | --- |
+| **自动比例** | 面板按原比例居中缩放。正方形、超宽屏和竖屏都能显示完整的封面、歌词和进度条。 |
+| **拉伸** | 画面铺满屏幕。比例差异越大，唱片和文字的形变越明显。 |
+
+> [!TIP]
+> Fabric 26.3 的 **2.0.56** 修复了开启 Iris 光影时歌名、歌词和时间可能消失的问题。已在 Iris 1.11.7、Sodium 0.9.2 与 Complementary Unbound r5.6.1 + Euphoria Patches 1.7.7 下实测。
+
+<details>
+<summary>查看不同屏幕比例的游戏实拍</summary>
+
+![音乐屏幕比例对照。依次展示自动比例的 1:1、21:9、9:16，以及拉伸模式的 9:16](docs/images/music-screen-ratios.jpg)
 
 </details>
 
