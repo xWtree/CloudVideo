@@ -64,10 +64,11 @@ public class Verify {
     public static void main(String[] args)throws Exception{
         String version=java.nio.file.Files.readAllLines(java.nio.file.Path.of("gradle.properties")).stream()
             .filter(line->line.startsWith("mod_version=")).findFirst().orElseThrow().split("=")[1];
+        String output=System.getenv().getOrDefault("CLOUDVIDEO_OUTPUT","build/compat");
         for(int i=0;i<args.length;i+=3){
             context=args[i];
             String loader=args[i+1];
-            String file="build/compat/CloudVideo-"+loader+"-"+context+"-"+version+".jar";
+            String file=output+"/CloudVideo-"+loader+"-"+context+"-"+version+".jar";
             try(var game=new JarFile(args[i+2]);var jar=new JarFile(file)){
                 String mc=context;
                 String json=text(jar,"videoplayer.client.mixins.json");
@@ -79,13 +80,23 @@ public class Verify {
                     cls(jar,"com/github/squi2rel/vp/"+loader+"Entry");
                     if(loader.equals("Forge"))check("videoplayer.client.mixins.json".equals(jar.getManifest().getMainAttributes().getValue("MixinConfigs")),"manifest");
                 }
+                if(!mc.startsWith("26.4")&&!mc.equals("26.3")){
+                    cls(jar,"com/github/squi2rel/vp/video/MusicScreenOverlay");
+                    for(var asset:List.of("font/noto-sans-sc.ttf","font/cloudvideo-ui-semibold.ttf","textures/world/record.png","textures/world/record-lyrics.png","shaders/core/music_screen.fsh","shaders/core/glyph.fsh")){
+                        check(jar.getJarEntry("assets/cloudvideo/"+asset)!=null,asset);
+                    }
+                    for(var shader:jar.stream().filter(e->e.getName().startsWith("assets/cloudvideo/shaders/")&&e.getName().endsWith(".fsh")).toList()){
+                        String source=text(jar,shader.getName());
+                        check(!source.contains("#include")&&!source.contains("uniform DynamicTransforms"),shader.getName());
+                    }
+                }
                 var client=read(jar,"com/github/squi2rel/vp/VideoPlayerClient.class");
                 check(client[7]==(mc.startsWith("1.")?65:69),"bytecode");
                 check(jar.stream().noneMatch(e->e.getName().startsWith("net/minecraft/")),"game included");
                 cls(jar,"com/github/squi2rel/vp/network/VideoProtocol");
             }
         }
-        for(String api:List.of("1.21.11","26.4.1"))try(var jar=new JarFile("build/compat/CloudVideo-Server-"+(api.equals("26.4.1")?api+"-":"")+version+".jar")){
+        for(String api:List.of("1.21.11","26.4.1"))try(var jar=new JarFile(output+"/CloudVideo-Server-"+(api.equals("26.4.1")?api+"-":"")+version+".jar")){
             context="Server "+api;
             check(read(jar,"com/github/squi2rel/vp/VideoPlayerPaperPlugin.class")[7]==(api.equals("26.4.1")?69:65),"plugin bytecode");
             String yaml=text(jar,"plugin.yml");

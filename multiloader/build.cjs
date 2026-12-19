@@ -7,7 +7,7 @@ const targets=['1.21.11','26.1','26.1.1','26.1.2','26.2','26.3','26.4','26.4.1']
 const mkdir=p=>fs.mkdirSync(p,{recursive:true})
 const write=(p,data)=>{mkdir(path.dirname(p));fs.writeFileSync(p,data)}
 const run=(name,args,cwd='.')=>cp.execFileSync(path.resolve(jdk,'bin',name+(process.platform==='win32'?'.exe':'')),args,{cwd,stdio:'inherit'})
-const output='build/compat'
+const output=process.env.CLOUDVIDEO_OUTPUT || 'build/compat'
 mkdir(output)
 function compile(out,release,libs,files) {
  const args=['--release',String(release),'-proc:none','-encoding','UTF-8','-d',out,'-cp',libs.join(path.delimiter),...files]
@@ -29,7 +29,11 @@ function client(mc) {
  const classes=dir+'/classes'
  if(mc==='26.3')libs.push('work/iris.jar')
  compile(classes,release,libs,sources)
- const mixins=JSON.parse(fs.readFileSync((layer||'')+'src/client/resources/videoplayer.client.mixins.json'))
+ const backport=old||mc.startsWith('26.1')||mc==='26.2'
+ const mixinBase=backport?(old?'':'fabric-26.2/'):layer
+ const mixins=JSON.parse(fs.readFileSync(mixinBase+'src/client/resources/videoplayer.client.mixins.json'))
+ if(backport)mixins.client.push('MusicGlyphStitcherMixin','MusicGlyphUploadMixin','GuiTextPipelineAccessor','CloudVideoGuiGlyphMixin')
+ if(backport&&!old)mixins.client.push('KeyboardHandlerMixin')
  mixins.client=mixins.client.filter(n=>fs.existsSync(classes+'/'+base+'mixin/client/'+n+'.class'))
  mixins.client.push('ClientLifecycleMixin','ConnectionMixin','IncomingMixin','PayloadCodecMixin','KeyAccess','WorldSubmissionMixin','HudMixin','RenderTypeAccess')
  if(!mc.startsWith('26.4'))mixins.client.push('PipelineAccess')
@@ -40,13 +44,24 @@ function client(mc) {
  copy('src/main/resources/assets',classes+'/assets')
  copy('src/client/resources',classes)
  if(layer)copy(layer+'src/client/resources',classes)
+ if(backport){
+  // 旧版使用 Mojang 预处理器和按名称链接的顶点输出。
+  const shaders=classes+'/assets/cloudvideo/shaders/core'
+  for(const file of fs.readdirSync(shaders).filter(f=>f.endsWith('.fsh'))){
+   const code=fs.readFileSync(shaders+'/'+file,'utf8').replaceAll('#include <minecraft:', '#moj_import <minecraft:')
+     .replace(/layout\(std140\)\s*uniform\s+DynamicTransforms\s*\{[^}]*\};/g,'#moj_import <minecraft:dynamictransforms.glsl>')
+     .replace(/^#extension GL_ARB_separate_shader_objects : require.*$/gm,'')
+     .replace(/layout\(location = \d+\) (in|out) /g,'$1 ')
+   write(shaders+'/'+file,code)
+  }
+ }
  write(classes+'/'+config,JSON.stringify(mixins,null,2))
  copy('LICENSE',classes+'/META-INF/LICENSE_CloudVideo')
  for(let [jar,folder] of [['core','com/google/zxing'],['dec','org/brotli']]){
   run('jar',['xf',path.resolve('work/'+jar+'.jar'),folder],classes)
  }
  for(let loader of ['Fabric','Forge','NeoForge']){
-  if(loader==='Fabric' && ['1.21.11','26.2','26.3'].includes(mc))continue
+  if(loader==='Fabric' && mc==='26.3')continue
   const meta=dir+'/'+loader
   const file=output+'/CloudVideo-'+loader+'-'+mc+'-'+version+'.jar'
   let manifest
@@ -59,6 +74,7 @@ function client(mc) {
    fabric.version=version
    fabric.mixins=[config]
    fabric.depends={fabricloader:'>=0.17.3',minecraft:'='+mc,java:'>='+release}
+   if(backport)fabric.depends['fabric-api']='*'
    write(meta+'/fabric.mod.json',JSON.stringify(fabric,null,2))
   }else{
    const neo=loader==='NeoForge'

@@ -30,6 +30,8 @@
 
 ## 下载与安装
 
+**2.0.56 同版本更新** · 1.21.11、26.1、26.1.1、26.1.2 和 26.2 的 Fabric、Forge、NeoForge 客户端已移植 26.3 的音乐屏幕，包含唱片动画、歌词、歌名、歌手、进度和字体。已下载旧包的玩家请重新下载对应文件并替换旧包。
+
 在 [CloudVideo 2.0.56 发行版](https://github.com/xWtree/CloudVideo/releases/tag/v2.0.56) 中，按 Minecraft 版本找到对应行，再点击加载器名称下载客户端。每位观看者都要安装客户端模组。1.21.11 使用 Java 21，26.x 使用 Java 25。
 
 | Minecraft | Fabric 客户端 | Forge 客户端 | NeoForge 客户端 | 服务端插件 |
@@ -43,11 +45,11 @@
 | 26.4 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Fabric-26.4-2.0.56.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.4-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.4-2.0.56.jar) | [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
 | 26.4.1 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Fabric-26.4.1-2.0.56.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.4.1-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.4.1-2.0.56.jar) | [26.4.1 专用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-26.4.1-2.0.56.jar) |
 
-- **客户端** 将与加载器匹配的一个 JAR 放入 `mods/`。Fabric 1.21.11、26.2 和 26.3 需要另装对应游戏版本的 Fabric API。Fabric 1.21.11 和 26.2 客户端由本仓库 v2.0.56 标签下的原有模块构建。Fabric 26.3 详见[快速安装](#快速安装)。
+- **客户端** 将与加载器匹配的一个 JAR 放入 `mods/`。Fabric 1.21.11 至 26.3 需另装匹配游戏版本的 Fabric API。Fabric 26.3 详见[快速安装](#快速安装)。
 - **多人服务器** 将一个插件 JAR 放入 `plugins/`。26.3 的 Paper / Folia 服务器可继续使用原版，Bukkit 兼容核心选通用包。26.4.1 使用专用包。首次启动需要联网下载依赖。
-- **文件校验** [SHA256SUMS.txt](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/SHA256SUMS.txt) 包含 21 个补充客户端和 2 个补充插件的校验值。该清单不含原有模块构建的 Fabric 1.21.11、26.2、26.3 和 Paper 26.3 文件。
+- **文件校验** [SHA256SUMS.txt](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/SHA256SUMS.txt) 覆盖发行页全部 27 个 JAR。文件名和模组版本保持不变，请按校验值确认下载到新版。
 
-**实测范围** · Fabric 26.4.1 与 Paper 26.4.1 已完成本机进服和握手，通用插件已在 Paper 1.21.11 启动。Forge、NeoForge、独立 Bukkit 核心和 Folia 26.4.1 尚未完成实机验证。补充包的播放、光影及多人同步效果待测。[查看兼容性和测试记录](docs/compatibility.md)
+**实测范围** · 上述五个 Fabric 版本已在游戏中验证中文测试歌词切换和绘制指令生成。Fabric 26.4.1 与 Paper 26.4.1 已完成本机进服和握手，通用插件已在 Paper 1.21.11 启动。Forge、NeoForge、独立 Bukkit 核心和 Folia 26.4.1 尚未完成实机验证。补充包的播放、光影及多人同步效果待测。[查看兼容性和测试记录](docs/compatibility.md)
 
 ## 快速安装
 
@@ -144,7 +146,7 @@
 
 ### 多加载器补充包
 
-补充包的源码见 [multiloader](multiloader/)。构建时使用包含该目录的主分支或[适配提交](https://github.com/xWtree/CloudVideo/tree/67525cf6419d9f5ddd75da931500a8fa14f9ff29)，原 v2.0.56 标签早于这次提交。
+补充包的源码见 [multiloader](multiloader/)。请使用主分支构建音乐屏幕移植版。原 v2.0.56 标签早于多加载器适配与此次资源更新。
 
 在仓库根目录使用 Node.js 24、PowerShell 和 JDK 25，先将 `JAVA_HOME` 指向 JDK 25。构建依赖使用本机缓存，路径和版本见[构建说明](docs/compatibility.md#构建与复核)。
 

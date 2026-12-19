@@ -1,16 +1,17 @@
-// 从已有的三个客户端源码集选取对应实现，只替换加载器绑定。
+// 按游戏版本选择平台实现，所有组合共用 26.3 的音乐屏幕和界面。
 const fs=require('node:fs'), path=require('node:path')
 const version=fs.readFileSync('gradle.properties','utf8').match(/^mod_version=(.+)$/m)[1].trim()
 const base='com/github/squi2rel/vp/'
 function generate(mc,dir) {
  const legacy=mc==='1.21.11', modern=mc==='26.3'||mc.startsWith('26.4')
- const layer=legacy?'':modern?'fabric-26.3/':'fabric-26.2/'
+ const layer='fabric-26.3/'
  const sources=new Map()
- for(const root of new Set(['src/main/java','src/client/java',layer+'src/main/java',layer+'src/client/java','multiloader/java',legacy?'multiloader/legacy':'multiloader/current',mc.startsWith('26.4')?'multiloader/26.4':'multiloader/java'])){
+ for(const root of new Set(['src/main/java','src/client/java',...(!legacy&&!modern?['fabric-26.2/src/main/java','fabric-26.2/src/client/java']:[]),layer+'src/main/java',layer+'src/client/java','multiloader/java',legacy?'multiloader/legacy':'multiloader/current',mc.startsWith('26.4')?'multiloader/26.4':'multiloader/java'])){
   for(let file of fs.readdirSync(root,{recursive:true})){
    file=file.replaceAll('\\','/')
    if(!file.endsWith('.java'))continue
-   if(!legacy&&root==='src/client/java'&&/\/(StartupGuideScreen|VideoManagementScreen|VideoCreationScreen|IdlePlayListScreen|YouTubeAuthScreen)\.java$/.test(file)&&modern)continue
+   if(root==='src/client/java'&&/\/(StartupGuideScreen|VideoManagementScreen|VideoCreationScreen|IdlePlayListScreen|YouTubeAuthScreen)\.java$/.test(file))continue
+   if(!modern&&root.startsWith(layer)&&!require('./backport.cjs').include(file,legacy))continue
    if(mc==='26.3' && file.endsWith('/IrisCompat.java')){sources.set(file,root+'/'+file);continue}
    if(/\/(VideoPlayerModMenu|IrisCompat|VivecraftImpl)\.java$/.test(file))continue
    sources.set(file,root+'/'+file)
@@ -52,13 +53,13 @@ function generate(mc,dir) {
      .replaceAll('RenderType.create(', 'com.github.squi2rel.vp.mixin.client.RenderTypeAccess.cloudvideo$create(')
      .replaceAll('context.scissorStack.peek()', '((com.github.squi2rel.vp.mixin.client.ClipAccess)(Object)context).cloudvideo$clip()')
   if(legacy)a=a.replace('player.sendSystemMessage(message);','player.displayClientMessage(message, false);')
-  if(!modern)a=a.replaceAll('com.mojang.renderpearl.api.pipeline.RenderPipeline','com.mojang.blaze3d.pipeline.RenderPipeline')
+  if(!modern)a=require('./backport.cjs').adapt(file,a,mc)
   if(!legacy)a=a.replace(/    @Accessor\("DEBUG_FILLED_SNIPPET"\).*?\n/,'')
   if(!mc.startsWith('26.4'))a=a.replaceAll('RenderPipelines.register(', 'com.github.squi2rel.vp.mixin.client.PipelineAccess.cloudvideo$register(')
     .replaceAll('RenderPipelines.GUI_TEXTURED_SNIPPET','com.github.squi2rel.vp.mixin.client.PipelineAccess.cloudvideo$gui()')
     .replaceAll('RenderPipelines.DEBUG_FILLED_SNIPPET','com.github.squi2rel.vp.mixin.client.PipelineAccess.cloudvideo$debug()')
-  if(mc.startsWith('26.1')){
-   if(file.endsWith('/GlDeviceAccessor.java'))continue
+  if(mc.startsWith('26.1')||legacy){
+   if(!legacy&&file.endsWith('/GlDeviceAccessor.java'))continue
    // 26.1.x 的主渲染目标仍由 Minecraft 持有。
    a=a.replace('@Mixin(GameRenderer.class)\npublic interface GameRendererTargetAccessor','@Mixin(net.minecraft.client.Minecraft.class)\npublic interface GameRendererTargetAccessor')
       .replace('(GameRendererTargetAccessor) client.gameRenderer','(GameRendererTargetAccessor) (Object) client')

@@ -16,8 +16,7 @@ abstract class WorldSubmissionMixin {
     @Inject(method = "submitEntities", at = @At("TAIL"))
     private void cloudvideo$submit(PoseStack stack, LevelRenderState state, SubmitNodeCollector collector, CallbackInfo ci) {
         VideoPlayerClient.update();
-        var ctx = new ClientHooks.WorldRenderContext(stack, Minecraft.getInstance().renderBuffers().bufferSource());
-        ScreenRenderer.render(ctx);
-        com.github.squi2rel.vp.creation.SelectionPreviewRenderer.renderWorld(ctx);
+        ScreenRenderer.extract(new ClientHooks.LevelExtractionContext(Minecraft.getInstance().gameRenderer.getMainCamera()));
+        ScreenRenderer.submit(new ClientHooks.LevelRenderContext(collector));
     }
 }
