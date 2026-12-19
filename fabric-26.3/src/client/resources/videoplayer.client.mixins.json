@@ -14,6 +14,8 @@
     "GuiTextPipelineAccessor",
     "KeyboardHandlerMixin",
     "MinecraftClientMixin",
+    "MusicGlyphStitcherMixin",
+    "MusicGlyphUploadMixin",
     "VoxyThreadUtilsMixin",
     "WindowMixin",
     "WorldRendererMixin"

@@ -135,19 +135,21 @@ public final class ClientDanmakuRenderer {
         if (lines.isEmpty()) return;
         var batch = new WorldTextBatch();
         boolean smoothGlyphs = ScreenRenderer.useMusicShaders();
+        // 歌词顶点已有屏幕深度偏移。Iris 1.11.7 只覆盖普通与透视灰度文字管线。
+        var musicTextMode = smoothGlyphs ? Font.DisplayMode.POLYGON_OFFSET : Font.DisplayMode.NORMAL;
         for (var line : lines) {
             var matrix = new Matrix4f().translation(line.x(), line.y(), 0).scale(line.scale(), line.scale(), 1);
             if (line.glow()) {
                 var shadow = cameraFacingOffset(geometry, BASE_SUBTITLE_SURFACE_GAP - .0008f);
                 int tint = 0x26000000 | (line.color() & 0xFFFFFF);
                 var halo = new Matrix4f(matrix).translate(.45f, .38f, 0);
-                line.text().visit(new MappedGlyphDrawer(batch, context, target, shadow, halo, Font.DisplayMode.POLYGON_OFFSET,
+                line.text().visit(new MappedGlyphDrawer(batch, context, target, shadow, halo, musicTextMode,
                         tint, tint, line.x(), line.width(), smoothGlyphs));
                 halo = new Matrix4f(matrix).translate(-.4f, -.35f, 0);
-                line.text().visit(new MappedGlyphDrawer(batch, context, target, shadow, halo, Font.DisplayMode.POLYGON_OFFSET,
+                line.text().visit(new MappedGlyphDrawer(batch, context, target, shadow, halo, musicTextMode,
                         tint, tint, line.x(), line.width(), smoothGlyphs));
             }
-            line.text().visit(new MappedGlyphDrawer(batch, context, target, normal, matrix, Font.DisplayMode.POLYGON_OFFSET,
+            line.text().visit(new MappedGlyphDrawer(batch, context, target, normal, matrix, musicTextMode,
                     line.color(), line.endColor(), line.x(), line.width(), smoothGlyphs));
         }
         batch.submit(consumers);

@@ -1,5 +1,6 @@
 package com.github.squi2rel.vp.video;
 
+import com.github.squi2rel.vp.ScreenRenderer;
 import com.github.squi2rel.vp.creation.CloudVideoCovers;
 import com.github.squi2rel.vp.creation.CoverPalette;
 import com.github.squi2rel.vp.danmaku.ClientDanmakuRenderer;
@@ -27,6 +28,8 @@ final class MusicScreenOverlay {
     static final Identifier BACKGROUND = Identifier.fromNamespaceAndPath("cloudvideo", "textures/world/record-lyrics.png");
     private static final FontDescription.Resource REGULAR = font("ui");
     private static final FontDescription.Resource SEMIBOLD = font("ui_semibold");
+    private static final FontDescription.Resource IRIS_REGULAR = font("music_iris_regular");
+    private static final FontDescription.Resource IRIS_SEMIBOLD = font("music_iris_semibold");
     private static final int LYRICS_X = 178;
     private static final float CENTER = 120;
     private static final float SPACING = 20.35f;
@@ -41,6 +44,7 @@ final class MusicScreenOverlay {
 
     private final CloudVideoCovers covers = new CloudVideoCovers(640);
     private final LinkedHashMap<TextKey, List<PreparedLine>> textLayouts = new LinkedHashMap<>(MAX_LAYOUTS, 0.75f, true);
+    private boolean useRgbaGlyphs;
     private Call<Page> details;
     private CompletableFuture<List<MusicLyrics.Line>> lyricRequest;
     private List<MusicLyrics.Line> lyrics = List.of();
@@ -91,6 +95,11 @@ final class MusicScreenOverlay {
     }
 
     void draw(WorldRenderBatch consumers, ClientVideoScreen target, long progress, long duration) {
+        boolean rgbaGlyphs = !ScreenRenderer.useMusicShaders();
+        if (useRgbaGlyphs != rgbaGlyphs) {
+            useRgbaGlyphs = rgbaGlyphs;
+            textLayouts.clear();
+        }
         Identifier art = covers.texture(cover);
         var palette = palette(art != null ? cover : coverFallback);
         if (art == null) art = covers.texture(coverFallback);
@@ -183,7 +192,7 @@ final class MusicScreenOverlay {
 
     private void addPrepared(List<MusicText> items, TextKey key, float x, float y, float scale, int color, int endColor) {
         if (key.text().isBlank()) return;
-        var lines = textLayouts.computeIfAbsent(key, MusicScreenOverlay::prepare);
+        var lines = textLayouts.computeIfAbsent(key, this::prepare);
         if (textLayouts.size() > MAX_LAYOUTS) textLayouts.pollFirstEntry();
         // 双行歌词收在同一行距内，避免换行时遮住相邻歌词。
         if (lines.size() > 1) scale = Math.min(scale, .58f);
@@ -196,9 +205,11 @@ final class MusicScreenOverlay {
         }
     }
 
-    private static List<PreparedLine> prepare(TextKey key) {
+    private List<PreparedLine> prepare(TextKey key) {
         var font = Minecraft.getInstance().font;
-        var style = Style.EMPTY.withFont(key.emphasized() ? SEMIBOLD : REGULAR);
+        var regular = useRgbaGlyphs ? IRIS_REGULAR : REGULAR;
+        var semibold = useRgbaGlyphs ? IRIS_SEMIBOLD : SEMIBOLD;
+        var style = Style.EMPTY.withFont(key.emphasized() ? semibold : regular);
         var content = Component.literal(key.text()).withStyle(style);
         int width = key.width();
         var wrapped = font.splitIgnoringLanguage(content, width);
