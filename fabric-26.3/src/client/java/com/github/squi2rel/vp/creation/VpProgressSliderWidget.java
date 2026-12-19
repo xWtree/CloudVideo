@@ -129,7 +129,7 @@ class VpProgressSliderWidget extends AbstractSliderButton {
         int fill = VpUiRenderer.darken(theme.nodeBodyColor(), active ? 0.04f : 0.12f);
         int border = isHovered() || isFocused() ? VpUiRenderer.blend(theme.panelBorderColor(), theme.accentColor(), 0.48f) : theme.panelBorderColor();
         if (!active) border = VpUiRenderer.blend(border, theme.canvasBackgroundColor(), 0.45f);
-        VpUiRenderer.drawBox(context, getX(), getY(), getWidth(), getHeight(), fill, border);
+        CloudVideoSkin.field(context, getX(), getY(), getWidth(), getHeight(), fill, border);
 
         int trackX = getX() + 6;
         int trackY = getY() + getHeight() - 6;
@@ -175,7 +175,7 @@ class VpProgressSliderWidget extends AbstractSliderButton {
             return;
         }
         String totalText = trimText(textRenderer, formatDuration(state.total, state.total), getWidth() - 8);
-        int totalX = getX() + getWidth() - 4 - textRenderer.width(totalText);
+        int totalX = getX() + getWidth() - 4 - textRenderer.width(CloudVideoSkin.text(Component.literal(totalText)));
         drawText(context, textRenderer, totalText, totalX, textColor);
         if (!state.seekable) return;
 
@@ -187,11 +187,8 @@ class VpProgressSliderWidget extends AbstractSliderButton {
 
     private void drawText(GuiGraphicsExtractor context, Font textRenderer, String text, int x, int color) {
         if (text == null || text.isEmpty()) return;
-        if (theme.textShadow()) {
-            context.text(textRenderer, text, x, getY() + 2, color);
-            return;
-        }
-        context.text(textRenderer, text, x, getY() + 2, color, false);
+        context.text(textRenderer, CloudVideoSkin.text(Component.literal(text)), x,
+                getY() + (getHeight() - 7) / 2, color, theme.textShadow());
     }
 
     private static String trimText(Font textRenderer, String text, int maxWidth) {

@@ -1,41 +1,44 @@
-# CloudVideo 服务端配置。首次启动自动生成，修改后重启服务端生效。
-# 观影区与屏幕保存在各世界的 videoplayer.json 中。
-# bStats 只采集服务端基础统计。可在 plugins/bStats/config.yml 将 enabled 设为 false。
-# Residence 为可选前置。检测到领地插件时会自动接入并注册权限标志。
-# 观影区中的领地权限仍按实际坐标、领地配置和 Bukkit 权限判断。
+# CloudVideo 服务端配置
+# 首次启动插件时自动生成此文件。保存修改后重启服务端生效。
+# 观影区和屏幕数据保存在各世界的 videoplayer.json 中。
+# bStats 用于采集基础运行统计。可在 plugins/bStats/config.yml 中将 enabled 改为 false。
+# 检测到 Residence 领地插件时自动接入。观影区权限结合屏幕位置、领地旗帜和 Bukkit 权限判断。
 
-# GitHub Releases 版本检查。
+# 正式版更新提醒
 updates:
-  # true 在启动后和约每 6 小时检查正式版，false 关闭。发现新版本时仅在控制台提示。
+  # true：启动后检查 GitHub 上的正式版，随后约每 6 小时检查一次。
+  # false：关闭检查。有新版本时仅在服务端控制台提示。
   enabled: true
 
-# 服务端播放与依赖下载。
+# 媒体解析后端和运行库
 native:
-  # 播放后端。允许 mpv、vlc。留空时使用 mpv。
+  # 可选 mpv 或 vlc。留空默认使用 mpv。
   backend: ""
-  # 操作系统。允许 windows、macos、linux、android。留空时自动识别。
+  # 可选 windows、macos、linux、android。留空时自动识别当前系统。
   os: ""
-  # CPU 架构。留空时自动识别。手动填写时请同时确认操作系统与后端。
-  # Windows 支持 x86、x64、arm64。macOS 支持 x64、arm64。
-  # Linux 的 mpv 支持 x86、x64、arm32、arm64，VLC 支持 x64、arm64。
-  # Android 仅支持 VLC，架构为 arm64-v8a。
+  # 留空时自动识别处理器架构。手动填写时需与操作系统和播放后端匹配。
+  # Windows 可用 x86、x64、arm64，macOS 可用 x64、arm64。
+  # Linux 上 mpv 支持 x86、x64、arm32、arm64，VLC 支持 x64、arm64。
+  # Android 仅支持 VLC，架构填写 arm64-v8a。
   arch: ""
-  # 运行库下载和媒体请求代理。留空时直连，或填写 http(s)://主机:端口。
+  # 运行库下载和媒体请求使用的代理。留空时直连。
+  # 需经过代理时，填写完整的 HTTP 或 HTTPS 地址，例如 http://127.0.0.1:7890。
   download-proxy: ""
-  # yt-dlp 可执行文件路径。留空时使用托管版本、系统 PATH 或自动下载。
+  # yt-dlp 可执行文件路径。留空时自动查找托管版本或系统 PATH，缺少文件时自动下载。
   mpv-ytdl-path: ""
 
-# YouTube 解析配置。
+# YouTube 服务端解析
 youtube:
-  # Netscape 格式的 Cookie 文件路径。留空时不指定文件。
+  # 认证文件路径，文件须使用 Netscape Cookie 格式。留空表示不指定文件。
+  # 同时配置认证文件和浏览器时，优先使用认证文件。
   cookies-file: ""
-  # yt-dlp 支持的浏览器 Cookie 来源。留空时禁用浏览器 Cookie。
+  # yt-dlp 支持的浏览器及配置名称，例如 chrome:Default。留空表示不从浏览器读取。
   cookies-from-browser: ""
 
-# 哔哩哔哩服务端解析配置。
+# 哔哩哔哩服务端解析
 bilibili:
-  # 可选的服务端 Cookie。留空时使用访客请求。
-  # 填写单行 Cookie 值，如 SESSDATA=值; bili_jct=值，不含 Cookie: 前缀。
-  # 最多 16384 个 ASCII 可打印字符。无效值会被禁用，原文不会写入日志或发给客户端。
-  # B 站解析沿用 native.download-proxy。
+  # 留空使用游客身份。需要登录时，填写单行 Cookie 内容，例如 SESSDATA=值; bili_jct=值。
+  # 只填写字段值，省略 Cookie 请求头名称。最多允许 16384 个 ASCII 可打印字符。
+  # 无效值会被忽略，认证内容不会出现在日志中，也不会发送给客户端。
+  # 解析请求沿用 native.download-proxy 中配置的代理。
   cookie: ""

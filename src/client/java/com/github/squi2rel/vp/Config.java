@@ -5,6 +5,7 @@ import com.github.squi2rel.vp.provider.youtube.YouTubeQuality;
 import com.github.squi2rel.vp.video.AudioChannelMode;
 
 public class Config {
+    public boolean hideVideoBossBar;
     public int volume = 100;
     public int brightness = 100;
     public boolean alwaysConnected = false;

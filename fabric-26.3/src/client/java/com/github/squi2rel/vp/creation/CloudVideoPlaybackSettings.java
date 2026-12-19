@@ -33,6 +33,9 @@ final class CloudVideoPlaybackSettings {
     private static final int DETAILS_Y = 246;
     private static final int TOOL_Y = 494;
     private static final int TOOL_HEIGHT = 112;
+    private static final int HUD_Y = TOOL_Y + TOOL_HEIGHT + 12;
+    private static final int HUD_HEIGHT = 50;
+    private static final int HUD_BUTTON_WIDTH = 120;
     private static final int PROXY_Y = DETAILS_Y + 177;
     private static final int PROXY_INSET = 219;
     private static final int BOTTOM = 638;
@@ -51,6 +54,7 @@ final class CloudVideoPlaybackSettings {
     private static final int BACKEND_GAP = 18;
     private static final int CHOICE_GAP = 8;
     private static final int CHANNEL_WIDTH = 138;
+    private final CloudVideoDanmakuSettings danmaku = new CloudVideoDanmakuSettings();
     private final List<CloudVideoButton> downloadControls = new ArrayList<>();
     private final List<CloudVideoButton> audioControls = new ArrayList<>(AUDIO_ROWS);
     private final Map<String, Integer> sourceIndexes = new HashMap<>();
@@ -72,15 +76,20 @@ final class CloudVideoPlaybackSettings {
     void layoutNavigation(CloudVideoScreen menu, int x, int width) {
         addPageButton(menu, x, 197, width, Page.PLAYBACK, Icon.SETTINGS);
         addPageButton(menu, x, 232, width, Page.AUDIO, Icon.MUSIC);
+        addPageButton(menu, x, 267, width, Page.DANMAKU, Icon.SETTINGS);
     }
 
     private void addPageButton(CloudVideoScreen menu, int x, int y, int width, Page target, Icon icon) {
         menu.button(x, y, width, 30, target.title(), false, page == target, () -> {
             if (page == target) return;
-            flush();
-            page = target;
-            menu.layout();
+            show(menu, target);
         }).leadingIcon(icon);
+    }
+
+    private void show(CloudVideoScreen menu, Page target) {
+        flush();
+        page = target;
+        menu.layout();
     }
 
     void layout(CloudVideoScreen menu, int x, int width) {
@@ -90,8 +99,11 @@ final class CloudVideoPlaybackSettings {
         ytDlpField = null;
         previousEffect = null;
         nextEffect = null;
-        if (page == Page.PLAYBACK) layoutPlayback(menu, x, width);
-        else layoutAudio(menu, x, width);
+        switch (page) {
+            case PLAYBACK -> layoutPlayback(menu, x, width);
+            case AUDIO -> layoutAudio(menu, x, width);
+            case DANMAKU -> danmaku.layout(menu, x, width);
+        }
         updateControls();
     }
 
@@ -148,6 +160,14 @@ final class CloudVideoPlaybackSettings {
                         saveDelay = SAVE_DELAY_TICKS;
                     });
         }
+        int hudY = hudY();
+        var hideBossBar = bossBarLabel(config.hideVideoBossBar);
+        menu.button(right - HUD_BUTTON_WIDTH, hudY + (HUD_HEIGHT - CONTROL) / 2,
+                HUD_BUTTON_WIDTH, CONTROL, hideBossBar, false, config.hideVideoBossBar, () -> {
+                    config.hideVideoBossBar = !config.hideVideoBossBar;
+                    VideoPlayerClient.saveConfig();
+                    menu.layout();
+                });
     }
 
     private void addDownloadControls(CloudVideoScreen menu, int right, String backend) {
@@ -279,8 +299,11 @@ final class CloudVideoPlaybackSettings {
         var saved = saveDelay > 0 ? tr("runtime_saving", "Saving…") : tr("runtime_auto_save", "Saves automatically");
         var saveText = text(saved);
         graphics.text(font, saveText, x + width - font.width(saveText), HEADER_Y, MUTED, false);
-        if (page == Page.PLAYBACK) drawPlayback(graphics, font, x, width);
-        else drawAudio(graphics, font, x, width);
+        switch (page) {
+            case PLAYBACK -> drawPlayback(graphics, font, x, width);
+            case AUDIO -> drawAudio(graphics, font, x, width);
+            case DANMAKU -> danmaku.draw(graphics, font, x, width);
+        }
     }
 
     private void drawPlayback(GuiGraphicsExtractor graphics, Font font, int x, int width) {
@@ -301,6 +324,18 @@ final class CloudVideoPlaybackSettings {
             card(graphics, x, TOOL_Y, width, TOOL_HEIGHT, SIDEBAR);
             label(graphics, font, semibold(tr("ytdlp_executable", "yt-dlp executable")), left, TOOL_Y + 26, innerWidth, TEXT);
         }
+        int hudY = hudY();
+        card(graphics, x, hudY, width, HUD_HEIGHT, SIDEBAR);
+        label(graphics, font, tr("hide_video_boss_bar", "Hide video boss bar"), left,
+                hudY + HUD_HEIGHT / 2, innerWidth - HUD_BUTTON_WIDTH - 16, TEXT);
+    }
+
+    private static int hudY() {
+        return VideoPlayerMain.android ? TOOL_Y : HUD_Y;
+    }
+
+    private static Component bossBarLabel(boolean hidden) {
+        return hidden ? VpTexts.tr("label.videoplayer.on", "On") : VpTexts.tr("label.videoplayer.off", "Off");
     }
 
     private void drawAudio(GuiGraphicsExtractor graphics, Font font, int x, int width) {
@@ -481,7 +516,8 @@ final class CloudVideoPlaybackSettings {
 
     private enum Page {
         PLAYBACK("settings_playback", "Playback & setup"),
-        AUDIO("settings_audio", "Sound");
+        AUDIO("settings_audio", "Sound"),
+        DANMAKU("settings_danmaku", "Danmaku settings");
 
         private final String key;
         private final String fallback;

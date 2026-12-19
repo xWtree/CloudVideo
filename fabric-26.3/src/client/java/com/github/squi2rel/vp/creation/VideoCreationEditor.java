@@ -128,11 +128,11 @@ public final class VideoCreationEditor {
         while (openKey.consumeClick()) {
             stopDragging();
             if (selecting) {
-                CLIENT.gui.setScreen(new CloudVideoScreen(this, null));
+                CLIENT.gui.setScreen(new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()));
             } else if (client.gui.screen() instanceof CloudVideoScreen panel) {
                 panel.onClose();
             } else if (client.gui.screen() == null) {
-                client.gui.setScreen(new CloudVideoScreen(this, null));
+                client.gui.setScreen(new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()));
             }
         }
     }
@@ -248,7 +248,7 @@ public final class VideoCreationEditor {
     }
 
     public void openConfigScreen() {
-        CLIENT.gui.setScreen(new CloudVideoScreen(this, null));
+        CLIENT.gui.setScreen(new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()));
     }
 
     public void openConfigScreen(ClientVideoScreen selectedScreen) {
