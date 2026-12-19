@@ -12,7 +12,6 @@ import com.github.squi2rel.vp.creation.CloudVideoScreen;
 import com.github.squi2rel.vp.creation.VideoCreationEditor;
 import com.github.squi2rel.vp.creation.BiliLoginScreen;
 import com.github.squi2rel.vp.creation.ServerStateScreen;
-import com.github.squi2rel.vp.creation.YouTubeAuthScreen;
 import com.github.squi2rel.vp.danmaku.BiliAuthRefresher;
 import com.github.squi2rel.vp.danmaku.BiliCookie;
 import com.github.squi2rel.vp.danmaku.ClientDanmakuController;
@@ -112,7 +111,6 @@ public class VideoPlayerClient implements ClientModInitializer {
     private static boolean keyPressed = false;
     private static boolean pendingPlaybackSettings = false;
     private static boolean pendingBiliLoginScreen = false;
-    private static boolean pendingYouTubeAuthScreen = false;
     private static boolean joinHandshakePending;
     private static boolean protocolRejected;
     private static boolean protocolMismatchShown;
@@ -187,7 +185,6 @@ public class VideoPlayerClient implements ClientModInitializer {
         });
         registerPlaybackSettingsOpener();
         registerBiliLoginScreenOpener();
-        registerYouTubeAuthScreenOpener();
         VideoProviders.register();
         if (!VideoPlayerMain.android) ClientYtDlpInstaller.ensureAsync();
         disconnectHandler = () -> client.execute(VideoPlayerClient::cleanupClientState);
@@ -293,8 +290,6 @@ public class VideoPlayerClient implements ClientModInitializer {
                 .then(ClientCommands.literal("boot")
                         .executes(VideoPlayerClient::openStartupGuide))
                 .then(biliAuthCommand("biliAuth"))
-                .then(youtubeAuthCommand("youtubeAuth"))
-                .then(youtubeAuthCommand("youtube-auth"))
                 .then(ClientCommands.literal("danmaku")
                         .executes(s -> {
                             if (checkInvalid(s, false)) return 0;
@@ -567,7 +562,7 @@ public class VideoPlayerClient implements ClientModInitializer {
         return ClientCommands.literal("help")
                 .executes(VideoPlayerClient::showCommandHelp)
                 .then(ClientCommands.argument("subcommand", StringArgumentType.word()).suggests((context, builder) -> {
-                    for (VideoPlayerCommandHelp.Entry entry : VideoPlayerCommandHelp.entries()) {
+                    for (VideoPlayerCommandHelp.Entry entry : clientHelpEntries()) {
                         if (entry.name().toLowerCase(Locale.ROOT).startsWith(builder.getRemaining().toLowerCase(Locale.ROOT))) {
                             builder.suggest(entry.name());
                         }
@@ -587,7 +582,7 @@ public class VideoPlayerClient implements ClientModInitializer {
                     "command.videoplayer.help.header",
                     "CloudVideo client commands. Use /cloudvideo help <subcommand> for details."
             ).withStyle(ChatFormatting.GOLD));
-            for (VideoPlayerCommandHelp.Entry entry : VideoPlayerCommandHelp.entries()) {
+            for (VideoPlayerCommandHelp.Entry entry : clientHelpEntries()) {
                 String detailKey = "command.videoplayer.help." + entry.name().toLowerCase(Locale.ROOT) + ".detail";
                 context.getSource().sendFeedback(VpTexts.tr(
                         "command.videoplayer.help." + entry.name().toLowerCase(Locale.ROOT) + ".summary",
@@ -602,7 +597,8 @@ public class VideoPlayerClient implements ClientModInitializer {
             ).withStyle(ChatFormatting.GRAY));
             return 1;
         }
-        Optional<VideoPlayerCommandHelp.Entry> found = VideoPlayerCommandHelp.find(subcommand);
+        Optional<VideoPlayerCommandHelp.Entry> found = VideoPlayerCommandHelp.find(subcommand)
+                .filter(VideoPlayerClient::isAvailableHelpEntry);
         if (found.isEmpty()) {
             context.getSource().sendFeedback(VpTexts.tr(
                     "command.videoplayer.help.unknown",
@@ -648,43 +644,19 @@ public class VideoPlayerClient implements ClientModInitializer {
                         }));
     }
 
+    private static List<VideoPlayerCommandHelp.Entry> clientHelpEntries() {
+        return VideoPlayerCommandHelp.entries().stream().filter(VideoPlayerClient::isAvailableHelpEntry).toList();
+    }
+
+    private static boolean isAvailableHelpEntry(VideoPlayerCommandHelp.Entry entry) {
+        return !entry.name().equals("youtubeAuth");
+    }
+
     private static int showBiliAuthHelp(CommandContext<FabricClientCommandSource> context) {
         VideoPlayerCommandHelp.find("biliAuth").ifPresent(entry -> context.getSource().sendFeedback(VpTexts.tr(
                 "command.videoplayer.help.biliauth.detail", entry.details()
         )));
         return 1;
-    }
-
-    private static LiteralArgumentBuilder<FabricClientCommandSource> youtubeAuthCommand(String literal) {
-        return ClientCommands.literal(literal)
-                .executes(VideoPlayerClient::openYouTubeAuth)
-                .then(ClientCommands.literal("login").executes(VideoPlayerClient::openYouTubeAuth))
-                .then(ClientCommands.literal("clear")
-                        .executes(s -> {
-                            config.youtubeCookiesFile = "";
-                            config.youtubeCookiesFromBrowser = "";
-                            saveConfig();
-                            applyNativePlatformConfig();
-                            s.getSource().sendFeedback(VpTexts.tr(
-                                    "message.videoplayer.youtube_auth_cleared",
-                                    "YouTube authentication settings cleared"
-                            ).withStyle(ChatFormatting.GREEN));
-                            return 1;
-                        }))
-                .then(ClientCommands.literal("status")
-                        .executes(s -> {
-                            boolean file = config.youtubeCookiesFile != null && !config.youtubeCookiesFile.isBlank();
-                            boolean browser = config.youtubeCookiesFromBrowser != null && !config.youtubeCookiesFromBrowser.isBlank();
-                            String configured = VpTexts.tr("label.videoplayer.configured", "Configured").getString();
-                            String notConfigured = VpTexts.tr("label.videoplayer.not_configured", "Not configured").getString();
-                            s.getSource().sendFeedback(VpTexts.tr(
-                                    "message.videoplayer.youtube_auth_status",
-                                    "YouTube authentication: cookie file=%s, browser profile=%s",
-                                    file ? configured : notConfigured,
-                                    browser ? configured : notConfigured
-                            ).withStyle(ChatFormatting.GREEN));
-                            return 1;
-                        }));
     }
 
     public static void openBiliLoginScreen() {
@@ -1402,20 +1374,6 @@ public class VideoPlayerClient implements ClientModInitializer {
             pendingBiliLoginScreen = false;
             if (client.gui.screen() instanceof BiliLoginScreen) return;
             client.gui.setScreen(new BiliLoginScreen(client.gui.screen()));
-        });
-    }
-
-    public static int openYouTubeAuth(CommandContext<FabricClientCommandSource> ignored) {
-        pendingYouTubeAuthScreen = true;
-        return 1;
-    }
-
-    private static void registerYouTubeAuthScreenOpener() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (!pendingYouTubeAuthScreen) return;
-            pendingYouTubeAuthScreen = false;
-            if (client.gui.screen() instanceof YouTubeAuthScreen) return;
-            client.gui.setScreen(new YouTubeAuthScreen(client.gui.screen()));
         });
     }
 

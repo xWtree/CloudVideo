@@ -11,10 +11,8 @@ import com.github.squi2rel.vp.i18n.VpTexts;
 import com.github.squi2rel.vp.network.RequestResultStatus;
 import com.github.squi2rel.vp.permission.VideoPermissionAction;
 import com.github.squi2rel.vp.provider.VideoInfo;
-import com.github.squi2rel.vp.provider.YouTubeProvider;
 import com.github.squi2rel.vp.provider.bilibili.BiliBiliVideoProvider;
 import com.github.squi2rel.vp.provider.bilibili.BiliQuality;
-import com.github.squi2rel.vp.provider.youtube.YouTubeQuality;
 import com.github.squi2rel.vp.video.ClientVideoArea;
 import com.github.squi2rel.vp.video.ClientVideoScreen;
 import com.github.squi2rel.vp.video.MetaType;
@@ -62,7 +60,7 @@ final class CloudVideoAdvancedPanel extends Screen {
     private static final int LABEL_OFFSET = 13;
     private static final int DETAIL_ROW_HEIGHT = 22;
     private static final int SCREEN_SETTINGS_DISPLAY_Y = 46;
-    private static final int SCREEN_SETTINGS_META_Y = SCREEN_SETTINGS_DISPLAY_Y + SETTING_ROW_STEP * 6 + CONTROL_HEIGHT + 28;
+    private static final int SCREEN_SETTINGS_META_Y = SCREEN_SETTINGS_DISPLAY_Y + SETTING_ROW_STEP * 5 + CONTROL_HEIGHT + 28;
     private static final int META_CARD_INSET_Y = 46;
     private static final int SCREEN_SETTINGS_META_CONTENT_Y = SCREEN_SETTINGS_META_Y + META_CARD_INSET_Y;
     private static final int PLAYBACK_PROGRESS_HEIGHT = CONTROL_HEIGHT;
@@ -141,7 +139,6 @@ final class CloudVideoAdvancedPanel extends Screen {
     private boolean playbackPreviewPinned;
     private boolean biliLocalQualityOverlayOpen;
     private boolean biliScreenQualityOverlayOpen;
-    private boolean youtubeScreenQualityOverlay;
     private boolean ccSubtitleOverlayOpen;
     private int overlayX;
     private int overlayY;
@@ -163,12 +160,12 @@ final class CloudVideoAdvancedPanel extends Screen {
     private String ccSubtitleOverlaySignature = "";
 
     CloudVideoAdvancedPanel(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab) {
-        this(editor, focusedScreen, tab, false, false, false, false, false);
+        this(editor, focusedScreen, tab, false, false, false, false);
     }
 
     private CloudVideoAdvancedPanel(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab,
                                   boolean biliLocalQualityOverlayOpen,
-                                  boolean biliScreenQualityOverlayOpen, boolean youtubeScreenQualityOverlay,
+                                  boolean biliScreenQualityOverlayOpen,
                                   boolean ccSubtitleOverlayOpen,
                                   boolean playbackPreviewPinned) {
         super(VpTexts.tr("screen.videoplayer.management", "CloudVideo Management"));
@@ -177,7 +174,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         this.playbackPreviewPinned = playbackPreviewPinned && tab == Tab.PLAYBACK;
         this.biliLocalQualityOverlayOpen = biliLocalQualityOverlayOpen && tab == Tab.PLAYBACK;
         this.biliScreenQualityOverlayOpen = biliScreenQualityOverlayOpen && tab == Tab.SCREEN_SETTINGS;
-        this.youtubeScreenQualityOverlay = youtubeScreenQualityOverlay && this.biliScreenQualityOverlayOpen;
         this.ccSubtitleOverlayOpen = ccSubtitleOverlayOpen && tab == Tab.PLAYBACK;
         VideoCreationEditor.Draft draft = editor.draft();
         if (focusedScreen != null) {
@@ -199,7 +195,7 @@ final class CloudVideoAdvancedPanel extends Screen {
                                   int areaScroll, int screenScroll, int contentScroll, boolean confirmDeleteArea, boolean confirmDeleteScreen,
                                   MetaType customMetaType, boolean preserveDraftDisplay,
                                   boolean biliLocalQualityOverlayOpen,
-                                  boolean biliScreenQualityOverlayOpen, boolean youtubeScreenQualityOverlay,
+                                  boolean biliScreenQualityOverlayOpen,
                                   boolean ccSubtitleOverlayOpen,
                                   boolean playbackPreviewPinned) {
         super(VpTexts.tr("screen.videoplayer.management", "CloudVideo Management"));
@@ -208,7 +204,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         this.playbackPreviewPinned = playbackPreviewPinned && tab == Tab.PLAYBACK;
         this.biliLocalQualityOverlayOpen = biliLocalQualityOverlayOpen && tab == Tab.PLAYBACK;
         this.biliScreenQualityOverlayOpen = biliScreenQualityOverlayOpen && tab == Tab.SCREEN_SETTINGS;
-        this.youtubeScreenQualityOverlay = youtubeScreenQualityOverlay && this.biliScreenQualityOverlayOpen;
         this.ccSubtitleOverlayOpen = ccSubtitleOverlayOpen && tab == Tab.PLAYBACK;
         this.selectedAreaName = selectedAreaName;
         this.selectedScreenName = selectedScreenName;
@@ -931,7 +926,6 @@ final class CloudVideoAdvancedPanel extends Screen {
             if (open) biliQualityOverlayScroll = 0;
             biliLocalQualityOverlayOpen = false;
             biliScreenQualityOverlayOpen = false;
-            youtubeScreenQualityOverlay = false;
             rebuildWidgets();
         }).selected(ccSubtitleOverlayOpen || (playbackScreen != null && playbackScreen.subtitles().hasSelectedTrack()));
         ccSubtitle.active = playbackScreen != null && playbackScreen.subtitles().availableForCurrentVideo();
@@ -946,10 +940,9 @@ final class CloudVideoAdvancedPanel extends Screen {
             if (open) biliQualityOverlayScroll = 0;
             ccSubtitleOverlayOpen = false;
             biliScreenQualityOverlayOpen = false;
-            youtubeScreenQualityOverlay = false;
             rebuildWidgets();
         }).selected(biliLocalQualityOverlayOpen);
-        quality.active = currentBiliInfo(playbackScreen) != null || currentYouTubeInfo(playbackScreen) != null;
+        quality.active = currentBiliInfo(playbackScreen) != null;
         if (biliLocalQualityOverlayOpen && quality.active) {
             initBiliLocalQualityOverlay(quality.getRight(), row - 144, x, x + contentW);
         } else if (biliLocalQualityOverlayOpen) {
@@ -1013,34 +1006,17 @@ final class CloudVideoAdvancedPanel extends Screen {
         danmaku.active = screen != null && canScreen(VideoPermissionAction.SET_METADATA, screen);
         row += SETTING_ROW_STEP;
         VpButtonWidget biliQuality = button(screenBiliQualityButtonText(screen), actionX, row, controlW, () -> {
-            boolean open = !biliScreenQualityOverlayOpen || youtubeScreenQualityOverlay;
+            boolean open = !biliScreenQualityOverlayOpen;
             biliScreenQualityOverlayOpen = open;
-            youtubeScreenQualityOverlay = false;
             if (open) biliQualityOverlayScroll = 0;
             biliLocalQualityOverlayOpen = false;
             rebuildWidgets();
-        }).selected(biliScreenQualityOverlayOpen && !youtubeScreenQualityOverlay);
+        }).selected(biliScreenQualityOverlayOpen);
         biliQuality.active = screen != null && canScreen(VideoPermissionAction.SET_METADATA, screen);
-        if (biliScreenQualityOverlayOpen && !youtubeScreenQualityOverlay && biliQuality.active) {
+        if (biliScreenQualityOverlayOpen && biliQuality.active) {
             initBiliScreenQualityOverlay(biliQuality.getRight(), row + CONTROL_HEIGHT + 6, x, x + contentW);
-        } else if (biliScreenQualityOverlayOpen && !youtubeScreenQualityOverlay && !biliQuality.active) {
+        } else if (biliScreenQualityOverlayOpen && !biliQuality.active) {
             biliScreenQualityOverlayOpen = false;
-        }
-        row += SETTING_ROW_STEP;
-        VpButtonWidget youtubeQuality = button(screenYouTubeQualityButtonText(screen), actionX, row, controlW, () -> {
-            boolean open = !biliScreenQualityOverlayOpen || !youtubeScreenQualityOverlay;
-            biliScreenQualityOverlayOpen = open;
-            youtubeScreenQualityOverlay = open;
-            if (open) biliQualityOverlayScroll = 0;
-            biliLocalQualityOverlayOpen = false;
-            rebuildWidgets();
-        }).selected(biliScreenQualityOverlayOpen && youtubeScreenQualityOverlay);
-        youtubeQuality.active = screen != null && canScreen(VideoPermissionAction.SET_METADATA, screen);
-        if (biliScreenQualityOverlayOpen && youtubeScreenQualityOverlay && youtubeQuality.active) {
-            initYouTubeScreenQualityOverlay(youtubeQuality.getRight(), row + CONTROL_HEIGHT + 6, x, x + contentW);
-        } else if (biliScreenQualityOverlayOpen && youtubeScreenQualityOverlay && !youtubeQuality.active) {
-            biliScreenQualityOverlayOpen = false;
-            youtubeScreenQualityOverlay = false;
         }
         row += SETTING_ROW_STEP;
         VpButtonWidget mapping = button(VpTexts.tr("button.videoplayer.open_mapping_editor", "Open Mapping Editor"), actionX, row, controlW, () -> {
@@ -1160,16 +1136,9 @@ final class CloudVideoAdvancedPanel extends Screen {
             return;
         }
         CloudVideoSkin.card(context, overlayX, overlayY, overlayW, overlayH, CloudVideoSkin.CARD);
-        Component title;
-        if (biliLocalQualityOverlayOpen) {
-            title = currentYouTubeInfo(selectedPlaybackScreen()) != null
-                    ? VpTexts.tr("label.videoplayer.youtube_quality.local", "YouTube Quality")
-                    : VpTexts.tr("label.videoplayer.bili_quality.local", "Bili Quality");
-        } else {
-            title = youtubeScreenQualityOverlay
-                    ? VpTexts.tr("label.videoplayer.youtube_quality.screen_limit", "YouTube Limit")
-                    : VpTexts.tr("label.videoplayer.bili_quality.screen_limit", "Bili Limit");
-        }
+        Component title = biliLocalQualityOverlayOpen
+                ? VpTexts.tr("label.videoplayer.bili_quality.local", "Bili Quality")
+                : VpTexts.tr("label.videoplayer.bili_quality.screen_limit", "Bili Limit");
         drawLabel(context, title, overlayX + 10, overlayY + 8, THEME.primaryTextColor());
         int left = overlayX + BILI_QUALITY_OVERLAY_PADDING;
         int right = overlayX + overlayW - BILI_QUALITY_OVERLAY_PADDING;
@@ -1216,7 +1185,6 @@ final class CloudVideoAdvancedPanel extends Screen {
     private void closeOverlays() {
         biliLocalQualityOverlayOpen = false;
         biliScreenQualityOverlayOpen = false;
-        youtubeScreenQualityOverlay = false;
         ccSubtitleOverlayOpen = false;
     }
 
@@ -1243,11 +1211,7 @@ final class CloudVideoAdvancedPanel extends Screen {
         if (biliLocalQualityOverlayOpen) {
             initBiliLocalQualityOverlay(anchorRight, anchorY, mainX(), mainX() + mainW());
         } else if (biliScreenQualityOverlayOpen) {
-            if (youtubeScreenQualityOverlay) {
-                initYouTubeScreenQualityOverlay(anchorRight, anchorY, mainX(), mainX() + mainW());
-            } else {
-                initBiliScreenQualityOverlay(anchorRight, anchorY, mainX(), mainX() + mainW());
-            }
+            initBiliScreenQualityOverlay(anchorRight, anchorY, mainX(), mainX() + mainW());
         } else if (ccSubtitleOverlayOpen) {
             initCcSubtitleOverlay(anchorRight, anchorY, mainX(), mainX() + mainW());
         }
@@ -1548,13 +1512,11 @@ final class CloudVideoAdvancedPanel extends Screen {
         int idleImageRow = y + SETTING_ROW_STEP;
         int danmakuRow = idleImageRow + SETTING_ROW_STEP;
         int biliQualityRow = danmakuRow + SETTING_ROW_STEP;
-        int youtubeQualityRow = biliQualityRow + SETTING_ROW_STEP;
-        int mappingRow = youtubeQualityRow + SETTING_ROW_STEP;
+        int mappingRow = biliQualityRow + SETTING_ROW_STEP;
         int scaleRow = mappingRow + SETTING_ROW_STEP;
         drawLabel(context, VpTexts.tr("label.videoplayer.show_idle_image", "Show Default Image When Idle"), x, idleImageRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
         drawLabel(context, VpTexts.tr("label.videoplayer.danmaku", "Danmaku"), x, danmakuRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
         drawLabel(context, VpTexts.tr("label.videoplayer.bili_quality.screen_limit", "Bili Limit"), x, biliQualityRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
-        drawLabel(context, VpTexts.tr("label.videoplayer.youtube_quality.screen_limit", "YouTube Limit"), x, youtubeQualityRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
         drawLabel(context, VpTexts.tr("label.videoplayer.vertex_mapping", "Vertex Mapping"), x, mappingRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
         CloudVideoPanelGrid.settingLabel(context, font, CloudVideoScreen.tr("screen_scale", "Picture scale"), x, scaleRow, contentW - CloudVideoPanelGrid.OPTIONS_WIDTH - GAP);
         trackContentBottom(scaleRow + CONTROL_HEIGHT + 4);
@@ -1646,16 +1608,6 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private void initBiliLocalQualityOverlay(int anchorRight, int anchorY, int minX, int maxX) {
-        if (currentYouTubeInfo(selectedPlaybackScreen()) != null) {
-            List<Integer> available = currentAvailableYouTubeQualities();
-            ArrayList<Integer> options = new ArrayList<>();
-            options.add(YouTubeQuality.AUTO);
-            options.addAll(available);
-            int displayQuality = displayedLocalYouTubeQuality(available);
-            initQualityOverlay(anchorRight, anchorY, minX, maxX, options, displayQuality,
-                    this::selectLocalYouTubeQuality, this::youtubeQualityText);
-            return;
-        }
         List<Integer> options = currentAvailableBiliQualities();
         int displayQuality = displayedLocalBiliQuality(options);
         int selected = options.contains(displayQuality) ? displayQuality : Integer.MIN_VALUE;
@@ -1673,20 +1625,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         int selected = screen == null ? BiliQuality.UNLIMITED : BiliQuality.normalizeScreenLimit(screen.metadata.getInt(ScreenMetadata.KEY_BILIBILI_QUALITY, BiliQuality.UNLIMITED));
         initQualityOverlay(anchorRight, anchorY, minX, maxX, options, selected,
                 this::selectScreenBiliQuality, this::biliQualityText);
-    }
-
-    private void initYouTubeScreenQualityOverlay(int anchorRight, int anchorY, int minX, int maxX) {
-        ArrayList<Integer> options = new ArrayList<>();
-        options.add(YouTubeQuality.AUTO);
-        for (int option : YouTubeQuality.options()) {
-            options.add(option);
-        }
-        ClientVideoScreen screen = selectedScreen();
-        int selected = screen == null ? YouTubeQuality.AUTO : YouTubeQuality.normalizeScreenLimit(
-                screen.metadata.getInt(ScreenMetadata.KEY_YOUTUBE_QUALITY, YouTubeQuality.AUTO)
-        );
-        initQualityOverlay(anchorRight, anchorY, minX, maxX, options, selected,
-                this::selectScreenYouTubeQuality, this::youtubeQualityText);
     }
 
     private void initCcSubtitleOverlay(int anchorRight, int anchorY, int minX, int maxX) {
@@ -1783,11 +1721,6 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private Component localBiliQualityButtonText() {
-        if (currentYouTubeInfo(selectedPlaybackScreen()) != null) {
-            List<Integer> available = currentAvailableYouTubeQualities();
-            int quality = displayedLocalYouTubeQuality(available);
-            return VpTexts.tr("label.videoplayer.youtube_quality.local_value", "YouTube: %s", youtubeQualityText(quality).getString());
-        }
         if (currentBiliInfo(selectedPlaybackScreen()) == null) {
             return VpTexts.tr("label.videoplayer.quality", "Quality");
         }
@@ -1826,19 +1759,8 @@ final class CloudVideoAdvancedPanel extends Screen {
         return biliQualityText(quality);
     }
 
-    private Component screenYouTubeQualityButtonText(ClientVideoScreen screen) {
-        int quality = screen == null ? YouTubeQuality.AUTO : YouTubeQuality.normalizeScreenLimit(
-                screen.metadata.getInt(ScreenMetadata.KEY_YOUTUBE_QUALITY, YouTubeQuality.AUTO)
-        );
-        return youtubeQualityText(quality);
-    }
-
     private Component biliQualityText(int quality) {
         return VpTexts.tr(BiliQuality.translationKey(quality), BiliQuality.fallbackLabel(quality));
-    }
-
-    private Component youtubeQualityText(int quality) {
-        return VpTexts.tr(YouTubeQuality.translationKey(quality), YouTubeQuality.fallbackLabel(quality));
     }
 
     private List<Integer> currentAvailableBiliQualities() {
@@ -1847,26 +1769,10 @@ final class CloudVideoAdvancedPanel extends Screen {
         return BiliBiliVideoProvider.availableQualities(info.rawPath());
     }
 
-    private List<Integer> currentAvailableYouTubeQualities() {
-        VideoInfo info = currentYouTubeInfo(selectedPlaybackScreen());
-        if (info == null) return List.of();
-        return YouTubeProvider.availableQualities(info.rawPath());
-    }
-
     private int displayedLocalBiliQuality(List<Integer> available) {
         int configured = VideoPlayerClient.config == null ? BiliQuality.DEFAULT_QN : BiliQuality.normalizeClient(VideoPlayerClient.config.bilibiliQuality);
         if (available == null || available.isEmpty() || available.contains(configured)) return configured;
         return BiliQuality.bestAtOrBelow(available, configured);
-    }
-
-    private int displayedLocalYouTubeQuality(List<Integer> available) {
-        int configured = VideoPlayerClient.config == null
-                ? YouTubeQuality.AUTO
-                : YouTubeQuality.normalizeClient(VideoPlayerClient.config.youtubeQuality);
-        if (configured == YouTubeQuality.AUTO || available == null || available.isEmpty() || available.contains(configured)) {
-            return configured;
-        }
-        return YouTubeQuality.bestAtOrBelow(available, configured);
     }
 
     private VideoInfo currentBiliInfo(ClientVideoScreen screen) {
@@ -1874,13 +1780,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         VideoInfo info = screen.currentPlaybackInfo();
         if (info == null || info.rawPath() == null || info.rawPath().isBlank()) return null;
         return BiliBiliVideoProvider.isBiliVideoRawPath(info.rawPath()) ? info : null;
-    }
-
-    private VideoInfo currentYouTubeInfo(ClientVideoScreen screen) {
-        if (screen == null) return null;
-        VideoInfo info = screen.currentPlaybackInfo();
-        if (info == null || info.rawPath() == null || info.rawPath().isBlank()) return null;
-        return YouTubeProvider.isYouTubeRawPath(info.rawPath()) ? info : null;
     }
 
     private void selectLocalBiliQuality(int quality) {
@@ -1895,33 +1794,11 @@ final class CloudVideoAdvancedPanel extends Screen {
         ClientPacketHandler.reloadQualityPlayback(screen);
     }
 
-    private void selectLocalYouTubeQuality(int quality) {
-        List<Integer> available = currentAvailableYouTubeQualities();
-        if (quality != YouTubeQuality.AUTO && !available.contains(quality)) return;
-        ClientVideoScreen screen = selectedPlaybackScreen();
-        VideoInfo info = currentYouTubeInfo(screen);
-        if (screen == null || info == null) return;
-        VideoPlayerClient.config.youtubeQuality = YouTubeQuality.normalizeClient(quality);
-        VideoPlayerClient.saveConfig();
-        biliLocalQualityOverlayOpen = false;
-        rebuildWidgets();
-        ClientPacketHandler.reloadQualityPlayback(screen);
-    }
-
     private void selectScreenBiliQuality(int quality) {
         ClientVideoScreen screen = selectedScreen();
         if (screen == null) return;
         biliScreenQualityOverlayOpen = false;
-        youtubeScreenQualityOverlay = false;
         setMetadata(screen, ScreenMetadata.KEY_BILIBILI_QUALITY, MetaValue.ofInt(BiliQuality.normalizeScreenLimit(quality)));
-    }
-
-    private void selectScreenYouTubeQuality(int quality) {
-        ClientVideoScreen screen = selectedScreen();
-        if (screen == null) return;
-        biliScreenQualityOverlayOpen = false;
-        youtubeScreenQualityOverlay = false;
-        setMetadata(screen, ScreenMetadata.KEY_YOUTUBE_QUALITY, MetaValue.ofInt(YouTubeQuality.normalizeScreenLimit(quality)));
     }
 
     private Consumer<ClientPacketHandler.RequestResult> permissionFeedback(VpButtonWidget button) {
@@ -2604,7 +2481,7 @@ final class CloudVideoAdvancedPanel extends Screen {
         if (focusedScreen != null) {
             replace(new CloudVideoAdvancedPanel(editor, focusedScreen, tab,
                     biliLocalQualityOverlayOpen, biliScreenQualityOverlayOpen,
-                    youtubeScreenQualityOverlay, ccSubtitleOverlayOpen,
+                    ccSubtitleOverlayOpen,
                     playbackPreviewPinned));
             return;
         }
@@ -2622,7 +2499,6 @@ final class CloudVideoAdvancedPanel extends Screen {
                 preserveDraftDisplay,
                 biliLocalQualityOverlayOpen,
                 biliScreenQualityOverlayOpen,
-                youtubeScreenQualityOverlay,
                 ccSubtitleOverlayOpen,
                 playbackPreviewPinned
         );
