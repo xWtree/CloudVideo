@@ -21,8 +21,13 @@ final class WorldConfigSnapshot {
     }
 
     static WorldConfigSnapshot capture(ServerConfig shared, Collection<VideoArea> areas, long saveGeneration) {
+        return capture(shared, areas, saveGeneration, false);
+    }
+
+    static WorldConfigSnapshot capture(ServerConfig shared, Collection<VideoArea> areas, long saveGeneration, boolean legacyGlobalImported) {
         ServerConfig copy = new ServerConfig();
         copy.saveGeneration = saveGeneration;
+        copy.legacyGlobalImported = legacyGlobalImported;
         copy.remoteControlName = shared.remoteControlName;
         copy.remoteControlId = shared.remoteControlId;
         copy.remoteControlRange = shared.remoteControlRange;

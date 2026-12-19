@@ -21,8 +21,7 @@ final class CloudVideoEpisodeButton extends CloudVideoButton {
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         int x = getX();
         int y = getY();
-        boolean highlighted = selected || isHovered() || isFocused();
-        card(graphics, x, y, getWidth(), getHeight(), highlighted ? FOCUS : SIDEBAR, selected ? ACCENT : LINE);
+        card(graphics, x, y, getWidth(), getHeight(), controlBackground(SIDEBAR, selected, isHovered() || isFocused()), selected ? ACCENT : LINE);
         var font = Minecraft.getInstance().font;
         label(graphics, font, number, x + 9, y + 14, getWidth() - 18, selected ? ACCENT : TEXT);
         graphics.text(font, title, x + 9, y + 34, selected ? TEXT : MUTED, false);

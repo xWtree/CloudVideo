@@ -14,16 +14,23 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class CloudVideoSkin {
-    static final int BASE = 0xFF181B21;
-    static final int SIDEBAR = 0xFF1E222A;
-    static final int LINE = 0xFF333946;
-    static final int CARD = 0xFF272D38;
-    static final int HOVER = 0xFF2B3443;
-    static final int FOCUS = 0xFF35435F;
+    static final int BASE = 0xFF18191C;
+    static final int SIDEBAR = 0xFF202125;
+    static final int LINE = 0xFF34363D;
+    static final int CARD = 0xFF24262B;
+    static final int HOVER = 0xFF292E38;
+    static final int FOCUS = 0xFF303748;
     static final int TEXT = 0xFFF3F5FA;
     static final int MUTED = 0xFFADB6C9;
+    static final int DISABLED = 0xFF8994A8;
     static final int ACCENT = 0xFFBED0FF;
     static final int ON_ACCENT = 0xFF182745;
+    static final int SUCCESS = 0xFF91D8B1;
+    static final int ERROR = 0xFFFFADB0;
+    static final int OVERLAY = VpUiRenderer.withAlpha(BASE, 0xB0);
+    private static final int MEDIA_LABEL_BACKGROUND = VpUiRenderer.withAlpha(BASE, 0xDE);
+    private static final VpUiTheme PANEL_THEME = new VpUiTheme(BASE, LINE, CARD, FOCUS, LINE, SIDEBAR, LINE, TEXT, MUTED,
+            ACCENT, ACCENT, SUCCESS, ERROR, false);
     private static final FontDescription.Resource REGULAR = new FontDescription.Resource(id("ui"));
     private static final FontDescription.Resource SEMIBOLD = new FontDescription.Resource(id("ui_semibold"));
     private static final Identifier WHITE = id("textures/gui/mask.png");
@@ -35,7 +42,11 @@ final class CloudVideoSkin {
     private static final RenderPipeline WINDOW_HEADER = corners("window_header", 0.018f, 1, 3);
     private static final RenderPipeline WINDOW_SIDEBAR = corners("window_sidebar", 0.029f, 2, 4);
     private static final RenderPipeline PREVIEW_BACKDROP = RenderPipelines.register(
-            cornerPipeline("preview_backdrop", 0.068f, 0, 15).withShaderDefine("PREVIEW_LIGHT").build());
+            cornerPipeline("preview_backdrop", 0.068f, 0, 15)
+                    .withShaderDefine("PREVIEW_RED", ((FOCUS >>> 16) & 255) / 255f)
+                    .withShaderDefine("PREVIEW_GREEN", ((FOCUS >>> 8) & 255) / 255f)
+                    .withShaderDefine("PREVIEW_BLUE", (FOCUS & 255) / 255f)
+                    .build());
     private static final RenderPipeline PLAY_ICON = icon("play", 0);
     private static final RenderPipeline SEARCH_ICON = icon("search", 1);
     private static final RenderPipeline CLOSE_ICON = icon("close", 2);
@@ -79,8 +90,11 @@ final class CloudVideoSkin {
     private CloudVideoSkin() {}
 
     static VpUiTheme panelTheme() {
-        return new VpUiTheme(BASE, LINE, CARD, FOCUS, LINE, SIDEBAR, LINE, TEXT, MUTED,
-                ACCENT, ACCENT, 0xFF91D8B1, 0xFFFFADB0, false);
+        return PANEL_THEME;
+    }
+
+    static int controlBackground(int base, boolean selected, boolean hovered) {
+        return selected ? FOCUS : hovered ? HOVER : base;
     }
 
     static Identifier id(String path) {
@@ -135,7 +149,7 @@ final class CloudVideoSkin {
         var caption = text(Component.literal(duration));
         int x = right - font.width(caption) - 12;
         int y = bottom - 18;
-        rounded(graphics, x, y, right - x, 18, 0xDE141519);
+        rounded(graphics, x, y, right - x, 18, MEDIA_LABEL_BACKGROUND);
         graphics.text(font, caption, x + 6, y + 9, TEXT, false);
     }
 
@@ -186,7 +200,7 @@ final class CloudVideoSkin {
     private static void poster(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier cover,
                                int x, int y, int width, int height) {
         if (cover == null) {
-            shape(graphics, pipeline, x, y, width, height, 0xFF2C3039);
+            shape(graphics, pipeline, x, y, width, height, CARD);
             return;
         }
         graphics.blit(pipeline, cover, x, y, 0, 0, width, height, 1, 1, 1, 1, 0xFFFFFFFF);

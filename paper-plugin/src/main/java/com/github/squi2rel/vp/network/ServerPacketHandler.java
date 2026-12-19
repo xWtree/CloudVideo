@@ -940,7 +940,9 @@ public class ServerPacketHandler {
         synchronized (DataHolder.LOCK) {
             var worldAreas = DataHolder.areas.get(context.dimension());
             VideoArea area = worldAreas == null ? null : worldAreas.get(context.areaName());
-            return area != null && viewerId.equals(area.ownerId()) ? mask | VideoPackets.AREA_OWNED_BY_VIEWER : mask;
+            if (area == null) return mask;
+            if (area.ownerId() == null) return mask | VideoPackets.AREA_WITHOUT_OWNER;
+            return viewerId.equals(area.ownerId()) ? mask | VideoPackets.AREA_OWNED_BY_VIEWER : mask;
         }
     }
 

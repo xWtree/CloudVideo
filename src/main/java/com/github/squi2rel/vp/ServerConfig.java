@@ -8,6 +8,7 @@ public class ServerConfig {
     public static final int CURRENT_DATA_VERSION = 3;
     public int dataVersion = CURRENT_DATA_VERSION;
     public long saveGeneration;
+    public boolean legacyGlobalImported;
     public ArrayList<VideoArea> areas = new ArrayList<>();
     public String remoteControlName = "minecraft:iron_ingot";
     public float remoteControlId = -1;

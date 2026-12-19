@@ -290,7 +290,9 @@ final class ResidencePermissionHook implements ResidencePermissionBridge.Delegat
     }
 
     private Boolean actionPermission(Claim residence, Player player, VideoPermissionAction action) {
-        Boolean result = flagChecker.allowed(residence, player, VideoPermissionNodes.current(action), false);
+        Boolean result = flagChecker.allowed(residence, player, VideoPermissionNodes.residenceFlag(action), false);
+        if (result != null) return result;
+        result = flagChecker.allowed(residence, player, VideoPermissionNodes.current(action), false);
         if (result != null) return result;
         for (String legacy : VideoPermissionNodes.legacy(action)) {
             result = flagChecker.allowed(residence, player, legacy, false);

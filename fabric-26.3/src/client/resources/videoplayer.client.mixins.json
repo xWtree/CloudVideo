@@ -12,6 +12,7 @@
     "GlDeviceAccessor",
     "GpuDeviceAccessor",
     "GuiTextPipelineAccessor",
+    "KeyboardHandlerMixin",
     "MinecraftClientMixin",
     "VoxyThreadUtilsMixin",
     "WindowMixin",

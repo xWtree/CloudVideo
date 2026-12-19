@@ -48,11 +48,11 @@ public final class ScreenAudio {
         }
 
         public static Mode from(String name) {
-            if (name == null) return SCREEN;
+            if (name == null) return STEREO;
             try {
                 return valueOf(name);
             } catch (IllegalArgumentException invalid) {
-                return SCREEN;
+                return STEREO;
             }
         }
     }

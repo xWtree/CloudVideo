@@ -643,7 +643,10 @@ public class ServerPacketHandler {
         if (safeContext.hasArea() && safeContext.screenName() == null && safeContext.dimension() != null) {
             var worldAreas = DataHolder.areas.get(safeContext.dimension());
             VideoArea area = worldAreas == null ? null : worldAreas.get(safeContext.areaName());
-            if (area != null && player.getUUID().equals(area.ownerId())) mask |= VideoPackets.AREA_OWNED_BY_VIEWER;
+            if (area != null) {
+                if (area.ownerId() == null) mask |= VideoPackets.AREA_WITHOUT_OWNER;
+                else if (player.getUUID().equals(area.ownerId())) mask |= VideoPackets.AREA_OWNED_BY_VIEWER;
+            }
         }
         sendTo(player, VideoPackets.permissions(safeContext.areaName(), safeContext.screenName(), mask));
     }

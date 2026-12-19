@@ -1,6 +1,5 @@
 package com.github.squi2rel.vp.permission;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -33,11 +32,38 @@ final class VideoPermissionNodes {
     }
 
     static List<String> residenceFlags() {
+        return java.util.Arrays.stream(VideoPermissionAction.values()).map(VideoPermissionNodes::residenceFlag).toList();
+    }
+
+    static String residenceFlag(VideoPermissionAction action) {
+        return "云视频" + switch (action) {
+            case PLAY -> "点播";
+            case SEEK -> "调整进度";
+            case SYNC -> "同步进度";
+            case VOTE_SKIP -> "投票跳过";
+            case FORCE_SKIP -> "强制跳过";
+            case SET_SKIP_PERCENT -> "设置跳过比例";
+            case CREATE_AREA -> "创建观影区";
+            case REMOVE_AREA -> "删除观影区";
+            case CREATE_SCREEN -> "创建屏幕";
+            case REMOVE_SCREEN -> "删除屏幕";
+            case UPDATE_SCREEN -> "调整屏幕";
+            case SET_UV -> "裁切画面";
+            case SET_SCALE -> "缩放画面";
+            case SET_METADATA -> "修改屏幕设置";
+            case SET_IDLE_PLAY -> "设置待机播放";
+            case AUTO_SYNC -> "自动同步";
+            case OPEN_MENU -> "打开菜单";
+        };
+    }
+
+    static List<String> residenceRefreshFlags() {
         LinkedHashSet<String> flags = new LinkedHashSet<>();
         for (VideoPermissionAction action : VideoPermissionAction.values()) {
+            flags.add(residenceFlag(action));
             flags.add(current(action));
             flags.addAll(legacy(action));
         }
-        return List.copyOf(new ArrayList<>(flags));
+        return List.copyOf(flags);
     }
 }

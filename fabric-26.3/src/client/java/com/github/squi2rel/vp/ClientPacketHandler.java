@@ -254,10 +254,15 @@ public class ClientPacketHandler {
             }
         }
         if (cacheRequestPermission(pending.action())) {
+            boolean couldPlay = ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, pending.areaName(), pending.screenName());
             if (status == RequestResultStatus.DENIED) {
                 ClientPermissionCache.setAllowed(pending.action(), pending.areaName(), pending.screenName(), false);
             } else if (status == RequestResultStatus.OK) {
                 ClientPermissionCache.setAllowed(pending.action(), pending.areaName(), pending.screenName(), true);
+            }
+            if (pending.action() == VideoPermissionAction.PLAY
+                    && couldPlay != ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, pending.areaName(), pending.screenName())) {
+                watchRosterRevision++;
             }
         }
         if ((status == RequestResultStatus.ERROR || status == RequestResultStatus.DENIED)
@@ -292,9 +297,11 @@ public class ClientPacketHandler {
         String areaName = VideoPackets.readName(buf);
         String screenName = VideoPackets.readName(buf);
         long allowedMask = buf.readLong();
-        boolean wasOwned = ClientPermissionCache.isOwnArea(areaName);
+        boolean couldPlay = ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, areaName, screenName);
+        boolean wasEditable = ClientPermissionCache.appearsInEditor(areaName);
         ClientPermissionCache.update(areaName, screenName, allowedMask);
-        if (wasOwned != ClientPermissionCache.isOwnArea(areaName)) watchRosterRevision++;
+        if (couldPlay != ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, areaName, screenName)
+                || wasEditable != ClientPermissionCache.appearsInEditor(areaName)) watchRosterRevision++;
     }
 
     private static void handleConfig(ByteBuf buf, boolean reset) {

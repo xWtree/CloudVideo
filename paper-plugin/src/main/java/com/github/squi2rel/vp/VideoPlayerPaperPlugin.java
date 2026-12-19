@@ -17,6 +17,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.command.PluginIdentifiableCommand;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
@@ -66,11 +68,41 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
         if (Files.exists(currentFolder, LinkOption.NOFOLLOW_LINKS)) {
             if (!Files.isDirectory(currentFolder, LinkOption.NOFOLLOW_LINKS)) return;
             try (var entries = Files.list(currentFolder)) {
-                if (entries.findAny().isPresent()) return;
+                if (entries.findAny().isPresent()) {
+                    recoverLegacyAreas(previousFolder, currentFolder);
+                    return;
+                }
             }
             Files.delete(currentFolder);
         }
         Files.move(previousFolder, currentFolder);
+    }
+
+    private static void recoverLegacyAreas(Path previousFolder, Path currentFolder) throws IOException {
+        Path oldPath = previousFolder.resolve("config.yml");
+        Path path = currentFolder.resolve("config.yml");
+        if (!Files.isRegularFile(oldPath)) return;
+        if (Files.notExists(path)) {
+            Files.copy(oldPath, path);
+            return;
+        }
+        var previous = new YamlConfiguration();
+        var current = new YamlConfiguration();
+        try {
+            previous.load(oldPath.toFile());
+            current.load(path.toFile());
+        } catch (InvalidConfigurationException ignored) {
+            // 保留用户现有的两个文件，由正常配置加载流程报告格式错误。
+            return;
+        }
+        String oldAreas = previous.getString("areas");
+        if (oldAreas == null || oldAreas.isBlank() || oldAreas.trim().equals("[]") || current.contains("areas")) return;
+        current.set("areas", oldAreas);
+        try {
+            DataHolder.writeString(path, current.saveToString());
+        } catch (RuntimeException error) {
+            throw new IOException("无法恢复 VideoPlayer 观影区配置", error);
+        }
     }
 
     @Override

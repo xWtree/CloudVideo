@@ -121,8 +121,9 @@ public final class CloudVideoScreen extends Screen {
     private int featureY, featureH, tileY, tileH, footerY;
     private int left, top, right, bottom, bodyX, bodyW, sidebarW;
     private static final int ADVANCED_TOP = 60;
-    private static final int AREA_FORM_Y = 164;
-    private static final int AREA_FORM_HEIGHT = 452;
+    private static final int AREA_HEADING_Y = 97;
+    private static final int AREA_FORM_Y = 124;
+    private static final int AREA_FORM_HEIGHT = 492;
     private static final int AREA_FORM_WIDTH = 293;
     private static final int AREA_FORM_PADDING = 20;
     private static final int AREA_PREVIEW_GAP = 16;
@@ -164,7 +165,7 @@ public final class CloudVideoScreen extends Screen {
             draftName = editor.draft().name;
             areaMode = editor.draft().operation == VideoCreationEditor.Operation.CREATE_AREA;
             screenMode = editor.draft().screenMode;
-        } else if (destination != null && isOwnLoadedArea((ClientVideoArea) destination.area)) {
+        } else if (destination != null && isEditableArea((ClientVideoArea) destination.area)) {
             area = (ClientVideoArea) destination.area;
             editing = destination;
             draftName = editing.name;
@@ -208,7 +209,10 @@ public final class CloudVideoScreen extends Screen {
                 tab == Tab.BUILD || tab == Tab.ADVANCED).leadingIcon(Icon.EDIT);
         nav(Tab.SETTINGS, tr("settings", "Settings"), settingsX, 15, HEADER_TOOL_WIDTH,
                 tab == Tab.SETTINGS).leadingIcon(Icon.SETTINGS);
-        button(closeX, 15, 28, 28, VpTexts.tr("button.videoplayer.close", "Close"), false, false, this::onClose)
+        button(closeX, 15, 28, 28, VpTexts.tr("button.videoplayer.close", "Close"), false, false, () -> {
+            if (editor.selecting() && !sending) editor.clearSelection();
+            onClose();
+        })
                 .iconOnly(Icon.CLOSE);
         if (tab == Tab.ADVANCED) {
             footerY = bottom;
@@ -408,7 +412,7 @@ public final class CloudVideoScreen extends Screen {
         for (int i = 0; i < videos.size(); i++) {
             Video track = videos.get(i);
             int rowY = MUSIC_LIST_Y + i * CloudVideoTrackRow.HEIGHT;
-            addRenderableWidget(new CloudVideoTrackRow(bodyX, rowY, bodyW, track, musicAccent(), track.equals(selected), () -> {
+            addRenderableWidget(new CloudVideoTrackRow(bodyX, rowY, bodyW, track, track.equals(selected), () -> {
                 selectVideo(track);
                 feedback = Component.empty();
                 layout();
@@ -419,10 +423,6 @@ public final class CloudVideoScreen extends Screen {
         playButton = button(right - 226, MUSIC_FEATURE_Y + 31, 83, CONTROL, tr("play_now", "Play"), true, false, () -> submitPlayback(false));
         queueButton = button(right - 133, MUSIC_FEATURE_Y + 31, 114, CONTROL, tr("enqueue", "Add to queue"), false, false, () -> submitPlayback(true));
         updatePlayButton();
-    }
-
-    private int musicAccent() {
-        return kugou ? 0xFF9EC9FF : 0xFFFFA4AC;
     }
 
     private Component feedLabel(Feed choice) {
@@ -784,7 +784,7 @@ public final class CloudVideoScreen extends Screen {
 
     private void layoutBuild() {
         editRosterRevision = ClientPacketHandler.watchRosterRevision();
-        var areas = ownedAreas();
+        var areas = editableAreas();
         if (!editor.selecting() && (area == null || !areas.contains(area))) {
             area = areas.stream().findFirst().orElse(null);
             if (editing != null) draftName = "";
@@ -813,13 +813,15 @@ public final class CloudVideoScreen extends Screen {
         geometry = new CloudVideoGeometryPreview(bodyX, 169, bodyW, 312,
                 buildVertices(), areaMode);
         if (editor.selecting()) {
+            button(actionX - actionW - 5, actionY, actionW, CONTROL, tr("cancel_selection", "Cancel selection"), false, false,
+                    this::cancelSelection).active = !sending;
             button(actionX, actionY, actionW, CONTROL, tr("reselect", "Reselect points"), false, false, () -> {
                 var previous = editor.draft().copy();
                 editor.clearSelection();
                 editor.beginSelection(previous);
-            });
+            }).active = !sending;
             button(actionX + actionW + 5, actionY, actionW, CONTROL, tr("save", "Save selection"), true, false,
-                    this::saveSelection).active = editor.ready();
+                    this::saveSelection).active = editor.ready() && !sending;
         } else {
             button(actionX, actionY, actionW, CONTROL, tr("advanced_build", "Advanced"),
                     false, false,
@@ -841,19 +843,23 @@ public final class CloudVideoScreen extends Screen {
                 96, value -> draftName = value);
         textField.setEditable(!selecting);
         boolean ready = selecting && editor.ready();
-        button(formX, AREA_FORM_Y + 344, formWidth, 39,
+        int actionY = AREA_FORM_Y + AREA_FORM_HEIGHT - 108;
+        button(formX, actionY, formWidth, 39,
                 ready ? tr("create_viewing_area", "Create viewing area")
                         : selecting ? tr("resume_area_selection", "Continue selecting")
                         : tr("start_area_selection", "Select corners"),
-                true, false, ready ? this::saveSelection : selecting ? this::onClose : () -> startSelection(true));
+                true, false, ready ? this::saveSelection : selecting ? this::onClose : () -> startSelection(true)).active = !sending;
         if (selecting) {
-            button(formX, AREA_FORM_Y + 391, formWidth, CONTROL, tr("reselect", "Reselect points"),
+            int secondaryWidth = (formWidth - GAP) / 2;
+            button(formX, actionY + 47, secondaryWidth, CONTROL, tr("reselect", "Reselect points"),
                     false, false, () -> {
                         editor.clearSelection();
                         startSelection(true);
-                    });
+                    }).active = !sending;
+            button(formX + secondaryWidth + GAP, actionY + 47, formWidth - secondaryWidth - GAP, CONTROL,
+                    tr("cancel_selection", "Cancel selection"), false, false, this::cancelSelection).active = !sending;
         }
-        geometry = new CloudVideoGeometryPreview(previewX, AREA_FORM_Y + 65, previewW, 343,
+        geometry = new CloudVideoGeometryPreview(previewX, AREA_FORM_Y + 65, previewW, AREA_FORM_HEIGHT - 109,
                 selecting ? buildVertices() : List.of(), true);
     }
 
@@ -869,7 +875,7 @@ public final class CloudVideoScreen extends Screen {
         int navW = sidebarW - 2 * GAP;
         int x = left + GAP;
         addRenderableOnly((graphics, mouseX, mouseY, delta) -> {
-            Component title = isOwnLoadedArea(area) ? Component.literal(area.menuLabel()) : tr("no_watch_areas", "No viewing areas available");
+            Component title = isEditableArea(area) ? Component.literal(area.menuLabel()) : tr("no_watch_areas", "No viewing areas available");
             label(graphics, font, semibold(title), 20, 204, navW - (areas.size() > 1 ? 46 : 18), TEXT);
         });
         if (areas.size() > 1) {
@@ -892,7 +898,7 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private List<ClientVideoScreen> sortedBuildScreens() {
-        if (!isOwnLoadedArea(area)) return List.of();
+        if (!isEditableArea(area)) return List.of();
         return area.screens.stream().map(ClientVideoScreen.class::cast).sorted(Comparator.comparing(screen -> screen.name)).toList();
     }
 
@@ -1116,7 +1122,7 @@ public final class CloudVideoScreen extends Screen {
     private void drawSidebar(GuiGraphicsExtractor graphics) {
         graphics.fill(20, 183, sidebarW - 20, 184, LINE);
         if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
-            label(graphics, font, tr("watch_areas", "My viewing areas"), 20, 200, sidebarW - 40, MUTED);
+            label(graphics, font, tr("available_watch_areas", "Viewing areas"), 20, 200, sidebarW - 40, MUTED);
             if (watchRows.isEmpty()) {
                 label(graphics, font, tr("no_watch_areas", "No viewing areas available"), 20, WATCH_GROUP_Y + 15, sidebarW - 40, MUTED);
             } else {
@@ -1159,7 +1165,7 @@ public final class CloudVideoScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, width, height, 0x77000000);
+        graphics.fill(0, 0, width, height, OVERLAY);
     }
 
     private void drawVideo(GuiGraphicsExtractor graphics) {
@@ -1221,7 +1227,7 @@ public final class CloudVideoScreen extends Screen {
 
         if (selected != null) {
             rounded(graphics, bodyX + 15, MUSIC_FEATURE_Y + 14, 66, 66, FOCUS);
-            musicIcon(graphics, bodyX + 30, MUSIC_FEATURE_Y + 29, 36, musicAccent());
+            musicIcon(graphics, bodyX + 30, MUSIC_FEATURE_Y + 29, 36, ACCENT);
             var pose = graphics.pose();
             pose.pushMatrix();
             pose.translate(bodyX + 99, MUSIC_FEATURE_Y + 35).scale(1.18f);
@@ -1267,11 +1273,12 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private void drawBuild(GuiGraphicsExtractor graphics) {
-        heading(graphics, buildTitle());
         if (areaMode) {
+            headingAt(graphics, buildTitle(), bodyW - 70, AREA_HEADING_Y);
             drawAreaForm(graphics);
             return;
         }
+        heading(graphics, buildTitle());
         var texture = !areaMode && editing != null ? ScreenRenderer.textureIdentifier(editing.displayTextureId()) : null;
         geometry.draw(graphics, texture, font);
         int fieldY = 514;
@@ -1301,9 +1308,9 @@ public final class CloudVideoScreen extends Screen {
         graphics.fill(formX, AREA_FORM_Y + 150, formX + formWidth, AREA_FORM_Y + 151, LINE);
         label(graphics, font, semibold(tr("area_corners", "Select two corners")), formX, AREA_FORM_Y + 177, formWidth, TEXT);
         drawAreaCorner(graphics, formX, AREA_FORM_Y + 201, formWidth, tr("area_first_corner", "First corner"), selectedPoints >= 1);
-        drawAreaCorner(graphics, formX, AREA_FORM_Y + 247, formWidth, tr("area_second_corner", "Opposite corner"), selectedPoints >= 2);
+        drawAreaCorner(graphics, formX, AREA_FORM_Y + 251, formWidth, tr("area_second_corner", "Opposite corner"), selectedPoints >= 2);
         label(graphics, font, tr("area_return", "Press %s to return and confirm", editor.openKeyText().getString()),
-                formX, AREA_FORM_Y + 308, formWidth, MUTED);
+                formX, AREA_FORM_Y + 334, formWidth, MUTED);
 
         label(graphics, font, semibold(tr("area_preview", "Area preview")), previewX, AREA_FORM_Y + 27, previewWidth - 92, TEXT);
         var count = text(tr("area_selected_count", "%s / 2 selected", selectedPoints));
@@ -1335,6 +1342,10 @@ public final class CloudVideoScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         if (modeMenuOpen && event.isEscape()) {
             setModeMenuOpen(false);
+            return true;
+        }
+        if (event.isEscape() && editor.selecting()) {
+            cancelSelection();
             return true;
         }
         if (tab == Tab.ADVANCED) {
@@ -1560,22 +1571,26 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private boolean isWatchScreen(ClientVideoScreen screen) {
-        return screen.interactable && isOwnLoadedArea((ClientVideoArea) screen.area) && VideoPlayerClient.screens.contains(screen);
+        return screen.interactable && screen.area instanceof ClientVideoArea watchArea && watchArea.loaded
+                && VideoPlayerClient.areas.get(watchArea.name) == watchArea && VideoPlayerClient.screens.contains(screen)
+                && ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, screen);
     }
 
     private List<WatchRow> screenRoster() {
         var rows = new ArrayList<WatchRow>();
-        for (var item : ownedAreas()) {
+        var availableAreas = VideoPlayerClient.areas.values().stream().filter(area -> area.loaded)
+                .sorted(Comparator.comparing(ClientVideoArea::displayName).thenComparing(item -> item.name)).toList();
+        for (var item : availableAreas) {
             Component areaTitle = Component.literal(item.menuLabel());
-            rows.add(new WatchRow(areaTitle, areaTitle, null, true));
             int firstScreen = rows.size();
-            item.screens.stream().map(ClientVideoScreen.class::cast).filter(screen -> screen.interactable)
+            item.screens.stream().map(ClientVideoScreen.class::cast).filter(this::isWatchScreen)
                     .sorted(Comparator.comparing(screen -> screen.name))
                     .forEach(screen -> rows.add(new WatchRow(areaTitle, Component.literal(screen.name), screen, false)));
-            if (rows.size() == firstScreen) rows.add(new WatchRow(areaTitle, tr("no_screen_short", "No screen"), null, false));
+            if (rows.size() > firstScreen) rows.add(firstScreen, new WatchRow(areaTitle, areaTitle, null, true));
         }
         return rows;
     }
+
 
     private Component screenLabel() {
         return destination == null ? tr("no_screen", "None of your screens is available here")
@@ -1610,17 +1625,17 @@ public final class CloudVideoScreen extends Screen {
         });
     }
 
-    private boolean isOwnLoadedArea(ClientVideoArea area) {
-        return area != null && area.loaded && VideoPlayerClient.areas.get(area.name) == area && ClientPermissionCache.isOwnArea(area.name);
+    private boolean isEditableArea(ClientVideoArea area) {
+        return area != null && area.loaded && VideoPlayerClient.areas.get(area.name) == area && ClientPermissionCache.appearsInEditor(area.name);
     }
 
-    private List<ClientVideoArea> ownedAreas() {
-        return VideoPlayerClient.areas.values().stream().filter(this::isOwnLoadedArea)
+    private List<ClientVideoArea> editableAreas() {
+        return VideoPlayerClient.areas.values().stream().filter(this::isEditableArea)
                 .sorted(Comparator.comparing(ClientVideoArea::displayName).thenComparing(item -> item.name)).toList();
     }
 
     private void cycleArea() {
-        List<ClientVideoArea> areas = ownedAreas();
+        List<ClientVideoArea> areas = editableAreas();
         if (areas.isEmpty()) return;
         area = areas.get((areas.indexOf(area) + 1) % areas.size());
         editing = null;
@@ -1704,6 +1719,14 @@ public final class CloudVideoScreen extends Screen {
             sending = false;
             feedback = editor.status();
         }
+    }
+
+    private void cancelSelection() {
+        if (sending || !editor.selecting()) return;
+        editor.clearSelection();
+        feedback = editor.status();
+        if (tab == Tab.ADVANCED) closeAdvanced();
+        else layout();
     }
 
     private EditBox field(int x, int y, int w, String value, Component hint, java.util.function.Consumer<String> onChange) {

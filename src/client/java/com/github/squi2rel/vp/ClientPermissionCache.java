@@ -48,6 +48,14 @@ public final class ClientPermissionCache {
         return (areaMasks.getOrDefault(normalize(areaName), 0L) & VideoPackets.AREA_OWNED_BY_VIEWER) != 0L;
     }
 
+    public static boolean appearsInEditor(String areaName) {
+        long mask = areaMasks.getOrDefault(normalize(areaName), 0L);
+        long structure = VideoPermissionAction.CREATE_SCREEN.bit() | VideoPermissionAction.UPDATE_SCREEN.bit()
+                | VideoPermissionAction.REMOVE_SCREEN.bit() | VideoPermissionAction.REMOVE_AREA.bit();
+        return (mask & VideoPackets.AREA_OWNED_BY_VIEWER) != 0
+                || (mask & VideoPackets.AREA_WITHOUT_OWNER) != 0 && (mask & structure) != 0;
+    }
+
     public static void removeScreen(String areaName, String screenName) {
         Map<String, Long> screens = screenMasks.get(normalize(areaName));
         if (screens != null) screens.remove(normalize(screenName));
@@ -69,9 +77,13 @@ public final class ClientPermissionCache {
 
     public static boolean allowedForScreen(VideoPermissionAction action, VideoScreen screen) {
         if (screen == null || screen.area == null) return false;
-        Map<String, Long> screens = screenMasks.get(normalize(screen.area.name));
+        return allowedForScreen(action, screen.area.name, screen.name);
+    }
+
+    public static boolean allowedForScreen(VideoPermissionAction action, String area, String screen) {
+        Map<String, Long> screens = screenMasks.get(normalize(area));
         if (screens == null) return false;
-        Long mask = screens.get(normalize(screen.name));
+        Long mask = screens.get(normalize(screen));
         return mask != null && (mask & action.bit()) != 0L;
     }
 

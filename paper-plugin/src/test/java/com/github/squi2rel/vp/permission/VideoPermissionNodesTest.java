@@ -33,8 +33,11 @@ class VideoPermissionNodesTest {
         for (VideoPermissionAction action : VideoPermissionAction.values()) {
             assertEquals("videoplayer.action." + action.name().toLowerCase(java.util.Locale.ROOT), VideoPermissionNodes.current(action));
             assertEquals(legacy.get(action), VideoPermissionNodes.legacy(action).getFirst());
-            assertTrue(VideoPermissionNodes.residenceFlags().contains(VideoPermissionNodes.current(action)));
-            assertTrue(VideoPermissionNodes.residenceFlags().contains(legacy.get(action)));
+            assertTrue(VideoPermissionNodes.residenceFlags().contains(VideoPermissionNodes.residenceFlag(action)));
+            assertTrue(VideoPermissionNodes.residenceRefreshFlags().contains(VideoPermissionNodes.current(action)));
+            assertTrue(VideoPermissionNodes.residenceRefreshFlags().contains(legacy.get(action)));
         }
+        assertEquals(VideoPermissionAction.values().length, VideoPermissionNodes.residenceFlags().stream().distinct().count());
+        assertTrue(VideoPermissionNodes.residenceFlags().stream().allMatch(flag -> flag.matches("[\\p{IsHan}]+")));
     }
 }

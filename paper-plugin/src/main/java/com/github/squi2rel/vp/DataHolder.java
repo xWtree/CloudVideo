@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -68,6 +69,8 @@ public final class DataHolder {
     private static final HashMap<String, FoliaScheduler.TaskHandle> worldSaveDebounceTasks = new HashMap<>();
     private static final HashMap<String, FoliaScheduler.TaskHandle> worldSaveRetryTasks = new HashMap<>();
     private static final ArrayList<VideoArea> legacyConfigAreas = new ArrayList<>();
+    // 与世界快照一起使用，由 LOCK 保护。
+    private static final Map<String, Set<String>> pendingLegacyImports = new HashMap<>();
     private static final WorldSaveQueue worldSaveQueue = new WorldSaveQueue(
             FoliaScheduler::runAsync,
             DataHolder::writeQueuedWorldSnapshot,
@@ -103,6 +106,7 @@ public final class DataHolder {
             nextSaveGeneration = Math.max(nextSaveGeneration + 1L, System.currentTimeMillis());
             sharedConfigLoaded = false;
             legacyConfigAreas.clear();
+            pendingLegacyImports.clear();
             handshakes.clear();
             handshakeNonces.clear();
             cancelReloadHandshakesLocked();
@@ -183,6 +187,8 @@ public final class DataHolder {
             worldFiles.clear();
             persistedWorldSnapshots.clear();
             worldPersistence.clear();
+            pendingLegacyImports.clear();
+            legacyConfigAreas.clear();
             invalidWorldConfigs.clear();
             worldLoadRequests.clear();
             worldSaveDebounceTasks.clear();
@@ -373,7 +379,6 @@ public final class DataHolder {
                     load.descriptor().path(), result.areaCount(), result.screenCount(), load.backup()
             );
         }
-        if (imported > 0) persistLegacyPluginConfigAsync();
         VideoPlayerMain.LOGGER.info("Loaded {} CloudVideo areas for world {} from {}", map.size(), dim, load.descriptor().path());
     }
 
@@ -601,7 +606,23 @@ public final class DataHolder {
                 persistence.latestSaveGeneration = snapshot.saveGeneration();
             }
         }
+        boolean finishImport;
+        synchronized (LOCK) {
+            finishImport = pendingLegacyImports.containsKey(snapshot.dimension());
+        }
+        if (finishImport) executeState(snapshot.lifecycleEpoch(), () -> finishLegacyImport(snapshot));
         return WorldSaveQueue.WriteOutcome.WRITTEN;
+    }
+
+    private static void finishLegacyImport(WorldSaveQueue.Snapshot snapshot) {
+        String dim = snapshot.dimension();
+        var names = pendingLegacyImports.get(dim);
+        if (names == null || !matches(worldPersistence.get(dim), snapshot)) return;
+        if (worldPersistence.get(dim).persistedVersion < snapshot.version()) return;
+        // 只有确认世界文件落盘才清除旧配置里的待迁移记录。
+        pendingLegacyImports.remove(dim);
+        legacyConfigAreas.removeIf(area -> dim.equals(area.dim) && names.contains(area.name));
+        persistLegacyPluginConfigAsync();
     }
 
     private static void queuedWorldSaveFailed(WorldSaveQueue.Snapshot snapshot, Throwable error) {
@@ -1442,9 +1463,7 @@ public final class DataHolder {
 
     private static int importLegacyConfigAreas(String dim, HashMap<String, VideoArea> map) {
         int imported = 0;
-        var iterator = legacyConfigAreas.iterator();
-        while (iterator.hasNext()) {
-            VideoArea area = iterator.next();
+        for (VideoArea area : legacyConfigAreas) {
             if (!dim.equals(area.dim)) continue;
             if (map.containsKey(area.name)) {
                 VideoPlayerMain.LOGGER.warn(
@@ -1459,13 +1478,13 @@ public final class DataHolder {
                 );
                 continue;
             } else {
-                area.dim = dim;
-                area.initServer();
-                area.afterLoad();
-                map.put(area.name, area);
+                var restored = gson.fromJson(gson.toJsonTree(area), VideoArea.class);
+                restored.initServer();
+                restored.afterLoad();
+                map.put(restored.name, restored);
+                pendingLegacyImports.computeIfAbsent(dim, key -> new HashSet<>()).add(restored.name);
                 imported++;
             }
-            iterator.remove();
         }
         return imported;
     }
@@ -1541,7 +1560,7 @@ public final class DataHolder {
         config.noControlRange = loaded.noControlRange;
     }
 
-    private static void writeString(Path path, String str) {
+    static void writeString(Path path, String str) {
         Path temporary = path.resolveSibling(path.getFileName() + ".tmp-" + UUID.randomUUID());
         try {
             Files.createDirectories(path.getParent());

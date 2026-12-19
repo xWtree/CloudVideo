@@ -9,6 +9,7 @@ import com.github.squi2rel.vp.video.VideoArea;
 import com.github.squi2rel.vp.video.VideoScreen;
 import com.github.squi2rel.vp.video.ScreenKey;
 import com.google.gson.Gson;
+import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.ChatFormatting;
 import net.minecraft.server.MinecraftServer;
@@ -47,6 +48,8 @@ public class DataHolder {
     private static final Gson gson = new Gson();
     private static final HashMap<String, Path> worldFiles = new HashMap<>();
     private static final HashSet<String> invalidWorldConfigs = new HashSet<>();
+    private static final HashSet<String> importedLegacyWorlds = new HashSet<>();
+    private static Map<String, List<VideoArea>> legacyAreas = Map.of();
     private static final HashMap<UUID, VideoHandshakeState> handshakes = new HashMap<>();
     private static final HashMap<UUID, Long> handshakeNonces = new HashMap<>();
     private static final HashMap<UUID, String> handshakeTokens = new HashMap<>();
@@ -176,6 +179,8 @@ public class DataHolder {
         areas.clear();
         worldFiles.clear();
         invalidWorldConfigs.clear();
+        importedLegacyWorlds.clear();
+        legacyAreas = Map.of();
         allPlayers.clear();
         playerDim.clear();
         handshakes.clear();
@@ -207,6 +212,9 @@ public class DataHolder {
         areas.clear();
         worldFiles.clear();
         invalidWorldConfigs.clear();
+        importedLegacyWorlds.clear();
+        // 早期 VideoPlayer 将所有维度写在同一个全局文件中。
+        legacyAreas = readLegacyAreas(NativeDownloadConfig.configDir().resolve("videoplayer.json"));
         allPlayers.clear();
         playerDim.clear();
         handshakes.clear();
@@ -250,6 +258,25 @@ public class DataHolder {
             }
         }
         areas.put(dim, map);
+        if (loaded.legacyGlobalImported) importedLegacyWorlds.add(dim);
+        var legacy = legacyAreas.get(dim);
+        if (legacy != null && !importedLegacyWorlds.contains(dim)) {
+            int imported = 0;
+            for (VideoArea source : legacy) {
+                if (map.containsKey(source.name)) continue;
+                if (map.size() >= VideoArea.MAX_AREAS_PER_WORLD) {
+                    VideoPlayerMain.LOGGER.warn("CloudVideo 观影区已达上限，剩余旧数据保留在 config/videoplayer.json");
+                    break;
+                }
+                VideoArea candidate = gson.fromJson(gson.toJsonTree(source), VideoArea.class);
+                prepareArea(candidate);
+                map.put(candidate.name, candidate);
+                imported++;
+            }
+            importedLegacyWorlds.add(dim);
+            saveWorld(dim);
+            VideoPlayerMain.LOGGER.info("已从 VideoPlayer 全局存档导入 {} 个观影区到 {}", imported, dim);
+        }
         VideoPlayerMain.LOGGER.info("Loaded {} CloudVideo areas for world {} from {}", map.size(), dim, path);
     }
 
@@ -272,6 +299,7 @@ public class DataHolder {
         }
         worldFiles.remove(dim);
         invalidWorldConfigs.remove(dim);
+        importedLegacyWorlds.remove(dim);
         playerDim.entrySet().removeIf(entry -> dim.equals(entry.getValue()));
         VideoPlayerMain.LOGGER.info("Unloaded CloudVideo world {}", dim);
     }
@@ -292,7 +320,7 @@ public class DataHolder {
         if (path == null || map == null) return;
         long generation = ++nextSaveGeneration;
         long epoch = lifecycleEpoch;
-        WorldConfigSnapshot snapshot = WorldConfigSnapshot.capture(config, map.values(), generation);
+        WorldConfigSnapshot snapshot = WorldConfigSnapshot.capture(config, map.values(), generation, importedLegacyWorlds.contains(dim));
         submitWorldWrite(dim, path, generation, epoch, snapshot, allowRetry);
     }
 
@@ -562,12 +590,42 @@ public class DataHolder {
     private static ServerConfig readConfig(Path path) {
         try {
             if (!Files.exists(path)) return new ServerConfig();
-            ServerConfig read = gson.fromJson(Files.readString(path), ServerConfig.class);
+            var migration = LegacyConfigMigrator.migrate(JsonParser.parseString(Files.readString(path)));
+            ServerConfig read = gson.fromJson(migration.root(), ServerConfig.class);
             if (read == null) read = new ServerConfig();
             VideoConfigValidator.validate(read);
+            if (migration.migrated()) {
+                Path backup = path.resolveSibling(path.getFileName() + ".legacy.bak");
+                if (Files.notExists(backup)) Files.copy(path, backup);
+            }
             return read;
         } catch (Exception e) {
             throw new IllegalStateException("Failed to read CloudVideo world config " + path, e);
+        }
+    }
+
+    static Map<String, List<VideoArea>> readLegacyAreas(Path path) {
+        if (!Files.isRegularFile(path)) return Map.of();
+        try {
+            var migrated = LegacyConfigMigrator.migrate(JsonParser.parseString(Files.readString(path)));
+            var legacy = gson.fromJson(migrated.root(), ServerConfig.class);
+            var byDimension = new HashMap<String, List<VideoArea>>();
+            // 老文件允许不同维度中存在同名观影区，逐区校验。
+            for (var area : legacy.areas) {
+                try {
+                    VideoConfigValidator.validateArea(area);
+                    if (area.dim != null && !area.dim.isBlank()) {
+                        byDimension.computeIfAbsent(area.dim, ignored -> new ArrayList<>()).add(area);
+                    }
+                } catch (IllegalArgumentException invalid) {
+                    org.slf4j.LoggerFactory.getLogger(DataHolder.class)
+                            .warn("已跳过旧存档中无效的观影区，原始文件保留在 {}", path, invalid);
+                }
+            }
+            return byDimension;
+        } catch (IOException | RuntimeException error) {
+            org.slf4j.LoggerFactory.getLogger(DataHolder.class).warn("无法导入旧 VideoPlayer 全局存档 {}", path, error);
+            return Map.of();
         }
     }
 

@@ -2910,7 +2910,7 @@ final class CloudVideoAdvancedPanel extends Screen {
 
     private static boolean ownLoadedArea(String name) {
         ClientVideoArea area = name == null ? null : VideoPlayerClient.areas.get(name);
-        return area != null && area.loaded && ClientPermissionCache.isOwnArea(name);
+        return area != null && area.loaded && ClientPermissionCache.appearsInEditor(name);
     }
 
     private String areaSignature() {

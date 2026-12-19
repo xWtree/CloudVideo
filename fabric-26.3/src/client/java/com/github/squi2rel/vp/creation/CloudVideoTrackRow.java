@@ -16,15 +16,12 @@ final class CloudVideoTrackRow extends CloudVideoButton {
     private final Component title;
     private final Component artist;
     private final Component duration;
-    private final int accent;
-
-    CloudVideoTrackRow(int x, int y, int width, Video track, int accent, boolean selected, Runnable select) {
+    CloudVideoTrackRow(int x, int y, int width, Video track, boolean selected, Runnable select) {
         super(x, y, width, HEIGHT - 2, Component.literal(track.title()), false, selected, select);
         var font = Minecraft.getInstance().font;
         title = fit(font, selected ? semibold(getMessage()) : getMessage(), ARTIST_X - TITLE_X - 18);
         artist = fit(font, Component.literal(track.author()), width - ARTIST_X - 102);
         duration = text(Component.literal(track.duration()));
-        this.accent = accent;
     }
 
     @Override
@@ -33,9 +30,9 @@ final class CloudVideoTrackRow extends CloudVideoButton {
         int y = getY();
         int center = y + getHeight() / 2;
         if (selected || isHovered() || isFocused()) {
-            rounded(graphics, x, y, getWidth(), getHeight(), selected ? FOCUS : CARD);
+            rounded(graphics, x, y, getWidth(), getHeight(), controlBackground(CARD, selected, isHovered() || isFocused()));
         }
-        musicIcon(graphics, x + 15, center - 8, 16, selected ? accent : MUTED);
+        musicIcon(graphics, x + 15, center - 8, 16, selected ? ACCENT : MUTED);
         var font = Minecraft.getInstance().font;
         graphics.text(font, title, x + TITLE_X, center, TEXT, false);
         graphics.text(font, artist, x + ARTIST_X, center, MUTED, false);

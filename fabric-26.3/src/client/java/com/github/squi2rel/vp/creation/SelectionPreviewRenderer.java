@@ -72,6 +72,7 @@ public final class SelectionPreviewRenderer {
         context.text(client.font, editor.modeText(), x, y, 0xFFFFD050);
         context.text(client.font, VpTexts.tr("label.videoplayer.point_progress", "Points %s", editor.pointProgress()), x, y + 11, 0xFFE0E0E0);
         context.text(client.font, editor.status(), x, y + 22, color);
+        context.text(client.font, VpTexts.tr("cloudvideo.cancel_selection_hint", "Esc to cancel selection"), x, y + 44, CloudVideoSkin.MUTED);
         VideoCreationEditor.SelectionPoint selected = editor.selectedPoint();
         if (editor.screenGizmoVisible() && selected != null) {
             context.text(client.font, VpTexts.tr("label.videoplayer.selected_point", "Selected %s: %s", editor.selectedPointIndex() + 1, selected.format()), x, y + 33, 0xFFB0B0B0);

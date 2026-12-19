@@ -24,7 +24,7 @@ final class CloudVideoAuthorButton extends CloudVideoButton {
         int y = getY();
         int width = getWidth();
         boolean highlighted = isHovered() || isFocused();
-        card(graphics, x, y, width, getHeight(), highlighted ? FOCUS : SIDEBAR, highlighted ? ACCENT : LINE);
+        card(graphics, x, y, width, getHeight(), controlBackground(SIDEBAR, false, highlighted), highlighted ? ACCENT : LINE);
         poster(graphics, covers.texture(author.avatar()), x + 10, y + 9, 43, 43);
         var font = Minecraft.getInstance().font;
         label(graphics, font, semibold(getMessage()), x + 66, y + 19, width - 245, TEXT);

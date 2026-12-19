@@ -377,7 +377,7 @@ class ResidencePermissionHookTest {
                 AreaPermissionDecision.ALLOW,
                 legacyAllowed.resolve(permissionPlayer(uuid, false), VideoPermissionAction.PLAY, pointContext())
         );
-        assertEquals(List.of("videoplayer.action.play", "videoplayer.screen.request"), checked);
+        assertEquals(List.of("云视频点播", "videoplayer.action.play", "videoplayer.screen.request"), checked);
 
         checked.clear();
         ResidencePermissionHook currentDenied = new ResidencePermissionHook(
@@ -386,7 +386,7 @@ class ResidencePermissionHookTest {
                 ignored -> List.of(residence),
                 (checkedResidence, checkedPlayer, flag, fallback) -> {
                     checked.add(flag);
-                    return flag.equals("videoplayer.action.play") ? false : true;
+                    return !flag.equals("云视频点播");
                 }
         );
 
@@ -394,7 +394,7 @@ class ResidencePermissionHookTest {
                 AreaPermissionDecision.DENY,
                 currentDenied.resolve(permissionPlayer(uuid, false), VideoPermissionAction.PLAY, pointContext())
         );
-        assertEquals(List.of("videoplayer.action.play"), checked);
+        assertEquals(List.of("云视频点播"), checked);
     }
 
     @Test

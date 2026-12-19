@@ -29,8 +29,8 @@
 
 - **视频点播** · B 站直播、热门、推荐、动画和影视。支持关键词、作者、BV 号及链接搜索，可选分集、顺序入队和跳到下一集。播放队列支持顺序播放、单条循环、列表循环和随机播放。
 - **音乐播放** · 切换网易云热歌榜与酷狗 TOP500，按歌名、歌手或链接点播，支持加入屏幕队列。
-- **观影区与屏幕** · 左栏按观影区列出自己的可用屏幕，支持同名观影区。顶部「编辑」可新建区域和屏幕，支持自由顶点、曲面、360° 球面、裁切和缩放。
-- **播放与音效** · 支持 MPV 和 VLC、进度同步、弹幕、字幕、投票跳过及空闲播放。默认使用屏幕作为 3D 声源，MPV 支持方向平衡，音效列表共 14 种，可在设置页上下滚动。
+- **观影区与屏幕** · 左栏列出当前位置有点播权限的屏幕，按观影区分组，支持同名观影区。顶部「编辑」可新建区域和屏幕，支持自由顶点、曲面、360° 球面、裁切和缩放。
+- **播放与音效** · 支持 MPV 和 VLC、进度同步、弹幕、字幕、投票跳过及空闲播放。默认使用 2D 音效，切换到 3D 时以屏幕为声源。音效列表共 14 种，可在设置页上下滚动。
 - **设置** · 「播放与依赖」集中管理 MPV、VLC、yt-dlp、HTTP 下载代理和自动修复，可查看下载进度。「声音」包含输出声道和 14 种音效。设置自动保存。Fabric 26.3 首次按 `V` 时会检查并下载缺失的播放依赖。
 - **服务端权限** · 支持 Paper/Folia、Bukkit 权限节点和可选 Residence 领地适配。
 
@@ -49,6 +49,8 @@
 - 插件在启动后和约每 6 小时检查 [CloudVideo Releases](https://github.com/xWtree/CloudVideo/releases)。有更新时在控制台提示。在插件配置中设置 `updates.enabled: false` 可关闭检查。
 - bStats 项目 ID 为 `36127`。统计开关位于 `plugins/bStats/config.yml`，设置 `enabled: false` 后重启生效。[统计页](https://bstats.org/plugin/bukkit/CloudVideo/36127)
 - `/cloudvideo help` 查看客户端命令，`/cloudvideo boot` 打开 CloudVideo 设置。旧指令 `/videoplayer` 和 `/vlc` 继续兼容。服务端用 `/vlcversion` 查看已连接客户端的版本。[服务端权限](paper-plugin-26.3/src/main/resources/plugin.yml)
+- Residence 中 CloudVideo 的旗帜使用中文，例如「云视频点播」「云视频创建观影区」。已有的英文旗帜值继续有效，设置了中文旗帜时以中文值为准。
+- Fabric 会从早期的 `config/videoplayer.json` 按维度读取旧观影区和屏幕。旧 Paper 插件的 `plugins/VideoPlayer/config.yml` 里如有尚未迁移的区域，CloudVideo 会在加载对应世界时导入。无所有者的旧区域对有相应权限的玩家可见。
 
 ## 从源码构建
 

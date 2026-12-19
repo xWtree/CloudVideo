@@ -3,14 +3,13 @@ package com.github.squi2rel.vp.creation;
 import com.github.squi2rel.vp.VideoPlayerClient;
 import com.github.squi2rel.vp.i18n.VpTexts;
 import java.util.List;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
 public final class YouTubeAuthScreen extends Screen {
-    private static final VpUiTheme THEME = VpUiTheme.classic();
+    private static final VpUiTheme THEME = CloudVideoSkin.panelTheme();
     private static final int PANEL_WIDTH = 460;
     private static final int PANEL_MIN_HEIGHT = 210;
     private static final int CONTROL_HEIGHT = 20;
@@ -68,10 +67,9 @@ public final class YouTubeAuthScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0xB0000000);
+        context.fill(0, 0, width, height, CloudVideoSkin.OVERLAY);
         Layout layout = layout();
-        context.fill(layout.left, layout.top, layout.left + layout.panelWidth, layout.top + layout.panelHeight, THEME.panelBackgroundColor());
-        context.outline(layout.left, layout.top, layout.panelWidth, layout.panelHeight, THEME.panelBorderColor());
+        CloudVideoSkin.card(context, layout.left, layout.top, layout.panelWidth, layout.panelHeight, THEME.panelBackgroundColor());
         context.centeredText(font, title, width / 2, layout.top + 8, THEME.primaryTextColor());
         drawTrimmedLabel(context, VpTexts.tr("label.videoplayer.youtube_cookies_file", "Netscape cookie file"), layout.left + 24, layout.top + 30, layout.contentWidth);
         drawTrimmedLabel(context, VpTexts.tr("label.videoplayer.youtube_browser", "Browser profile (yt-dlp)"), layout.left + 24, layout.top + 68, layout.contentWidth);
@@ -79,7 +77,7 @@ public final class YouTubeAuthScreen extends Screen {
         hintY = drawWrappedLabel(context, layout.fileHintLines, layout.left + 24, hintY);
         drawWrappedLabel(context, layout.serverHintLines, layout.left + 24, hintY + 4);
         if (!status.getString().isBlank()) {
-            drawTrimmedLabel(context, status, layout.left + 24, layout.buttonY() - 16, layout.contentWidth);
+            CloudVideoSkin.label(context, font, status, layout.left + 24, layout.buttonY() - 16, layout.contentWidth, CloudVideoSkin.SUCCESS);
         }
         super.extractRenderState(context, mouseX, mouseY, delta);
     }
@@ -90,14 +88,14 @@ public final class YouTubeAuthScreen extends Screen {
         VideoPlayerClient.config.youtubeCookiesFromBrowser = browserSpec.getValue().trim();
         VideoPlayerClient.saveConfig();
         VideoPlayerClient.applyNativePlatformConfig();
-        status = VpTexts.tr("message.videoplayer.youtube_auth_saved", "YouTube authentication settings saved").withStyle(ChatFormatting.GREEN);
+        status = VpTexts.tr("message.videoplayer.youtube_auth_saved", "YouTube authentication settings saved");
     }
 
     private void clearValues() {
         cookiesFile.setValue("");
         browserSpec.setValue("");
         saveValues();
-        status = VpTexts.tr("message.videoplayer.youtube_auth_cleared", "YouTube authentication settings cleared").withStyle(ChatFormatting.GREEN);
+        status = VpTexts.tr("message.videoplayer.youtube_auth_cleared", "YouTube authentication settings cleared");
     }
 
     private String currentCookiesFile() {

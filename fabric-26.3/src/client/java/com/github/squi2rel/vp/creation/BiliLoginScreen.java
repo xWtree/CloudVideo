@@ -113,7 +113,7 @@ public class BiliLoginScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0x88000000);
+        context.fill(0, 0, width, height, OVERLAY);
 
         int panelW = panelWidth();
         int panelH = panelHeight();
@@ -293,8 +293,8 @@ public class BiliLoginScreen extends Screen {
     private int statusColor() {
         return switch (state) {
             case SCANNED -> ACCENT;
-            case EXPIRED, ERROR -> 0xFFFFB2BE;
-            case SUCCESS -> 0xFF9DDBBD;
+            case EXPIRED, ERROR -> ERROR;
+            case SUCCESS -> SUCCESS;
             default -> MUTED;
         };
     }

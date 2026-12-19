@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.Set;
 
 final class ResidenceFlagRefreshFilter {
-    private static final Set<String> VIDEO_FLAGS = Set.copyOf(VideoPermissionNodes.residenceFlags());
+    private static final Set<String> VIDEO_FLAGS = Set.copyOf(VideoPermissionNodes.residenceRefreshFlags());
     private final ResidenceReflection.Handle getFlag;
 
     ResidenceFlagRefreshFilter(Class<? extends Event> eventType) {

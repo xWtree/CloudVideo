@@ -90,16 +90,16 @@ final class CloudVideoGeometryPreview {
     }
 
     void draw(GuiGraphicsExtractor graphics, Identifier texture, Font font) {
-        card(graphics, x, y, width, height, 0xFF192638, 0xFF334258);
-        for (Line line : grid) line.draw(graphics, 0xFF2B394C);
+        card(graphics, x, y, width, height, BASE);
+        for (Line line : grid) line.draw(graphics, LINE);
         if (!bounds && points.size() == 4) drawSurface(graphics, texture);
-        for (Line line : shape) line.draw(graphics, 0xFF9CC9FA);
-        for (Point point : points) rounded(graphics, point.x - 2, point.y - 2, 5, 5, 0xFFD7EAFF);
+        for (Line line : shape) line.draw(graphics, ACCENT);
+        for (Point point : points) rounded(graphics, point.x - 2, point.y - 2, 5, 5, TEXT);
         String[] axes = {"Y", "X", "Z"};
         for (int i = 0; i < axes.length; i++) {
             int axisX = x + 17 + i * 22;
-            rounded(graphics, axisX, y + height - 32, 17, 17, 0xFF26354A);
-            label(graphics, font, Component.literal(axes[i]), axisX + 4, y + height - 26, 15, 0xFFB8D2FF);
+            rounded(graphics, axisX, y + height - 32, 17, 17, CARD);
+            label(graphics, font, Component.literal(axes[i]), axisX + 4, y + height - 26, 15, MUTED);
         }
     }
 
@@ -115,10 +115,10 @@ final class CloudVideoGeometryPreview {
         pose.mul(new org.joml.Matrix3x2f((b.x - a.x) / 128f, (b.y - a.y) / 128f,
                 (d.x - a.x) / 72f, (d.y - a.y) / 72f, a.x, a.y));
         if (texture == null) {
-            graphics.fill(0, 0, 128, 72, 0x773D658F);
+            graphics.fill(0, 0, 128, 72, VpUiRenderer.withAlpha(FOCUS, 0x77));
         } else {
             graphics.blit(texture, 0, 0, 128, 72, 0, 1, 0, 1);
-            graphics.fill(0, 0, 128, 72, 0x5721334E);
+            graphics.fill(0, 0, 128, 72, VpUiRenderer.withAlpha(BASE, 0x57));
         }
         pose.popMatrix();
     }

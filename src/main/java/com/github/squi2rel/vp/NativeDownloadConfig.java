@@ -93,7 +93,7 @@ public class NativeDownloadConfig {
         return configDir().resolve("videoplayer").resolve(CONFIG_FILE_NAME);
     }
 
-    private static Path configDir() {
+    static Path configDir() {
         try {
             Class<?> loader = Class.forName("net.fabricmc.loader.api.FabricLoader");
             Object instance = loader.getMethod("getInstance").invoke(null);

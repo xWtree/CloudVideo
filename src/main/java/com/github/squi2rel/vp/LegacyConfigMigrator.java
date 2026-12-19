@@ -33,6 +33,7 @@ final class LegacyConfigMigrator {
         int version = root.has("dataVersion") && root.get("dataVersion").isJsonPrimitive()
                 ? root.get("dataVersion").getAsInt()
                 : 0;
+        if (version > DATA_VERSION) throw new JsonParseException("Unsupported CloudVideo data version " + version);
         JsonElement areasElement = root.get("areas");
         if (areasElement == null || areasElement.isJsonNull()) {
             root.add("areas", new JsonArray());
@@ -170,6 +171,14 @@ final class LegacyConfigMigrator {
     }
 
     private static void addLegacyDefaults(JsonObject screen) {
+        addNumber(screen, "u1", 0);
+        addNumber(screen, "v1", 0);
+        addNumber(screen, "u2", 1);
+        addNumber(screen, "v2", 1);
+        addNumber(screen, "scaleX", 1);
+        addNumber(screen, "scaleY", 1);
+        addNumber(screen, "skipPercent", 0.5);
+        addNumber(screen, "playbackResumeProgress", -1);
         addString(screen, "source", "");
         addString(screen, "surface", "FLAT");
         addBoolean(screen, "stereo3d", false);

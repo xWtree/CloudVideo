@@ -92,6 +92,23 @@ class VideoPlayerPaperPluginCommandTest {
         assertEquals("current", Files.readString(current.resolve("config.yml")));
     }
 
+    @Test
+    void importsLegacyAreasIntoAnExistingCloudVideoConfiguration(@TempDir Path plugins) throws IOException {
+        Path previous = Files.createDirectory(plugins.resolve("VideoPlayer")).resolve("config.yml");
+        Path current = Files.createDirectory(plugins.resolve("CloudVideo")).resolve("config.yml");
+        String areas = "[{\"name\":\"旧影院\",\"dim\":\"minecraft:overworld\"}]";
+        Files.writeString(previous, "areas: '" + areas + "'\n");
+        Files.writeString(current, "updates:\n  enabled: false\n");
+
+        VideoPlayerPaperPlugin.migrateDataFolder(current.getParent());
+        VideoPlayerPaperPlugin.migrateDataFolder(current.getParent());
+
+        var configuration = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(current.toFile());
+        assertEquals(areas, configuration.getString("areas"));
+        assertFalse(configuration.getBoolean("updates.enabled"));
+        assertEquals("areas: '" + areas + "'\n", Files.readString(previous));
+    }
+
     private static Plugin plugin(String name) {
         Plugin plugin = mock(Plugin.class);
         when(plugin.getName()).thenReturn(name);

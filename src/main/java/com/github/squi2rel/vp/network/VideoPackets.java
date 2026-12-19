@@ -27,6 +27,7 @@ public final class VideoPackets {
     public static final int MAX_PAYLOAD_BYTES = 30_000;
     // 区域权限包的保留位，只描述发包对象与区域的归属关系，不参与权限判定。
     public static final long AREA_OWNED_BY_VIEWER = 1L << 62;
+    public static final long AREA_WITHOUT_OWNER = 1L << 61;
 
     private VideoPackets() {
     }

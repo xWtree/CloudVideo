@@ -24,7 +24,7 @@ final class CloudVideoTile extends CloudVideoButton {
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         int x = getX();
         int y = getY();
-        card(graphics, x, y, getWidth(), getHeight(), selected || isHovered() || isFocused() ? FOCUS : BASE, selected ? ACCENT : LINE);
+        card(graphics, x, y, getWidth(), getHeight(), controlBackground(BASE, selected, isHovered() || isFocused()), selected ? ACCENT : LINE);
         poster(graphics, covers.texture(video, false), x + 5, y + 5, getWidth() - 10, 102);
         var font = Minecraft.getInstance().font;
         durationBadge(graphics, font, video.duration(), x + getWidth() - 10, y + 102);

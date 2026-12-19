@@ -116,20 +116,11 @@ class VpButtonWidget extends AbstractWidget {
     }
 
     private int fillColor() {
-        int base = VpUiRenderer.darken(theme.nodeBodyColor(), 0.04f);
-        if (danger && (selected || isHovered())) {
-            return VpUiRenderer.blend(base, theme.errorColor(), selected ? 0.22f : 0.12f);
+        boolean highlighted = active && (isHovered() || isFocused());
+        if (danger && (selected || highlighted)) {
+            return VpUiRenderer.blend(theme.nodeBodyColor(), theme.errorColor(), selected ? 0.22f : 0.12f);
         }
-        if (selected) {
-            return VpUiRenderer.blend(base, theme.accentColor(), 0.20f);
-        }
-        if (!active) {
-            return VpUiRenderer.blend(base, theme.canvasBackgroundColor(), 0.36f);
-        }
-        if (isHovered()) {
-            return VpUiRenderer.blend(base, theme.accentColor(), 0.11f);
-        }
-        return base;
+        return CloudVideoSkin.controlBackground(active ? theme.nodeBodyColor() : theme.panelBackgroundColor(), selected, highlighted);
     }
 
     private Component displayMessage() {
@@ -141,18 +132,15 @@ class VpButtonWidget extends AbstractWidget {
     }
 
     private int borderColor() {
-        if (danger && (selected || isHovered())) return theme.errorColor();
+        if (danger && (selected || active && (isHovered() || isFocused()))) return theme.errorColor();
         if (selected) return theme.accentColor();
-        if (!active) return VpUiRenderer.blend(theme.panelBorderColor(), theme.canvasBackgroundColor(), 0.45f);
-        if (isHovered()) return VpUiRenderer.blend(theme.panelBorderColor(), theme.accentColor(), 0.48f);
+        if (active && isFocused()) return theme.accentColor();
         return theme.panelBorderColor();
     }
 
     private int textColor() {
-        if (danger && selected) return theme.errorColor();
-        if (selected) return theme.primaryTextColor();
-        if (!active) return VpUiRenderer.blend(theme.secondaryTextColor(), theme.canvasBackgroundColor(), 0.45f);
-        return isHovered() ? theme.primaryTextColor() : theme.secondaryTextColor();
+        if (!active) return CloudVideoSkin.DISABLED;
+        return danger && selected ? theme.errorColor() : theme.primaryTextColor();
     }
 
     private boolean insideClip(double mouseX, double mouseY) {

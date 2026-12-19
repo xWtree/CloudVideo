@@ -66,19 +66,20 @@ class CloudVideoButton extends AbstractWidget {
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         boolean highlighted = active && (isHovered() || isFocused());
-        int background = prominent ? (active ? ACCENT : FOCUS) : selected ? FOCUS : highlighted ? HOVER : CARD;
-        int color = prominent && active ? ON_ACCENT : active ? TEXT : MUTED;
+        int background = prominent && active ? ACCENT : controlBackground(active ? CARD : SIDEBAR, selected, highlighted);
+        int color = prominent && active ? ON_ACCENT : active ? TEXT : DISABLED;
         if (selected || prominent || leftInset == 0 || highlighted) {
             rounded(graphics, getX(), getY(), getWidth(), getHeight(), background);
         }
         if (glyph != null) {
             int size = 14;
             glyph.draw(graphics, getX() + (getWidth() - size) / 2, getY() + (getHeight() - size) / 2,
-                    size, active ? color : 0xFF697386);
+                    size, color);
             return;
         }
         if (leadingGlyph != null) {
-            leadingGlyph.draw(graphics, getX() + 9, getY() + (getHeight() - 18) / 2, 18, selected ? ACCENT : MUTED);
+            leadingGlyph.draw(graphics, getX() + 9, getY() + (getHeight() - 18) / 2, 18,
+                    !active ? DISABLED : prominent ? ON_ACCENT : selected ? ACCENT : MUTED);
         }
         var font = Minecraft.getInstance().font;
         int inset = leftInset > 0 ? leftInset : Math.max(3, (getWidth() - font.width(caption)) / 2);
