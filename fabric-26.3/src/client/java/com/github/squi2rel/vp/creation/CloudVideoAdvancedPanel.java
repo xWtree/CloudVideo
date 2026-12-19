@@ -100,6 +100,7 @@ final class CloudVideoAdvancedPanel extends Screen {
     private int areaScroll;
     private int screenScroll;
     private int contentScroll;
+    private CloudVideoStandbySettings standby;
     private boolean confirmDeleteArea;
     private boolean confirmDeleteScreen;
     private WidgetGroup widgetGroup = WidgetGroup.FIXED;
@@ -216,6 +217,11 @@ final class CloudVideoAdvancedPanel extends Screen {
     @Override
     protected void init() {
         ensureSelection();
+        if (tab == Tab.SCREEN_SETTINGS) {
+            ClientVideoScreen target = selectedPlaybackScreen();
+            if (target == null) standby = null;
+            else if (standby == null || standby.screen() != target) standby = new CloudVideoStandbySettings(target);
+        }
         resetUiGroups();
         int sidebarX = sidebarX();
         int mainX = mainX();
@@ -263,6 +269,8 @@ final class CloudVideoAdvancedPanel extends Screen {
                 || !currentMetadataSignature.equals(metadataSignature)
                 || ccSubtitleOverlayOpen && !currentCcSubtitleOverlaySignature.equals(ccSubtitleOverlaySignature)) {
             reopen(null);
+        } else if (standby != null && standby.needsRefresh()) {
+            rebuildWidgets();
         }
     }
 
@@ -586,7 +594,7 @@ final class CloudVideoAdvancedPanel extends Screen {
         int metadataContentBottom = entries == 0
                 ? metadataRowOffset + 12
                 : metadataRowOffset + entries * DETAIL_ROW_HEIGHT + 4;
-        int metaHeight = SCREEN_SETTINGS_META_CONTENT_Y + Math.max(metadataLabelOffset, metadataContentBottom);
+        int metaHeight = SCREEN_SETTINGS_META_CONTENT_Y + standbyHeight() + Math.max(metadataLabelOffset, metadataContentBottom);
         return offset + Math.max(displayHeight, metaHeight);
     }
 
@@ -857,17 +865,12 @@ final class CloudVideoAdvancedPanel extends Screen {
         int firstWidth = CloudVideoPanelGrid.columnWidth(contentW, 3, 0);
         int secondWidth = CloudVideoPanelGrid.columnWidth(contentW, 3, 1);
         int thirdWidth = CloudVideoPanelGrid.columnWidth(contentW, 3, 2);
-        VpButtonWidget idleList = button(VpTexts.tr("button.videoplayer.idle_list", "Idle List"), thirdX, row, thirdWidth, () -> {
-            ClientVideoScreen screen = selectedPlaybackScreen();
-            if (screen != null && minecraft != null) showTool(new IdlePlayListScreen(host(), screen));
-        });
-        idleList.active = selected != null && canScreen(VideoPermissionAction.SET_IDLE_PLAY, selectedPlaybackScreen());
-        VpButtonWidget stereo = button(VpTexts.tr("label.videoplayer.video_mode", "Video: %s", selected == null || !selected.stereo3d ? "2D" : "3D"), x, row, firstWidth, this::togglePlaybackStereo)
+        VpButtonWidget stereo = button(VpTexts.tr("label.videoplayer.video_mode", "Video: %s", selected == null || !selected.stereo3d ? "2D" : "3D"), x, row, CloudVideoPanelGrid.columnWidth(contentW, 2, 0), this::togglePlaybackStereo)
                 .selected(selected != null && selected.stereo3d);
         stereo.active = selected != null && canScreen(VideoPermissionAction.UPDATE_SCREEN, selected);
         VpButtonWidget surface = button(VpTexts.tr("label.videoplayer.display_surface", "Display: %s",
                         selected == null ? VpTexts.tr("label.videoplayer.surface.flat", "Flat").getString() : VpTexts.text(selected.surface.translation()).getString()),
-                secondX, row, secondWidth, this::togglePlaybackSurface)
+                CloudVideoPanelGrid.columnX(x, contentW, 2, 1), row, CloudVideoPanelGrid.columnWidth(contentW, 2, 1), this::togglePlaybackSurface)
                 .selected(selected != null && selected.surface == ScreenSurface.SPHERE_360);
         surface.active = selected != null && canScreen(VideoPermissionAction.UPDATE_SCREEN, selected);
         row += PLAYBACK_ROW_STEP;
@@ -954,7 +957,16 @@ final class CloudVideoAdvancedPanel extends Screen {
 
     private void initScreenSettings(int x, int y, int width) {
         initDisplay(x, y + SCREEN_SETTINGS_DISPLAY_Y, width);
-        initMeta(x, y + SCREEN_SETTINGS_META_CONTENT_Y, width);
+        if (standby != null) standby.init(this, x, y + SCREEN_SETTINGS_META_Y, width);
+        initMeta(x, y + SCREEN_SETTINGS_META_CONTENT_Y + standbyHeight(), width);
+    }
+
+    private int standbyHeight() {
+        return standby == null ? 0 : standby.height() + 18;
+    }
+
+    void refreshStandby() {
+        rebuildWidgets();
     }
 
     private void initReconnectServerButton(int x, int width) {
@@ -1456,9 +1468,10 @@ final class CloudVideoAdvancedPanel extends Screen {
     private void drawScreenSettings(GuiGraphicsExtractor context, int x, int y, int width) {
         drawLabel(context, CloudVideoSkin.semibold(VpTexts.tr("label.videoplayer.display", "Display")), x, y + 7, THEME.primaryTextColor());
         drawDisplay(context, x, y + SCREEN_SETTINGS_DISPLAY_Y, width);
+        if (standby != null) standby.draw(context, font, x, y + SCREEN_SETTINGS_META_Y, width);
         drawLabel(context, CloudVideoSkin.semibold(CloudVideoScreen.tr("metadata_entries", "Metadata entries")), x,
-                y + SCREEN_SETTINGS_META_Y, THEME.primaryTextColor());
-        drawMeta(context, x, y + SCREEN_SETTINGS_META_CONTENT_Y, width);
+                y + SCREEN_SETTINGS_META_Y + standbyHeight(), THEME.primaryTextColor());
+        drawMeta(context, x, y + SCREEN_SETTINGS_META_CONTENT_Y + standbyHeight(), width);
     }
 
     private void drawConnectionFooter(GuiGraphicsExtractor context, int x, int width) {
@@ -1579,7 +1592,7 @@ final class CloudVideoAdvancedPanel extends Screen {
         return textField(x, y, width, text, maxLength, value -> true);
     }
 
-    private EditBox textField(int x, int y, int width, String text, int maxLength, Predicate<String> predicate) {
+    VpTextFieldWidget textField(int x, int y, int width, String text, int maxLength, Predicate<String> predicate) {
         VpTextFieldWidget field = new VpTextFieldWidget(font, x, y, Math.max(32, width), CONTROL_HEIGHT, Component.empty(), THEME);
         field.setMaxLength(maxLength);
         field.setFilter(predicate);
@@ -1604,7 +1617,7 @@ final class CloudVideoAdvancedPanel extends Screen {
         return button(Component.literal(label), x, y, width, action);
     }
 
-    private VpButtonWidget button(Component label, int x, int y, int width, Consumer<VpButtonWidget> action) {
+    VpButtonWidget button(Component label, int x, int y, int width, Consumer<VpButtonWidget> action) {
         VpButtonWidget button = new VpButtonWidget(x, y, Math.max(34, width), CONTROL_HEIGHT, label, action, THEME);
         addRenderableWidget(button);
         registerDrawable(button, y, CONTROL_HEIGHT);
@@ -2581,7 +2594,7 @@ final class CloudVideoAdvancedPanel extends Screen {
                     playbackPreviewPinned));
             return;
         }
-        replace(new CloudVideoAdvancedPanel(
+        CloudVideoAdvancedPanel next = new CloudVideoAdvancedPanel(
                 editor,
                 tab,
                 selectedAreaName,
@@ -2598,7 +2611,9 @@ final class CloudVideoAdvancedPanel extends Screen {
                 youtubeScreenQualityOverlay,
                 ccSubtitleOverlayOpen,
                 playbackPreviewPinned
-        ));
+        );
+        next.standby = standby;
+        replace(next);
     }
 
     private void showTool(Screen screen) {
