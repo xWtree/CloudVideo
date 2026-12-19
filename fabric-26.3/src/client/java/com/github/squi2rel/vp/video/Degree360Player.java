@@ -11,6 +11,7 @@ import org.joml.Vector3f;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 import static com.github.squi2rel.vp.VideoPlayerClient.config;
@@ -34,6 +35,11 @@ public final class Degree360Player {
 
     public static void drawTexture(int textureId, PoseStack matrices, WorldRenderBatch consumers, ClientVideoScreen screen, boolean is3d) {
         if (textureId < 0) return;
+        drawTexture(ScreenRenderer.textureIdentifier(textureId), ScreenTextureRegion.FULL, matrices, consumers, screen, is3d);
+    }
+
+    static void drawTexture(Identifier texture, ScreenTextureRegion region, PoseStack matrices, WorldRenderBatch consumers,
+                            ClientVideoScreen screen, boolean is3d) {
         boolean rightEye = is3d && Vivecraft.loaded && Vivecraft.isVRActive() && Vivecraft.isRightEye();
         float[] mesh = meshFor(screen, is3d, rightEye);
         if (mesh == null || mesh.length == 0) return;
@@ -55,9 +61,10 @@ public final class Degree360Player {
 
         int gray = (int) (config.brightness / 100.0 * 255);
         int color = 0xFF000000 | (gray << 16) | (gray << 8) | gray;
-        VertexConsumer consumer = consumers.getBuffer(ScreenRenderer.getLayer(textureId));
+        VertexConsumer consumer = consumers.getBuffer(ScreenRenderer.getLayer(texture));
+        // 唱片画面同时适用于双眼，保留球幕形状但不按左右眼裁切贴图。
         appendSphereQuads(consumer, matrix, mesh, clampSegments(screen.sphereLat), clampSegments(screen.sphereLon),
-                is3d, rightEye, screen.u1, screen.u2, color);
+                is3d && region == ScreenTextureRegion.FULL, rightEye, screen.u1, screen.u2, color, region);
     }
 
     public static void clearMeshCache() {
@@ -79,26 +86,27 @@ public final class Degree360Player {
 
     private static void appendSphereQuads(VertexConsumer consumer, Matrix4f matrix, float[] vertices,
                                           int latSegments, int lonSegments, boolean stereo3d, boolean rightEye,
-                                          float u1, float u2, int color) {
+                                          float u1, float u2, int color, ScreenTextureRegion region) {
         int row = (lonSegments + 1) * 2;
         for (int latIndex = 0; latIndex < latSegments; latIndex++) {
             int first = latIndex * row;
             for (int lonIndex = 0; lonIndex < lonSegments; lonIndex++) {
                 int top = first + lonIndex * 2;
-                appendSphereVertex(consumer, matrix, vertices, top, stereo3d, rightEye, u1, u2, color);
-                appendSphereVertex(consumer, matrix, vertices, top + 1, stereo3d, rightEye, u1, u2, color);
-                appendSphereVertex(consumer, matrix, vertices, top + 3, stereo3d, rightEye, u1, u2, color);
-                appendSphereVertex(consumer, matrix, vertices, top + 2, stereo3d, rightEye, u1, u2, color);
-                appendSphereVertex(consumer, matrix, vertices, top + 2, stereo3d, rightEye, u1, u2, color);
-                appendSphereVertex(consumer, matrix, vertices, top + 3, stereo3d, rightEye, u1, u2, color);
-                appendSphereVertex(consumer, matrix, vertices, top + 1, stereo3d, rightEye, u1, u2, color);
-                appendSphereVertex(consumer, matrix, vertices, top, stereo3d, rightEye, u1, u2, color);
+                appendSphereVertex(consumer, matrix, vertices, top, stereo3d, rightEye, u1, u2, color, region);
+                appendSphereVertex(consumer, matrix, vertices, top + 1, stereo3d, rightEye, u1, u2, color, region);
+                appendSphereVertex(consumer, matrix, vertices, top + 3, stereo3d, rightEye, u1, u2, color, region);
+                appendSphereVertex(consumer, matrix, vertices, top + 2, stereo3d, rightEye, u1, u2, color, region);
+                appendSphereVertex(consumer, matrix, vertices, top + 2, stereo3d, rightEye, u1, u2, color, region);
+                appendSphereVertex(consumer, matrix, vertices, top + 3, stereo3d, rightEye, u1, u2, color, region);
+                appendSphereVertex(consumer, matrix, vertices, top + 1, stereo3d, rightEye, u1, u2, color, region);
+                appendSphereVertex(consumer, matrix, vertices, top, stereo3d, rightEye, u1, u2, color, region);
             }
         }
     }
 
     private static void appendSphereVertex(VertexConsumer consumer, Matrix4f matrix, float[] vertices, int vertex,
-                                           boolean stereo3d, boolean rightEye, float u1, float u2, int color) {
+                                           boolean stereo3d, boolean rightEye, float u1, float u2, int color,
+                                           ScreenTextureRegion region) {
         int idx = vertex * 5;
         float u = vertices[idx + 3];
         if (stereo3d) {
@@ -109,7 +117,7 @@ public final class Degree360Player {
         Vector3f normal = new Vector3f(vertexPosition);
         if (normal.lengthSquared() == 0.0f) normal.set(0.0f, 1.0f, 0.0f);
         else normal.normalize();
-        ScreenRenderer.drawWorldTexturedVertex(matrix, consumer, vertexPosition, u, vertices[idx + 4], color, normal);
+        ScreenRenderer.drawWorldTexturedVertex(matrix, consumer, vertexPosition, region.u(u), region.v(vertices[idx + 4]), color, normal);
     }
 
     private static void applySphereRotation(PoseStack matrices, float x, float y, float z) {

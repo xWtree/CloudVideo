@@ -6,8 +6,8 @@ import net.minecraft.client.Minecraft;
 /** 在客户端按屏幕位置计算音量与声像。 */
 public final class ScreenAudio {
     public enum Mode {
-        SCREEN("3d", "3D", ""),
         STEREO("2d", "2D", ""),
+        SCREEN("3d", "3D", ""),
         UNDERWATER("underwater", "Underwater", "lowpass=f=650"),
         DIALOGUE("dialogue", "Dialogue boost", "highpass=f=100,equalizer=f=2200:t=o:w=1.2:g=4"),
         BASS("bass", "Bass boost", "bass=f=90:g=5"),

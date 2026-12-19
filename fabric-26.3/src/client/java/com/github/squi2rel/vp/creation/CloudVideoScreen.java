@@ -54,6 +54,9 @@ public final class CloudVideoScreen extends Screen {
     private static final int WATCH_SCREEN_X = 20;
     private static final int WATCH_SCREEN_INSET = 30;
     private static final int EDIT_SCREENS_Y = 301;
+    private static final int EDIT_SCREEN_ROWS = 7;
+    private static final int DELETE_SCREEN_Y = 595;
+    private static final int DELETE_AREA_Y = 634;
     private static final int HEADER_TOOL_WIDTH = 106;
     private static final int HEADER_CLOSE_INSET = 42;
     private static final int COVER_WIDTH = 438;
@@ -80,12 +83,15 @@ public final class CloudVideoScreen extends Screen {
     private final Screen parent;
     private final CloudVideoPlaybackSettings playbackSettings = new CloudVideoPlaybackSettings();
     private final CloudVideoCovers covers = new CloudVideoCovers();
+    private final CloudVideoMusicRecord musicRecord = new CloudVideoMusicRecord();
     private Tab tab;
     private Tab advancedReturnTab = Tab.BUILD;
     private ClientVideoScreen destination;
     private ClientVideoScreen displayedDestination;
     private ClientVideoScreen editing;
     private ClientVideoArea area;
+    private DeletionTarget confirmingDeletion;
+    private boolean deleting;
     private BiliCatalogClient.Call<BiliCatalogClient.Page> request;
     private BiliCatalogClient.Call<List<Episode>> episodeRequest;
     private List<Episode> episodes = List.of();
@@ -181,10 +187,12 @@ public final class CloudVideoScreen extends Screen {
         panelY = (height - DESIGN_HEIGHT * panelScale) / 2f;
         CloudVideoDependencies.checkOnFirstOpen();
         layout();
-        if (tab == Tab.VIDEO && !loadAttempted && (!authorSearch || !query.isBlank())) fetch(1);
+        if (tab == Tab.VIDEO && !loadAttempted && (!authorSearch || !query.isBlank())) fetch(requestedPage);
     }
 
     void layout() {
+        if (tab != Tab.BUILD) confirmingDeletion = null;
+        if (tab != Tab.VIDEO || !music) musicRecord.close();
         if (tab != Tab.SETTINGS) playbackSettings.flush();
         if (tab != Tab.ADVANCED && editorTool != null) editorTool.onClose();
         clearWidgets();
@@ -220,7 +228,7 @@ public final class CloudVideoScreen extends Screen {
             advancedContent().init(DESIGN_WIDTH, DESIGN_HEIGHT - ADVANCED_TOP);
             return;
         }
-        if (tab == Tab.VIDEO || tab == Tab.QUEUE) refreshWatchSelection();
+        if (usesWatchSelection()) refreshWatchSelection();
         layoutPlaybackNav();
         if (tab == Tab.VIDEO || tab == Tab.QUEUE) layoutWatchSidebar();
         switch (tab) {
@@ -237,6 +245,11 @@ public final class CloudVideoScreen extends Screen {
                 playbackSettings.layout(this, bodyX, bodyW);
             }
         }
+    }
+
+    private boolean usesWatchSelection() {
+        return tab == Tab.VIDEO || tab == Tab.QUEUE
+                || tab == Tab.SETTINGS && playbackSettings.adjustmentsOpen();
     }
 
     private CloudVideoButton nav(Tab target, Component title, int x, int y, int width, boolean selected) {
@@ -393,6 +406,7 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private void layoutMusic() {
+        musicRecord.update(destination, selected);
         footerY = 620;
         int sourceY = HEADING_CENTER_Y - 15;
         int sourceX = bodyX + bodyW - 254;
@@ -679,7 +693,7 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private void layoutQueue() {
-        footerY = bottom - 50;
+        footerY = bottom - 34;
         if (destination == null) {
             modeMenuOpen = false;
             return;
@@ -687,7 +701,6 @@ public final class CloudVideoScreen extends Screen {
         int y = QUEUE_HEADER_Y - CONTROL / 2;
         int x = queueModeX();
         int actionW = 112;
-        CloudVideoPlaybackAdjustments.layout(bodyX + bodyW - 344, footerY + 9, 344, () -> destination, this::addPanelWidget);
         button(x - actionW - 8, y, actionW, CONTROL, tr("advanced_playback", "Playback controls"), false, false,
                 () -> openAdvanced(displayedDestination, CloudVideoAdvancedPanel.Tab.PLAYBACK)).leadingIcon(Icon.PLAY);
         modeMenuButton = button(x, y, QUEUE_MODE_WIDTH, CONTROL, Component.empty(), false, false,
@@ -797,6 +810,11 @@ public final class CloudVideoScreen extends Screen {
             editing = null;
             if (area == null) areaMode = true;
         }
+        if (editing != null && (editing.area != area || area.getScreen(editing.name) != editing)) {
+            editing = null;
+            draftName = "";
+        }
+        if (confirmingDeletion != null && !currentDeletionTarget(confirmingDeletion)) confirmingDeletion = null;
         layoutBuildSidebar(areas);
         if (areaMode) {
             layoutAreaForm();
@@ -892,11 +910,13 @@ public final class CloudVideoScreen extends Screen {
         }
         button(x, 226, navW, 32, tr("create_viewing_area", "Create viewing area"), false, areaMode, () -> switchBuildMode(true, null));
         var screens = sortedBuildScreens();
-        int newY = EDIT_SCREENS_Y + Math.min(8, screens.size()) * 35 + 10;
+        int newY = EDIT_SCREENS_Y + Math.min(EDIT_SCREEN_ROWS, screens.size()) * 35 + 10;
         button(x, newY, navW, 32, tr("new_screen", "New screen"), false, !areaMode && editing == null,
                 () -> switchBuildMode(false, null)).active = area != null && !editor.selecting();
         if (area == null) return;
-        int rows = 8;
+        addDeletionButton(x, DELETE_SCREEN_Y, navW, new DeletionTarget(area, areaMode ? null : editing), true);
+        addDeletionButton(x, DELETE_AREA_Y, navW, new DeletionTarget(area, null), false);
+        int rows = EDIT_SCREEN_ROWS;
         editScreenOffset = Math.clamp(editScreenOffset, 0, Math.max(0, screens.size() - rows));
         for (int i = editScreenOffset; i < Math.min(screens.size(), editScreenOffset + rows); i++) {
             var screen = screens.get(i);
@@ -912,6 +932,7 @@ public final class CloudVideoScreen extends Screen {
 
     private void switchBuildMode(boolean bounds, ClientVideoScreen screen) {
         if (editor.selecting()) return;
+        confirmingDeletion = null;
         areaMode = bounds;
         editing = screen;
         draftName = screen == null ? "" : screen.name;
@@ -919,6 +940,47 @@ public final class CloudVideoScreen extends Screen {
                 : VideoCreationEditor.ScreenMode.RECTANGLE;
         feedback = Component.empty();
         layout();
+    }
+
+    private void addDeletionButton(int x, int y, int width, DeletionTarget target, boolean screenButton) {
+        boolean available = !screenButton || target.screen() != null;
+        boolean confirm = available && target.equals(confirmingDeletion);
+        Component caption = screenButton
+                ? confirm ? VpTexts.tr("button.videoplayer.confirm_delete_screen", "Confirm Delete Screen")
+                          : VpTexts.tr("button.videoplayer.delete_screen", "Delete Screen")
+                : confirm ? VpTexts.tr("button.videoplayer.confirm_delete_area", "Confirm Delete Area")
+                          : VpTexts.tr("button.videoplayer.delete_area", "Delete Area");
+        button(x, y, width, CONTROL, caption, false, confirm, () -> delete(target)).active =
+                available && !deleting && !editor.selecting() && target.allowed();
+    }
+
+    private boolean currentDeletionTarget(DeletionTarget target) {
+        return target.area() == area && isEditableArea(area)
+                && (target.screen() == null || !areaMode && target.screen() == editing && area.getScreen(editing.name) == editing);
+    }
+
+    private void delete(DeletionTarget target) {
+        if (deleting || editor.selecting() || !currentDeletionTarget(target) || !target.allowed()) return;
+        if (!target.equals(confirmingDeletion)) {
+            confirmingDeletion = target;
+            feedback = target.screen() == null
+                    ? tr("delete_area_warning", "This also removes every screen in %s. Click again to confirm.", area.displayName())
+                    : tr("delete_screen_warning", "Click again to remove %s.", target.screen().name);
+            layout();
+            return;
+        }
+        confirmingDeletion = null;
+        deleting = true;
+        feedback = tr("deleting", "Deleting…");
+        layout();
+        java.util.function.Consumer<ClientPacketHandler.RequestResult> complete = result -> {
+            deleting = false;
+            if (minecraft.gui.screen() != this || tab != Tab.BUILD) return;
+            feedback = VpTexts.text(result.message());
+            layout();
+        };
+        if (target.screen() == null) ClientPacketHandler.removeArea(target.area().name, complete);
+        else ClientPacketHandler.removeScreen(target.screen(), complete);
     }
 
     private List<Vector3f> buildVertices() {
@@ -1002,6 +1064,10 @@ public final class CloudVideoScreen extends Screen {
         addRenderableWidget(widget);
     }
 
+    ClientVideoScreen playbackDestination() {
+        return destination;
+    }
+
     private void openSettings() {
         tab = Tab.SETTINGS;
         feedback = Component.empty();
@@ -1010,14 +1076,19 @@ public final class CloudVideoScreen extends Screen {
 
     @Override
     public void onClose() {
+        if (confirmingDeletion != null) {
+            confirmingDeletion = null;
+            feedback = Component.empty();
+        }
         if (editorTool != null) editorTool.onClose();
+        if (parent == null && minecraft.level != null && !editor.selecting()) editor.rememberMenu(this);
         minecraft.gui.setScreen(parent);
     }
 
     @Override
     public void tick() {
         long revision = ClientPacketHandler.watchRosterRevision();
-        boolean watchChanged = (tab == Tab.VIDEO || tab == Tab.QUEUE) && watchRosterRevision != revision;
+        boolean watchChanged = usesWatchSelection() && watchRosterRevision != revision;
         boolean editChanged = tab == Tab.BUILD && editRosterRevision != revision;
         if (watchChanged || editChanged) {
             int cursor = textField != null && textField.isFocused() ? textField.getCursorPosition() : -1;
@@ -1030,6 +1101,7 @@ public final class CloudVideoScreen extends Screen {
         }
         if (tab == Tab.SETTINGS) playbackSettings.tick();
         if (tab == Tab.ADVANCED) advancedContent().tick();
+        if (tab == Tab.VIDEO && music) musicRecord.update(destination, selected);
         if (playButton != null) updatePlayButton();
         if (skipButton != null) {
             queueOffset = Math.clamp(queueOffset, 0, CloudVideoQueueView.maxOffset(destination, footerY));
@@ -1099,7 +1171,7 @@ public final class CloudVideoScreen extends Screen {
         Component status = feedback.getString().isBlank() ? panelStatus : feedback;
         if (tab == Tab.QUEUE && destination != null) {
             label(graphics, font, status.getString().isBlank() ? screenLabel() : status,
-                    bodyX, footerY + 25, bodyW - 360, MUTED);
+                    bodyX, footerY + 17, bodyW, MUTED);
         } else if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
             int targetW = bodyW * 47 / 100;
             int statusY = tab == Tab.VIDEO && music ? 649 : 659;
@@ -1234,8 +1306,16 @@ public final class CloudVideoScreen extends Screen {
                 : tr("results", "Search results");
         label(graphics, font, semibold(listTitle), bodyX, MUSIC_NAV_Y + 14, bodyW - 206, TEXT);
         card(graphics, bodyX, MUSIC_FEATURE_Y, bodyW, 94, SIDEBAR);
+        Component playing = musicRecord.playingLabel();
         if (request != null || catalogFailed || videos.isEmpty()) {
-            label(graphics, font, catalogStatus, bodyX + 17, MUSIC_FEATURE_Y + 47, bodyW - (catalogFailed ? 145 : 34), MUTED);
+            boolean playbackVisible = !playing.getString().isBlank();
+            int inset = playbackVisible ? 99 : 17;
+            if (playbackVisible) {
+                musicRecord.draw(graphics, bodyX + 14, MUSIC_FEATURE_Y + 11, 72);
+                label(graphics, font, playing, bodyX + inset, MUSIC_FEATURE_Y + 35, bodyW - inset - 145, ACCENT);
+            }
+            label(graphics, font, catalogStatus, bodyX + inset, MUSIC_FEATURE_Y + (playbackVisible ? 60 : 47),
+                    bodyW - inset - (catalogFailed ? 128 : 17), MUTED);
             return;
         }
 
@@ -1246,14 +1326,16 @@ public final class CloudVideoScreen extends Screen {
         graphics.fill(bodyX, MUSIC_LIST_Y - 6, bodyX + bodyW, MUSIC_LIST_Y - 5, LINE);
 
         if (selected != null) {
-            rounded(graphics, bodyX + 15, MUSIC_FEATURE_Y + 14, 66, 66, FOCUS);
-            musicIcon(graphics, bodyX + 30, MUSIC_FEATURE_Y + 29, 36, ACCENT);
+            musicRecord.draw(graphics, bodyX + 14, MUSIC_FEATURE_Y + 11, 72);
+            boolean playbackVisible = !playing.getString().isBlank();
             var pose = graphics.pose();
             pose.pushMatrix();
-            pose.translate(bodyX + 99, MUSIC_FEATURE_Y + 35).scale(1.18f);
+            pose.translate(bodyX + 99, MUSIC_FEATURE_Y + (playbackVisible ? 25 : 35)).scale(1.18f);
             label(graphics, font, semibold(Component.literal(selected.title())), 0, 0, (int) ((bodyW - 343) / 1.18f), TEXT);
             pose.popMatrix();
-            label(graphics, font, Component.literal(selected.author()), bodyX + 99, MUSIC_FEATURE_Y + 61, bodyW - 343, MUTED);
+            label(graphics, font, Component.literal(selected.author()), bodyX + 99,
+                    MUSIC_FEATURE_Y + (playbackVisible ? 48 : 61), bodyW - 343, MUTED);
+            if (playbackVisible) label(graphics, font, playing, bodyX + 99, MUSIC_FEATURE_Y + 72, bodyW - 343, ACCENT);
         }
     }
 
@@ -1369,7 +1451,13 @@ public final class CloudVideoScreen extends Screen {
             }
             return super.keyPressed(event);
         }
-        if (tab == Tab.VIDEO && event.key() == InputConstants.KEY_F && event.hasControlDown()) {
+        if (tab == Tab.BUILD && event.isEscape() && confirmingDeletion != null) {
+            confirmingDeletion = null;
+            feedback = Component.empty();
+            layout();
+            return true;
+        }
+        if (tab == Tab.VIDEO && textField != null && event.key() == InputConstants.KEY_F && event.hasControlDown()) {
             setInitialFocus(textField);
             textField.setCursorPosition(textField.getValue().length());
             textField.setHighlightPos(0);
@@ -1402,7 +1490,7 @@ public final class CloudVideoScreen extends Screen {
             if (!editing && watchRows.isEmpty()) return false;
             int offset = editing ? editScreenOffset : watchOffset;
             int size = editing ? sortedBuildScreens().size() : watchRows.size();
-            int rows = editing ? 8 : sidebarRows();
+            int rows = editing ? EDIT_SCREEN_ROWS : sidebarRows();
             int min = editing ? 0 : 1;
             int next = Math.clamp(offset - (int) Math.signum(vertical), min, Math.max(min, size - rows));
             if (next == offset) return false;
@@ -1504,6 +1592,7 @@ public final class CloudVideoScreen extends Screen {
         }
         cancelEpisodes();
         covers.close();
+        musicRecord.close();
     }
 
     @Override
@@ -1656,6 +1745,8 @@ public final class CloudVideoScreen extends Screen {
         List<ClientVideoArea> areas = editableAreas();
         if (areas.isEmpty()) return;
         area = areas.get((areas.indexOf(area) + 1) % areas.size());
+        confirmingDeletion = null;
+        feedback = Component.empty();
         editing = null;
         draftName = "";
         editScreenOffset = 0;
@@ -1783,4 +1874,11 @@ public final class CloudVideoScreen extends Screen {
 
     private enum Tab { VIDEO, QUEUE, BUILD, ADVANCED, SETTINGS }
     private record WatchRow(Component areaTitle, Component title, ClientVideoScreen screen, boolean heading, boolean playable) {}
+
+    private record DeletionTarget(ClientVideoArea area, ClientVideoScreen screen) {
+        boolean allowed() {
+            return screen == null ? ClientPermissionCache.allowedOrUnknown(VideoPermissionAction.REMOVE_AREA, area.name, "")
+                    : ClientPermissionCache.allowedOrUnknown(VideoPermissionAction.REMOVE_SCREEN, screen);
+        }
+    }
 }

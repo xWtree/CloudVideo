@@ -107,8 +107,6 @@ final class CloudVideoAdvancedPanel extends Screen {
     private ClientVideoScreen metadataDraftScreen;
     private String metadataKeyDraft = "";
     private String metadataValueDraft;
-    private boolean confirmDeleteArea;
-    private boolean confirmDeleteScreen;
     private WidgetGroup widgetGroup = WidgetGroup.FIXED;
     private final List<Renderable> fixedDrawables = new ArrayList<>();
     private final List<Renderable> areaScrollDrawables = new ArrayList<>();
@@ -192,7 +190,7 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private CloudVideoAdvancedPanel(VideoCreationEditor editor, Tab tab, String selectedAreaName, String selectedScreenName,
-                                  int areaScroll, int screenScroll, int contentScroll, boolean confirmDeleteArea, boolean confirmDeleteScreen,
+                                  int areaScroll, int screenScroll, int contentScroll,
                                   MetaType customMetaType, boolean preserveDraftDisplay,
                                   boolean biliLocalQualityOverlayOpen,
                                   boolean biliScreenQualityOverlayOpen,
@@ -210,8 +208,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         this.areaScroll = Math.max(0, areaScroll);
         this.screenScroll = Math.max(0, screenScroll);
         this.contentScroll = Math.max(0, contentScroll);
-        this.confirmDeleteArea = confirmDeleteArea;
-        this.confirmDeleteScreen = confirmDeleteScreen;
         if (customMetaType != null) this.customMetaType = customMetaType;
         ensureSelection();
         syncDraftFromSelection(false, !preserveDraftDisplay && !preserveDraftForCurrentSelection());
@@ -314,7 +310,6 @@ final class CloudVideoAdvancedPanel extends Screen {
 
     private void drawSidebar(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, int sidebarX, int sidebarWidth) {
         context.fill(sidebarX, sidebarScreenLabelY() - 13, sidebarX + sidebarWidth, sidebarScreenLabelY() - 12, CloudVideoSkin.LINE);
-        if (tab == Tab.CREATE_EDIT) context.fill(sidebarX, height - 109, sidebarX + sidebarWidth, height - 108, CloudVideoSkin.LINE);
         drawSidebarLabels(context, sidebarX);
 
         renderClippedDrawables(context, areaScrollDrawables, mouseX, mouseY, delta,
@@ -538,7 +533,7 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private int sidebarListsBottom() {
-        return height - (tab == Tab.CREATE_EDIT ? 120 : 22);
+        return height - 22;
     }
 
     private int sidebarSectionHeight() {
@@ -611,8 +606,6 @@ final class CloudVideoAdvancedPanel extends Screen {
                 selectedAreaName = areaName;
                 selectedScreenName = firstScreenName(selectedAreaName);
                 screenScroll = 0;
-                confirmDeleteArea = false;
-                confirmDeleteScreen = false;
                 syncDraftFromSelection(false);
                 reopen(null);
             }).selected(areaName.equals(selectedAreaName)).leadingIcon(CloudVideoSkin.Icon.FOLDER);
@@ -627,7 +620,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         for (ClientVideoScreen screen : screens) {
             VpButtonWidget button = button(screen.name, x, row, sidebarWidth() - 8, () -> {
                 selectedScreenName = screen.name;
-                confirmDeleteScreen = false;
                 syncDraftFromSelection(true);
                 reopen(null);
             }).selected(screen.name.equals(selectedScreenName)).leadingIcon(CloudVideoSkin.Icon.SCREEN);
@@ -636,20 +628,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         }
 
         widgetGroup = WidgetGroup.FIXED;
-        if (tab != Tab.CREATE_EDIT) return;
-        int bottom = height - 98;
-        VpButtonWidget deleteScreen = button(confirmDeleteScreen
-                ? VpTexts.tr("button.videoplayer.confirm_delete_screen", "Confirm Delete Screen")
-                : VpTexts.tr("button.videoplayer.delete_screen", "Delete Screen"), x, bottom, sidebarWidth(), this::deleteSelectedScreen)
-                .danger(true)
-                .selected(confirmDeleteScreen);
-        deleteScreen.active = selectedScreen() != null && canScreen(VideoPermissionAction.REMOVE_SCREEN, selectedScreen());
-        VpButtonWidget deleteArea = button(confirmDeleteArea
-                ? VpTexts.tr("button.videoplayer.confirm_delete_area", "Confirm Delete Area")
-                : VpTexts.tr("button.videoplayer.delete_area", "Delete Area"), x, bottom + 39, sidebarWidth(), this::deleteSelectedArea)
-                .danger(true)
-                .selected(confirmDeleteArea);
-        deleteArea.active = selectedArea() != null && canArea(VideoPermissionAction.REMOVE_AREA, selectedArea());
     }
 
     private void initCreateEdit(int x, int y, int width) {
@@ -1821,10 +1799,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         return ClientPermissionCache.allowedOrUnknown(action, "", "");
     }
 
-    private boolean canArea(VideoPermissionAction action, ClientVideoArea area) {
-        return area == null || ClientPermissionCache.allowedOrUnknown(action, area.name, "");
-    }
-
     private boolean canScreen(VideoPermissionAction action, ClientVideoScreen screen) {
         return screen == null || ClientPermissionCache.allowedOrUnknown(action, screen);
     }
@@ -2319,51 +2293,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         reopen(null);
     }
 
-    private void deleteSelectedArea(VpButtonWidget button) {
-        ClientVideoArea area = selectedArea();
-        if (area == null) return;
-        if (!confirmDeleteArea) {
-            confirmDeleteArea = true;
-            confirmDeleteScreen = false;
-            reopen(null);
-            return;
-        }
-        ClientPacketHandler.removeArea(area.name, result -> {
-            if (ClientPacketHandler.denied(result)) {
-                button.showPermissionDenied();
-                return;
-            }
-            if (result != null && result.status() == RequestResultStatus.OK) {
-                selectedAreaName = null;
-                selectedScreenName = null;
-                confirmDeleteArea = false;
-                reopen(null);
-            }
-        });
-    }
-
-    private void deleteSelectedScreen(VpButtonWidget button) {
-        ClientVideoScreen screen = selectedScreen();
-        if (screen == null) return;
-        if (!confirmDeleteScreen) {
-            confirmDeleteScreen = true;
-            confirmDeleteArea = false;
-            reopen(null);
-            return;
-        }
-        ClientPacketHandler.removeScreen(screen, result -> {
-            if (ClientPacketHandler.denied(result)) {
-                button.showPermissionDenied();
-                return;
-            }
-            if (result != null && result.status() == RequestResultStatus.OK) {
-                selectedScreenName = null;
-                confirmDeleteScreen = false;
-                reopen(null);
-            }
-        });
-    }
-
     private void ensureSelection() {
         if (!availableArea(VideoPlayerClient.areas.get(selectedAreaName))) {
             selectedAreaName = firstAreaName();
@@ -2493,8 +2422,6 @@ final class CloudVideoAdvancedPanel extends Screen {
                 areaScroll,
                 screenScroll,
                 contentScroll,
-                confirmDeleteArea,
-                confirmDeleteScreen,
                 customMetaType,
                 preserveDraftDisplay,
                 biliLocalQualityOverlayOpen,

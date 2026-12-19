@@ -55,7 +55,8 @@ public final class VideoPermissions {
         AreaPermissionDecision areaDecision = resolver.resolve(player, action, safeContext);
         if (areaDecision == AreaPermissionDecision.ALLOW) return true;
         if (areaDecision == null || areaDecision == AreaPermissionDecision.DENY) return false;
-        if (player instanceof BukkitPermissionPlayer bukkit && !bukkit.hasAction(action)) return false;
+        if (player instanceof BukkitPermissionPlayer bukkit && !bukkit.hasAction(action)
+                && (!safeContext.isOwnerRemoval(player, action) || bukkit.hasExplicitActionDenial(action))) return false;
         return globalChecker.allowed(player, action, safeContext);
     }
 
@@ -98,7 +99,16 @@ public final class VideoPermissions {
         }
 
         boolean hasAction(VideoPermissionAction action) {
-            return player.hasPermission("videoplayer.action." + action.name().toLowerCase(Locale.ROOT));
+            return player.hasPermission(actionNode(action));
+        }
+
+        boolean hasExplicitActionDenial(VideoPermissionAction action) {
+            String node = actionNode(action);
+            return player.isPermissionSet(node) && !player.hasPermission(node);
+        }
+
+        private static String actionNode(VideoPermissionAction action) {
+            return "videoplayer.action." + action.name().toLowerCase(Locale.ROOT);
         }
 
         boolean online() {

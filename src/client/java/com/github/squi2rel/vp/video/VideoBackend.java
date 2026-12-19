@@ -17,6 +17,10 @@ public interface VideoBackend {
         return getTextureId() >= 0 && getWidth() > 1 && getHeight() > 1;
     }
 
+    default boolean hasActiveMedia() {
+        return false;
+    }
+
     int getWidth();
 
     int getHeight();

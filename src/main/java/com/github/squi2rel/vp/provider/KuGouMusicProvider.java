@@ -49,7 +49,9 @@ public final class KuGouMusicProvider implements IVideoProvider {
             if (path.isBlank()) path = value(data, "play_url");
             if (path.startsWith("//")) path = "https:" + path;
             if (path.startsWith("http://")) path = "https://" + path.substring(7);
-            return new Song(value(data, "songName"), value(data, "author_name"), path, duration(data));
+            String cover = value(data, "album_img");
+            if (cover.isBlank()) cover = value(data, "imgUrl");
+            return new Song(value(data, "songName"), value(data, "author_name"), path, duration(data), cover);
         });
         result.whenComplete((song, error) -> {
             if (result.isCancelled()) response.cancel(true);
@@ -101,5 +103,5 @@ public final class KuGouMusicProvider implements IVideoProvider {
         return field != null && field.isJsonPrimitive() ? field.getAsString() : "";
     }
 
-    public record Song(String title, String artist, String path, long durationMs) {}
+    public record Song(String title, String artist, String path, long durationMs, String cover) {}
 }

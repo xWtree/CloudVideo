@@ -40,6 +40,10 @@ public interface IVideoPlayer {
         return getTextureId() >= 0 && getWidth() > 1 && getHeight() > 1;
     }
 
+    default boolean hasActiveMedia() {
+        return false;
+    }
+
     default void stop() {
     }
 

@@ -253,7 +253,9 @@ public class ClientPacketHandler {
                 ScreenVolumeCache.invalidate(pending.dimension(), pending.areaName(), pending.screenName());
             }
         }
-        if (cacheRequestPermission(pending.action())) {
+        boolean removed = status == RequestResultStatus.OK
+                && (pending.action() == VideoPermissionAction.REMOVE_AREA || pending.action() == VideoPermissionAction.REMOVE_SCREEN);
+        if (!removed && cacheRequestPermission(pending.action())) {
             boolean couldPlay = ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, pending.areaName(), pending.screenName());
             if (status == RequestResultStatus.DENIED) {
                 ClientPermissionCache.setAllowed(pending.action(), pending.areaName(), pending.screenName(), false);
@@ -299,9 +301,12 @@ public class ClientPacketHandler {
         long allowedMask = buf.readLong();
         boolean couldPlay = ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, areaName, screenName);
         boolean wasEditable = ClientPermissionCache.appearsInEditor(areaName);
+        VideoPermissionAction removal = screenName.isEmpty() ? VideoPermissionAction.REMOVE_AREA : VideoPermissionAction.REMOVE_SCREEN;
+        boolean couldRemove = ClientPermissionCache.allowedOrUnknown(removal, areaName, screenName);
         ClientPermissionCache.update(areaName, screenName, allowedMask);
         if (couldPlay != ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, areaName, screenName)
-                || wasEditable != ClientPermissionCache.appearsInEditor(areaName)) watchRosterRevision++;
+                || wasEditable != ClientPermissionCache.appearsInEditor(areaName)
+                || couldRemove != ClientPermissionCache.allowedOrUnknown(removal, areaName, screenName)) watchRosterRevision++;
     }
 
     private static void handleConfig(ByteBuf buf, boolean reset) {

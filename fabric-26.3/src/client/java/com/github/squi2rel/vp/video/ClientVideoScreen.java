@@ -24,6 +24,8 @@ public class ClientVideoScreen extends VideoScreen {
     private boolean toPlayIdle;
     private VideoInfo idleInfo;
     private VideoInfo playingInfo;
+    private boolean playingAudioOnly;
+    private MusicScreenOverlay musicOverlay;
     private long toSeek = -1;
     private long startTime = System.currentTimeMillis();
     public boolean interactable = true;
@@ -117,6 +119,7 @@ public class ClientVideoScreen extends VideoScreen {
         IVideoPlayer old = player;
         player = null;
         playingInfo = null;
+        clearMusicOverlay();
         danmaku.stop();
         if (old != null) old.cleanup();
         srtt = -1;
@@ -148,6 +151,23 @@ public class ClientVideoScreen extends VideoScreen {
     }
 
     public void draw(PoseStack matrices, WorldRenderBatch consumers) {
+        ClientVideoScreen music = activeMusicScreen();
+        if (music != null) {
+            long progress = music.player.getProgress();
+            ScreenTextureRegion frame = ScreenTextureRegion.recordAt(progress);
+            if (surface == ScreenSurface.SPHERE_360 && spherePreset) {
+                VideoPlayerRenderer.drawTexture(ScreenTextureRegion.RECORD_TEXTURE, ScreenTextureRegion.RECORD_WIDTH,
+                        ScreenTextureRegion.RECORD_HEIGHT, frame, matrices, consumers, this);
+                Degree360Player.drawTexture(ScreenTextureRegion.RECORD_TEXTURE, frame, matrices, consumers, this, stereo3d);
+            } else {
+                VideoPlayerRenderer.drawMusicTexture(MusicScreenOverlay.BACKGROUND, music.musicOverlay.frameTime(progress),
+                        matrices, consumers, this);
+                long duration = music.player.getTotalProgress();
+                if (duration <= 0) duration = music.playingInfo.durationMs();
+                music.musicOverlay.draw(consumers, this, progress, duration);
+            }
+            return;
+        }
         if (shouldDrawPlaceholder()) {
             boolean showIdleImage = metadata == null || metadata.getBool(ScreenMetadata.KEY_SHOW_IDLE_IMAGE, true);
             if (!shouldKeepFallbackFrame(hasDisplayPlaybackContent(), showIdleImage)) return;
@@ -162,6 +182,14 @@ public class ClientVideoScreen extends VideoScreen {
         player.draw(matrices, consumers, this);
         ClientDanmakuRenderer.draw(matrices, consumers, this);
         ClientDanmakuRenderer.drawSubtitles(matrices, consumers, this);
+    }
+
+    private ClientVideoScreen activeMusicScreen() {
+        ClientVideoScreen playbackScreen = getScreen();
+        if (playbackScreen == null || playbackScreen.player == null || playbackScreen.musicOverlay == null
+                || !playbackScreen.hasPlaybackContent()
+                || !playbackScreen.player.hasActiveMedia()) return null;
+        return playbackScreen;
     }
 
     public int displayTextureId() {
@@ -230,6 +258,15 @@ public class ClientVideoScreen extends VideoScreen {
             if (replacement == null) return;
             player = replacement;
             playingInfo = info;
+            playingAudioOnly = VideoParams.isAudioOnly(info.params())
+                    || VideoParams.looksAudioOnlyPath(info.path())
+                    || VideoParams.looksAudioOnlyPath(info.rawPath());
+            if (playingAudioOnly) {
+                if (musicOverlay == null) musicOverlay = new MusicScreenOverlay();
+                musicOverlay.open(info);
+            } else {
+                clearMusicOverlay();
+            }
             idlePlaying = idle;
             idleInfo = idle ? info : null;
             if (player != old) {
@@ -394,6 +431,7 @@ public class ClientVideoScreen extends VideoScreen {
         toSeek = -1;
         autoSyncInFlight = false;
         playingInfo = null;
+        clearMusicOverlay();
         danmaku.stop();
         subtitles.stop();
         clearIdlePlayback();
@@ -402,6 +440,12 @@ public class ClientVideoScreen extends VideoScreen {
     private void clearIdlePlayback() {
         idlePlaying = false;
         idleInfo = null;
+    }
+
+    private void clearMusicOverlay() {
+        if (musicOverlay == null) return;
+        musicOverlay.close();
+        musicOverlay = null;
     }
 
     private void cancelPlaybackFuture() {

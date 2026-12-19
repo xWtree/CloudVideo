@@ -322,6 +322,11 @@ public class MpvVideoBackend implements VideoBackend {
     }
 
     @Override
+    public boolean hasActiveMedia() {
+        return loaded && !released.get();
+    }
+
+    @Override
     public int getWidth() {
         return width;
     }

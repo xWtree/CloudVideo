@@ -4,6 +4,7 @@ import com.github.squi2rel.vp.video.ScreenSurface;
 import com.github.squi2rel.vp.video.VideoArea;
 import com.github.squi2rel.vp.video.VideoScreen;
 import org.joml.Vector3f;
+import java.util.UUID;
 
 public record VideoPermissionContext(
         String dimension,
@@ -13,8 +14,14 @@ public record VideoPermissionContext(
         Position areaMax,
         Position anchor,
         Position screenMin,
-        Position screenMax
+        Position screenMax,
+        UUID areaOwner
 ) {
+    public VideoPermissionContext(String dimension, String areaName, String screenName, Position areaMin,
+                                  Position areaMax, Position anchor, Position screenMin, Position screenMax) {
+        this(dimension, areaName, screenName, areaMin, areaMax, anchor, screenMin, screenMax, null);
+    }
+
     public VideoPermissionContext(
             String dimension,
             String areaName,
@@ -32,7 +39,8 @@ public record VideoPermissionContext(
 
     public static VideoPermissionContext area(VideoArea area) {
         if (area == null) return global(null);
-        return bounds(area.dim, area.name, area.min, area.max);
+        return new VideoPermissionContext(area.dim, area.name, null, Position.from(area.min), Position.from(area.max),
+                null, null, null, area.ownerId());
     }
 
     public static VideoPermissionContext bounds(String dimension, String areaName, Vector3f first, Vector3f second) {
@@ -96,8 +104,14 @@ public record VideoPermissionContext(
                 area == null ? null : Position.from(area.max),
                 Position.from(anchor),
                 Position.from(screenMin),
-                Position.from(screenMax)
+                Position.from(screenMax),
+                area == null ? null : area.ownerId()
         );
+    }
+
+    boolean isOwnerRemoval(VideoPermissionPlayer player, VideoPermissionAction action) {
+        return hasArea() && areaOwner != null && areaOwner.equals(player.uuid())
+                && (screenName == null ? action == VideoPermissionAction.REMOVE_AREA : action == VideoPermissionAction.REMOVE_SCREEN);
     }
 
     public boolean hasArea() {

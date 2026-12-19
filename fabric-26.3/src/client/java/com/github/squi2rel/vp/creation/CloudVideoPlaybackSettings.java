@@ -68,6 +68,7 @@ final class CloudVideoPlaybackSettings {
     private int saveDelay;
     private int soundOffset = -1;
     private Page page = Page.PLAYBACK;
+    private Component volumeScope = Component.empty();
 
     Component title() {
         return page.title();
@@ -77,6 +78,11 @@ final class CloudVideoPlaybackSettings {
         addPageButton(menu, x, 197, width, Page.PLAYBACK, Icon.SETTINGS);
         addPageButton(menu, x, 232, width, Page.AUDIO, Icon.MUSIC);
         addPageButton(menu, x, 267, width, Page.DANMAKU, Icon.SETTINGS);
+        addPageButton(menu, x, 302, width, Page.ADJUSTMENTS, Icon.SCREEN);
+    }
+
+    boolean adjustmentsOpen() {
+        return page == Page.ADJUSTMENTS;
     }
 
     private void addPageButton(CloudVideoScreen menu, int x, int y, int width, Page target, Icon icon) {
@@ -103,8 +109,16 @@ final class CloudVideoPlaybackSettings {
             case PLAYBACK -> layoutPlayback(menu, x, width);
             case AUDIO -> layoutAudio(menu, x, width);
             case DANMAKU -> danmaku.layout(menu, x, width);
+            case ADJUSTMENTS -> layoutAdjustments(menu, x, width);
         }
         updateControls();
+    }
+
+    private void layoutAdjustments(CloudVideoScreen menu, int x, int width) {
+        var destination = menu.playbackDestination();
+        boolean perScreen = CloudVideoPlaybackAdjustments.layout(x + INSET, OPTIONS_Y + 22, width - 2 * INSET,
+                destination, menu::addPanelWidget);
+        volumeScope = perScreen ? tr("volume_scope_screen", "Volume for %s", destination.name) : tr("volume_scope_global", "Global playback volume");
     }
 
     private void layoutPlayback(CloudVideoScreen menu, int x, int width) {
@@ -197,7 +211,7 @@ final class CloudVideoPlaybackSettings {
         int right = x + w - INSET;
         addChannelChoice(menu, right - 2 * CHANNEL_WIDTH - CHOICE_GAP, CHANNEL_WIDTH, AudioChannelMode.AUTO, configured);
         addChannelChoice(menu, right - CHANNEL_WIDTH, CHANNEL_WIDTH, AudioChannelMode.STEREO, configured);
-        if (soundOffset < 0) soundOffset = Math.min(selectedAudioMode().ordinal(), MAX_AUDIO_OFFSET);
+        if (soundOffset < 0) soundOffset = Math.clamp(selectedAudioMode().ordinal() - AUDIO_ROWS + 1, 0, MAX_AUDIO_OFFSET);
 
         int buttonWidth = w - 2 * INSET - 12;
         for (int row = 0; row < AUDIO_ROWS; row++) {
@@ -303,7 +317,18 @@ final class CloudVideoPlaybackSettings {
             case PLAYBACK -> drawPlayback(graphics, font, x, width);
             case AUDIO -> drawAudio(graphics, font, x, width);
             case DANMAKU -> danmaku.draw(graphics, font, x, width);
+            case ADJUSTMENTS -> drawAdjustments(graphics, font, x, width);
         }
+    }
+
+    private void drawAdjustments(GuiGraphicsExtractor graphics, Font font, int x, int width) {
+        int contentWidth = width - 2 * INSET;
+        int left = x + INSET;
+        card(graphics, x, OPTIONS_Y, width, 104, SIDEBAR);
+        label(graphics, font, tr("brightness_scope", "Applies to all screens"), left, OPTIONS_Y + 76,
+                CloudVideoPanelGrid.columnWidth(contentWidth, 2, 0), MUTED);
+        label(graphics, font, volumeScope, CloudVideoPanelGrid.columnX(left, contentWidth, 2, 1), OPTIONS_Y + 76,
+                CloudVideoPanelGrid.columnWidth(contentWidth, 2, 1), MUTED);
     }
 
     private void drawPlayback(GuiGraphicsExtractor graphics, Font font, int x, int width) {
@@ -517,7 +542,8 @@ final class CloudVideoPlaybackSettings {
     private enum Page {
         PLAYBACK("settings_playback", "Playback & setup"),
         AUDIO("settings_audio", "Sound"),
-        DANMAKU("settings_danmaku", "Danmaku settings");
+        DANMAKU("settings_danmaku", "Danmaku settings"),
+        ADJUSTMENTS("settings_adjustments", "Picture & volume");
 
         private final String key;
         private final String fallback;

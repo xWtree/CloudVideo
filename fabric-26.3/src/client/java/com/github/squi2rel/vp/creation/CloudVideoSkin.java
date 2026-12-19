@@ -38,6 +38,10 @@ final class CloudVideoSkin {
     private static final RenderPipeline CARD_SHAPE = corners("card", 0.066f, 0, 15);
     private static final RenderPipeline POSTER = corners("poster", 0.061f, 0, 15);
     private static final RenderPipeline FEATURE_POSTER = corners("feature_poster", 0.066f, 0, 5);
+    private static final RenderPipeline ROUND_LABEL = corners("record_label", 0.5f, 0, 15);
+    private static final RenderPipeline RECORD = RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET).withLocation(id("pipeline/record"))
+                    .withFragmentShader(id("core/record")).build());
     private static final RenderPipeline WINDOW = corners("window", 0.019f, 1, 15);
     private static final RenderPipeline WINDOW_HEADER = corners("window_header", 0.018f, 1, 3);
     private static final RenderPipeline WINDOW_SIDEBAR = corners("window_sidebar", 0.029f, 2, 4);
@@ -195,6 +199,21 @@ final class CloudVideoSkin {
 
     static void featuredPoster(GuiGraphicsExtractor graphics, Identifier cover, int x, int y, int width, int height) {
         poster(graphics, FEATURE_POSTER, cover, x, y, width, height);
+    }
+
+    static void vinyl(GuiGraphicsExtractor graphics, int x, int y, int size, Identifier cover) {
+        shape(graphics, RECORD, x, y, size, size, 0xFFFFFFFF);
+        int labelSize = size * 4 / 9;
+        int inset = (size - labelSize) / 2;
+        if (cover == null) {
+            shape(graphics, ROUND_LABEL, x + inset, y + inset, labelSize, labelSize, ACCENT);
+            int iconSize = labelSize / 2;
+            int iconInset = (size - iconSize) / 2;
+            musicIcon(graphics, x + iconInset, y + iconInset, iconSize, ON_ACCENT);
+        } else {
+            poster(graphics, ROUND_LABEL, cover, x + inset, y + inset, labelSize, labelSize);
+            shape(graphics, ROUND_LABEL, x + size / 2 - 2, y + size / 2 - 2, 4, 4, BASE);
+        }
     }
 
     private static void poster(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier cover,

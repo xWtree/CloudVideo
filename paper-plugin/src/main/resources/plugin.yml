@@ -61,13 +61,13 @@ permissions:
     description: 创建观影区。领地内另按对应的 Residence 权限判断。
     default: true
   videoplayer.action.remove_area:
-    description: 删除观影区。领地内另按对应的 Residence 权限判断。
+    description: 删除观影区。野外观影区所有者可删除自己的区域，领地内按 Residence 权限判断。
     default: op
   videoplayer.action.create_screen:
     description: 创建屏幕。领地内另按对应的 Residence 权限判断。
     default: true
   videoplayer.action.remove_screen:
-    description: 删除屏幕。领地内另按对应的 Residence 权限判断。
+    description: 删除屏幕。野外观影区所有者可删除区内屏幕，领地内按 Residence 权限判断。
     default: op
   videoplayer.action.update_screen:
     description: 编辑屏幕几何形状。

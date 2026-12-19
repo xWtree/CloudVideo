@@ -44,7 +44,7 @@ public final class CloudMusicCatalog {
         if (!hash.isEmpty()) {
             var song = KuGouMusicProvider.song(hash);
             return new Call<>(song, song.thenApply(item -> new Page(List.of(track(hash, item.title(), item.artist(),
-                    item.durationMs(), KuGouMusicProvider.songLink(hash))), false)));
+                    item.durationMs(), KuGouMusicProvider.songLink(hash), coverUri(item.cover()))), false)));
         }
         var song = CloudMusicProvider.REGEX.matcher(query);
         if (song.find()) {
@@ -107,16 +107,73 @@ public final class CloudMusicCatalog {
             String artist = kuGou && !chart ? value(song, "SingerName") : artists(song, kuGou);
             long millis = number(song, kuGou && !chart ? "Duration" : "duration") * (kuGou ? 1000 : 1);
             String link = kuGou ? KuGouMusicProvider.songLink(id) : "https://music.163.com/song?id=" + id;
-            videos.add(track(id, title, artist, millis, link));
+            URI cover = kuGou ? coverUri(value(song, "album_sizable_cover")) : albumCover(song);
+            videos.add(track(id, title, artist, millis, link, cover));
             if (videos.size() == PAGE_SIZE) break;
         }
         return List.copyOf(videos);
     }
 
-    private static Video track(String id, String title, String artist, long millis, String link) {
+    private static Video track(String id, String title, String artist, long millis, String link, URI cover) {
         long seconds = millis / 1000;
         String duration = seconds > 0 ? String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60) : "";
-        return new Video(id, title, artist, duration, null, "", 1, "", link);
+        return new Video(id, title, artist, duration, cover, "", 1, "", link);
+    }
+
+    private static URI albumCover(JsonObject song) {
+        var album = song.get("album");
+        return album != null && album.isJsonObject() ? coverUri(value(album.getAsJsonObject(), "picUrl")) : null;
+    }
+
+    private static URI coverUri(String url) {
+        if (url.isBlank()) return null;
+        try {
+            String resolved = url.replace("{size}", "150");
+            if (resolved.startsWith("//")) resolved = "https:" + resolved;
+            if (resolved.startsWith("http://")) resolved = "https://" + resolved.substring(7);
+            URI uri = URI.create(resolved);
+            if (isNetEaseCover(uri) && uri.getRawQuery() == null) uri = URI.create(resolved + "?param=160y160");
+            return isMusicCover(uri) ? uri : null;
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+
+    private static boolean isNetEaseCover(URI uri) {
+        return uri.getHost() != null && uri.getHost().matches("p[0-9]+\\.music\\.126\\.net");
+    }
+
+    public static URI worldCover(URI uri) {
+        if (uri == null || !isMusicCover(uri)) return uri;
+        if (isNetEaseCover(uri) && "param=160y160".equals(uri.getRawQuery())) {
+            String address = uri.toString();
+            return URI.create(address.substring(0, address.indexOf('?')) + "?param=640y640");
+        }
+        return uri;
+    }
+
+    public static boolean isMusicCover(URI uri) {
+        if (!"https".equals(uri.getScheme()) || uri.getRawUserInfo() != null || uri.getPort() != -1
+                || uri.getHost() == null || uri.getFragment() != null) return false;
+        return isNetEaseCover(uri) || uri.getHost().equals("imge.kugou.com") || uri.getHost().equals("singerimg.kugou.com");
+    }
+
+    public static Call<byte[]> cover(URI uri) {
+        var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(8)).header("User-Agent", "Mozilla/5.0")
+                .header("Referer", isNetEaseCover(uri) ? "https://music.163.com/" : "https://www.kugou.com/").build();
+        var response = HTTP.sendAsync(request, ignored -> HttpResponse.BodySubscribers.limiting(
+                HttpResponse.BodySubscribers.ofByteArray(), 1024 * 1024));
+        return new Call<>(response, response.thenApply(reply -> {
+            if (reply.statusCode() != 200) throw new IllegalStateException("Music cover HTTP " + reply.statusCode());
+            return reply.body();
+        }));
+    }
+
+    public static String trackKey(String url) {
+        String hash = KuGouMusicProvider.songHash(url);
+        if (!hash.isEmpty()) return "kugou:" + hash;
+        var netease = CloudMusicProvider.REGEX.matcher(url);
+        return netease.find() ? "netease:" + netease.group(1) : url;
     }
 
     private static String artists(JsonObject song, boolean kuGou) {

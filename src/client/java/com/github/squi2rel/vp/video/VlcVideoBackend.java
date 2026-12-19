@@ -72,6 +72,11 @@ public class VlcVideoBackend implements VideoBackend {
     }
 
     @Override
+    public boolean hasActiveMedia() {
+        return decoder != null && decoder.hasActiveMedia();
+    }
+
+    @Override
     public int getWidth() {
         return width;
     }

@@ -55,6 +55,7 @@ public final class VideoCreationEditor {
     private static final VideoCreationEditor INSTANCE = new VideoCreationEditor();
 
     private final Draft draft = new Draft();
+    private CloudVideoScreen previousMenu;
     private final ArrayList<SelectionPoint> points = new ArrayList<>();
 
     private KeyMapping openKey;
@@ -127,12 +128,10 @@ public final class VideoCreationEditor {
         }
         while (openKey.consumeClick()) {
             stopDragging();
-            if (selecting) {
-                CLIENT.gui.setScreen(new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()));
-            } else if (client.gui.screen() instanceof CloudVideoScreen panel) {
+            if (client.gui.screen() instanceof CloudVideoScreen panel) {
                 panel.onClose();
-            } else if (client.gui.screen() == null) {
-                client.gui.setScreen(new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()));
+            } else if (selecting || client.gui.screen() == null) {
+                openConfigScreen();
             }
         }
     }
@@ -248,11 +247,18 @@ public final class VideoCreationEditor {
     }
 
     public void openConfigScreen() {
-        CLIENT.gui.setScreen(new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()));
+        CloudVideoScreen next = selecting ? null : previousMenu;
+        previousMenu = null;
+        CLIENT.gui.setScreen(next == null ? new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()) : next);
     }
 
     public void openConfigScreen(ClientVideoScreen selectedScreen) {
+        previousMenu = null;
         CLIENT.gui.setScreen(new CloudVideoScreen(this, selectedScreen));
+    }
+
+    void rememberMenu(CloudVideoScreen menu) {
+        previousMenu = menu;
     }
 
     public void beginSelection(Draft updated) {
@@ -291,6 +297,7 @@ public final class VideoCreationEditor {
     }
 
     public void clear() {
+        previousMenu = null;
         selecting = false;
         selectingSpherePreset = false;
         points.clear();

@@ -11,6 +11,7 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
 
 import static com.github.squi2rel.vp.VideoPlayerClient.config;
 
@@ -72,7 +73,29 @@ final class VideoPlayerRenderer {
     static void drawTexture(int textureId, int textureWidth, int textureHeight,
                             PoseStack matrices, WorldRenderBatch consumers, ClientVideoScreen target) {
         if (textureId < 0) return;
+        drawTexture(ScreenRenderer.textureIdentifier(textureId), textureWidth, textureHeight,
+                ScreenTextureRegion.FULL, matrices, consumers, target);
+    }
 
+    static void drawTexture(Identifier texture, int textureWidth, int textureHeight, ScreenTextureRegion region,
+                            PoseStack matrices, WorldRenderBatch consumers, ClientVideoScreen target) {
+        drawTexture(texture, textureWidth, textureHeight, region, matrices, consumers, target,
+                ScreenRenderer.getLayer(texture), color(), true);
+    }
+
+    static void drawMusicTexture(Identifier texture, long frameTime, PoseStack matrices,
+                                 WorldRenderBatch consumers, ClientVideoScreen target) {
+        // 着色器用顶点 Alpha 表示相邻两帧之间的时间，画面的透明度仍取自贴图。
+        boolean interpolate = ScreenRenderer.useMusicShaders();
+        int tint = interpolate ? (color() & 0xFFFFFF) | (ScreenTextureRegion.blendAt(frameTime) << 24) : color();
+        RenderType layer = interpolate ? ScreenRenderer.getMusicLayer(texture) : ScreenRenderer.getLayer(texture);
+        drawTexture(texture, ScreenTextureRegion.RECORD_WIDTH, ScreenTextureRegion.RECORD_HEIGHT,
+                ScreenTextureRegion.recordAt(frameTime), matrices, consumers, target, layer, tint, false);
+    }
+
+    private static void drawTexture(Identifier texture, int textureWidth, int textureHeight, ScreenTextureRegion region,
+                                    PoseStack matrices, WorldRenderBatch consumers, ClientVideoScreen target,
+                                    RenderType layer, int tint, boolean backing) {
         ScreenGeometry geometry;
         try {
             geometry = target.geometry();
@@ -101,15 +124,16 @@ final class VideoPlayerRenderer {
         List<Vector3f> vertices = geometry.localVertices();
         List<Vector2f> mappedUvs = mappedUvs(target, vertices);
         Vector3f normal = geometry.normal();
-        VertexConsumer backingConsumer = consumers.getBuffer(ScreenRenderer.getBackingLayer(textureId));
-        for (int i = 0; i < triangles.length; i += 3) {
-            drawBackingTriangle(mat, backingConsumer, target, geometry, vertices, triangles, i, bounds, mappedUvs, normal);
+        if (backing) {
+            VertexConsumer backingConsumer = consumers.getBuffer(ScreenRenderer.getBackingLayer(texture));
+            for (int i = 0; i < triangles.length; i += 3) {
+                drawBackingTriangle(mat, backingConsumer, target, geometry, vertices, triangles, i, bounds, mappedUvs, normal);
+            }
         }
 
-        RenderType layer = ScreenRenderer.getLayer(textureId);
         VertexConsumer consumer = consumers.getBuffer(layer);
         for (int i = 0; i < triangles.length; i += 3) {
-            drawTextureTriangle(mat, consumer, target, geometry, vertices, triangles, i, bounds, mappedUvs, normal);
+            drawTextureTriangle(mat, consumer, target, geometry, vertices, triangles, i, bounds, mappedUvs, normal, region, tint);
         }
     }
 
@@ -141,9 +165,11 @@ final class VideoPlayerRenderer {
 
     private static void drawTextureTriangle(Matrix4f mat, VertexConsumer consumer, ClientVideoScreen target,
                                             ScreenGeometry geometry, List<Vector3f> vertices, int[] triangles, int offset,
-                                            float[] bounds, List<Vector2f> mappedUvs, Vector3f normal) {
+                                            float[] bounds, List<Vector2f> mappedUvs, Vector3f normal, ScreenTextureRegion region,
+                                            int tint) {
         if (mappedUvs != null) {
-            drawMappedTextureTriangle(mat, consumer, vertices, triangles, offset, mappedUvs, normal);
+            drawMappedTextureTriangle(mat, consumer, vertices, triangles, offset, mappedUvs, tint, normal, TRIANGLE_QUAD_ORDER, region);
+            drawMappedTextureTriangle(mat, consumer, vertices, triangles, offset, mappedUvs, tint, normal, REVERSED_TRIANGLE_QUAD_ORDER, region);
             return;
         }
         ArrayList<ProjectedVertex> polygon = trianglePolygon(geometry, vertices, triangles, offset);
@@ -152,21 +178,22 @@ final class VideoPlayerRenderer {
 
         ProjectedVertex first = polygon.getFirst();
         for (int i = 1; i < polygon.size() - 1; i++) {
-            drawTextureVertex(mat, consumer, target, geometry, first, bounds, normal);
-            drawTextureVertex(mat, consumer, target, geometry, polygon.get(i), bounds, normal);
-            drawTextureVertex(mat, consumer, target, geometry, polygon.get(i + 1), bounds, normal);
-            drawTextureVertex(mat, consumer, target, geometry, polygon.get(i + 1), bounds, normal);
-            drawTextureVertex(mat, consumer, target, geometry, first, bounds, normal);
-            drawTextureVertex(mat, consumer, target, geometry, polygon.get(i + 1), bounds, normal);
-            drawTextureVertex(mat, consumer, target, geometry, polygon.get(i), bounds, normal);
-            drawTextureVertex(mat, consumer, target, geometry, polygon.get(i), bounds, normal);
+            drawTextureVertex(mat, consumer, target, geometry, first, bounds, normal, region, tint);
+            drawTextureVertex(mat, consumer, target, geometry, polygon.get(i), bounds, normal, region, tint);
+            drawTextureVertex(mat, consumer, target, geometry, polygon.get(i + 1), bounds, normal, region, tint);
+            drawTextureVertex(mat, consumer, target, geometry, polygon.get(i + 1), bounds, normal, region, tint);
+            drawTextureVertex(mat, consumer, target, geometry, first, bounds, normal, region, tint);
+            drawTextureVertex(mat, consumer, target, geometry, polygon.get(i + 1), bounds, normal, region, tint);
+            drawTextureVertex(mat, consumer, target, geometry, polygon.get(i), bounds, normal, region, tint);
+            drawTextureVertex(mat, consumer, target, geometry, polygon.get(i), bounds, normal, region, tint);
         }
     }
 
     private static void drawTextureVertex(Matrix4f mat, VertexConsumer consumer, ClientVideoScreen target,
-                                          ScreenGeometry geometry, ProjectedVertex projected, float[] bounds, Vector3f normal) {
+                                          ScreenGeometry geometry, ProjectedVertex projected, float[] bounds, Vector3f normal,
+                                          ScreenTextureRegion region, int tint) {
         Vector2f uv = geometry.textureCoord(projected.texturePoint.x, projected.texturePoint.y, bounds, target.u1, target.v1, target.u2, target.v2);
-        drawVertex(mat, consumer, projected.vertex, uv.x, uv.y, normal);
+        drawVertex(mat, consumer, projected.vertex, region.u(uv.x), region.v(uv.y), tint, normal);
     }
 
     private static void drawTriangle(IVideoPlayer player, Matrix4f mat, VertexConsumer consumer, ClientVideoScreen target,
@@ -201,15 +228,10 @@ final class VideoPlayerRenderer {
         player.drawVertex(mat, consumer, projected.vertex, uv, normal, target);
     }
 
-    private static void drawMappedTextureTriangle(Matrix4f mat, VertexConsumer consumer, List<Vector3f> vertices,
-                                                  int[] triangles, int offset, List<Vector2f> uvs, Vector3f normal) {
-        drawMappedTextureTriangle(mat, consumer, vertices, triangles, offset, uvs, normal, TRIANGLE_QUAD_ORDER);
-        drawMappedTextureTriangle(mat, consumer, vertices, triangles, offset, uvs, normal, REVERSED_TRIANGLE_QUAD_ORDER);
-    }
-
     private static void drawMappedBackingTriangle(Matrix4f mat, VertexConsumer consumer, List<Vector3f> vertices,
                                                   int[] triangles, int offset, List<Vector2f> uvs, Vector3f normal) {
-        drawMappedTextureTriangle(mat, consumer, vertices, triangles, offset, uvs, BACKING_COLOR, normal, TRIANGLE_QUAD_ORDER);
+        drawMappedTextureTriangle(mat, consumer, vertices, triangles, offset, uvs, BACKING_COLOR, normal, TRIANGLE_QUAD_ORDER,
+                ScreenTextureRegion.FULL);
     }
 
     private static void drawMappedTriangle(IVideoPlayer player, Matrix4f mat, VertexConsumer consumer, ClientVideoScreen target,
@@ -220,18 +242,12 @@ final class VideoPlayerRenderer {
     }
 
     private static void drawMappedTextureTriangle(Matrix4f mat, VertexConsumer consumer, List<Vector3f> vertices,
-                                                  int[] triangles, int offset, List<Vector2f> uvs, Vector3f normal,
-                                                  int[] order) {
-        drawMappedTextureTriangle(mat, consumer, vertices, triangles, offset, uvs, color(), normal, order);
-    }
-
-    private static void drawMappedTextureTriangle(Matrix4f mat, VertexConsumer consumer, List<Vector3f> vertices,
                                                   int[] triangles, int offset, List<Vector2f> uvs, int color, Vector3f normal,
-                                                  int[] order) {
+                                                  int[] order, ScreenTextureRegion region) {
         for (int triangleOffset : order) {
             int vertexIndex = triangles[offset + triangleOffset];
             Vector2f uv = uvs.get(vertexIndex);
-            drawVertex(mat, consumer, vertices.get(vertexIndex), uv.x, uv.y, color, normal);
+            drawVertex(mat, consumer, vertices.get(vertexIndex), region.u(uv.x), region.v(uv.y), color, normal);
         }
     }
 

@@ -171,6 +171,11 @@ public class VideoPlayer extends AbstractScreenPlayer implements RateAdjustableP
     }
 
     @Override
+    public boolean hasActiveMedia() {
+        return initialized && backend.hasActiveMedia();
+    }
+
+    @Override
     public long getTotalProgress() {
         return backend.getTotalProgress();
     }

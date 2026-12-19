@@ -11,4 +11,9 @@ public interface GuiTextPipelineAccessor {
     static RenderPipeline.Snippet cloudvideo$getGuiTextSnippet() {
         throw new AssertionError();
     }
+
+    @Accessor("WORLD_TEXT_SNIPPET")
+    static RenderPipeline.Snippet cloudvideo$getWorldTextSnippet() {
+        throw new AssertionError();
+    }
 }

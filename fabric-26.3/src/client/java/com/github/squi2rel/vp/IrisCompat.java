@@ -14,4 +14,8 @@ final class IrisCompat {
             api.assignPipeline(pipeline, IrisProgram.TEXTURED);
         }
     }
+
+    static boolean isShaderPackInUse() {
+        return IrisApi.getInstance().isShaderPackInUse();
+    }
 }

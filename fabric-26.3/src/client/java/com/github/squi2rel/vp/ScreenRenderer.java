@@ -3,6 +3,7 @@ package com.github.squi2rel.vp;
 import com.github.squi2rel.vp.creation.SelectionPreviewRenderer;
 import com.github.squi2rel.vp.danmaku.ClientDanmakuRenderer;
 import com.github.squi2rel.vp.mixin.client.DrawContextAccessor;
+import com.github.squi2rel.vp.mixin.client.GuiTextPipelineAccessor;
 import com.github.squi2rel.vp.render.ExternalTextureRegistry;
 import com.github.squi2rel.vp.render.FrameRenderSnapshot;
 import com.github.squi2rel.vp.render.WorldRenderBatch;
@@ -14,6 +15,8 @@ import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -47,16 +50,19 @@ import static com.github.squi2rel.vp.VideoPlayerClient.screens;
 @SuppressWarnings({"resource", "DataFlowIssue"})
 public final class ScreenRenderer {
     private static final String SAMPLER = "Sampler0";
+    private static final boolean IRIS_LOADED = FabricLoader.getInstance().isModLoaded("iris");
     private static final Identifier PLACEHOLDER_TEXTURE = Identifier.fromNamespaceAndPath("videoplayer", "placeholder.png");
     private static final ExternalTextureRegistry EXTERNAL_TEXTURES = new ExternalTextureRegistry();
     private static final RenderPipeline VIDEO_WORLD_PIPELINE = createVideoPipeline("video_world");
     private static final RenderPipeline VIDEO_TRANSLUCENT_PIPELINE = createVideoPipeline("video_translucent");
+    private static final RenderPipeline MUSIC_PIPELINE = createVideoPipeline("music_screen",
+            Identifier.fromNamespaceAndPath("cloudvideo", "core/music_screen"));
     private static final Map<LayerKey, RenderType> VIDEO_LAYERS = new ConcurrentHashMap<>();
     private static final Quaternionf rotation = new Quaternionf();
     private static volatile FrameRenderSnapshot frameSnapshot = FrameRenderSnapshot.EMPTY;
 
     static {
-        if (FabricLoader.getInstance().isModLoaded("iris")) {
+        if (IRIS_LOADED) {
             try {
                 IrisCompat.registerTexturedPipelines(VIDEO_WORLD_PIPELINE, VIDEO_TRANSLUCENT_PIPELINE);
             } catch (LinkageError | RuntimeException error) {
@@ -124,6 +130,34 @@ public final class ScreenRenderer {
         return getVideoLayer(texture, LayerKind.WORLD);
     }
 
+    public static RenderType getMusicLayer(Identifier texture) {
+        return getVideoLayer(texture, LayerKind.MUSIC);
+    }
+
+    public static boolean useMusicShaders() {
+        if (!IRIS_LOADED) return true;
+        try {
+            return !IrisCompat.isShaderPackInUse();
+        } catch (LinkageError | RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    public static RenderType getMusicGlyphLayer(Identifier texture) {
+        return getVideoLayer(texture, LayerKind.MUSIC_GLYPH);
+    }
+
+    private static final class MusicGlyphPipeline {
+        private static final RenderPipeline INSTANCE = RenderPipelines.register(
+                RenderPipeline.builder(GuiTextPipelineAccessor.cloudvideo$getWorldTextSnippet())
+                        .withLocation(Identifier.fromNamespaceAndPath("cloudvideo", "pipeline/music_glyph"))
+                        .withFragmentShader(Identifier.fromNamespaceAndPath("cloudvideo", "core/glyph"))
+                        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                        .withDepthStencilState(DepthStencilState.DEFAULT)
+                        .withCull(false)
+                        .build());
+    }
+
     public static RenderType getTranslucentLayer(int textureId) {
         return getVideoLayer(textureIdentifier(textureId), LayerKind.TRANSLUCENT);
     }
@@ -138,6 +172,14 @@ public final class ScreenRenderer {
 
     public static RenderType getBackingLayer(int textureId) {
         return getVideoLayer(textureIdentifier(textureId), LayerKind.BACKING);
+    }
+
+    public static RenderType getBackingLayer(Identifier texture) {
+        return getVideoLayer(texture, LayerKind.BACKING);
+    }
+
+    public static void forgetTextureLayer(Identifier texture) {
+        VIDEO_LAYERS.keySet().removeIf(key -> key.texture.equals(texture));
     }
 
     public static Identifier textureIdentifier(int textureId) {
@@ -286,20 +328,34 @@ public final class ScreenRenderer {
     private static RenderType createVideoLayer(LayerKey key) {
         String name = "videoplayer_video_" + key.kind.name().toLowerCase() + "_"
                 + key.texture.toString().replace(':', '_').replace('/', '_');
-        RenderPipeline pipeline = key.kind == LayerKind.TRANSLUCENT ? VIDEO_TRANSLUCENT_PIPELINE : VIDEO_WORLD_PIPELINE;
+        RenderPipeline pipeline = switch (key.kind) {
+            case TRANSLUCENT -> VIDEO_TRANSLUCENT_PIPELINE;
+            case MUSIC -> MUSIC_PIPELINE;
+            case MUSIC_GLYPH -> MusicGlyphPipeline.INSTANCE;
+            default -> VIDEO_WORLD_PIPELINE;
+        };
         RenderSetup.RenderSetupBuilder builder = RenderSetup.builder(pipeline)
                 .withTexture(SAMPLER, key.texture);
+        if (key.kind == LayerKind.MUSIC_GLYPH) {
+            builder.withTexture(SAMPLER, key.texture, () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            builder.useLightmap();
+        }
         if (key.kind.sortOnUpload) builder.sortOnUpload();
         return RenderType.create(name, builder.createRenderSetup());
     }
 
     private static RenderPipeline createVideoPipeline(String name) {
+        return createVideoPipeline(name, null);
+    }
+
+    private static RenderPipeline createVideoPipeline(String name, Identifier fragmentShader) {
         RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
                 .withLocation(Identifier.fromNamespaceAndPath("videoplayer", name))
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withDepthStencilState(DepthStencilState.DEFAULT)
                 .withCull(false);
+        if (fragmentShader != null) builder.withFragmentShader(fragmentShader);
         builder.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT));
         return RenderPipelines.register(builder.build());
     }
@@ -309,6 +365,8 @@ public final class ScreenRenderer {
 
     private enum LayerKind {
         WORLD(false),
+        MUSIC(false),
+        MUSIC_GLYPH(false),
         TRANSLUCENT(true),
         BACKING(false);
 

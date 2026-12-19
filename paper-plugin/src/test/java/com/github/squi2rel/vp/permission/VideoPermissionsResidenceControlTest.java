@@ -14,6 +14,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class VideoPermissionsResidenceControlTest {
     @Test
+    void ownerCanDeleteInWildernessButExplicitDenialsStillApply() {
+        String removeScreen = "videoplayer.action.remove_screen";
+        Player owner = player(false, false, Set.of());
+        Player other = player(false, false, Set.of());
+        Player restricted = player(false, false, Set.of(), Set.of(removeScreen));
+        var area = new VideoPermissionContext("world", "area", null, null, null, null, null, null, owner.getUniqueId());
+        var screen = new VideoPermissionContext("world", "area", "screen", null, null, null, null, null, owner.getUniqueId());
+        var restrictedScreen = new VideoPermissionContext("world", "area", "screen", null, null, null, null, null, restricted.getUniqueId());
+
+        assertTrue(VideoPermissions.allowed(VideoPermissions.player(owner), VideoPermissionAction.REMOVE_AREA, area));
+        assertTrue(VideoPermissions.allowed(VideoPermissions.player(owner), VideoPermissionAction.REMOVE_SCREEN, screen));
+        assertTrue((VideoPermissions.mask(VideoPermissions.player(owner), screen) & VideoPermissionAction.REMOVE_SCREEN.bit()) != 0);
+        assertFalse(VideoPermissions.allowed(VideoPermissions.player(other), VideoPermissionAction.REMOVE_SCREEN, screen));
+        assertFalse(VideoPermissions.allowed(VideoPermissions.player(restricted), VideoPermissionAction.REMOVE_SCREEN, restrictedScreen));
+
+        VideoPermissions.setAreaResolver((player, action, context) -> AreaPermissionDecision.DENY);
+        assertFalse(VideoPermissions.allowed(VideoPermissions.player(owner), VideoPermissionAction.REMOVE_AREA, area));
+        assertFalse(VideoPermissions.allowed(VideoPermissions.player(owner), VideoPermissionAction.REMOVE_SCREEN, screen));
+    }
+
+    @Test
     void preparedMaskPreservesEverySingleActionDecision() {
         Player player = player(false, false, Set.of("videoplayer.action.play", "videoplayer.action.remove_screen"));
         VideoPermissions.setAreaResolver((ignored, action, context) -> switch (action) {
@@ -180,6 +201,10 @@ class VideoPermissionsResidenceControlTest {
     }
 
     private static Player player(boolean op, boolean offline, Set<String> permissions) {
+        return player(op, offline, permissions, Set.of());
+    }
+
+    private static Player player(boolean op, boolean offline, Set<String> permissions, Set<String> denied) {
         UUID uuid = UUID.randomUUID();
         return (Player) Proxy.newProxyInstance(
                 Player.class.getClassLoader(),
@@ -188,6 +213,7 @@ class VideoPermissionsResidenceControlTest {
                     case "isOnline" -> !offline;
                     case "isOp" -> op;
                     case "hasPermission" -> permissions.contains(args[0]);
+                    case "isPermissionSet" -> permissions.contains(args[0]) || denied.contains(args[0]);
                     case "getUniqueId" -> uuid;
                     case "getName" -> "player";
                     case "hashCode" -> System.identityHashCode(proxy);

@@ -12,7 +12,7 @@ public final class VideoPermissions {
             VideoPermissionAction.REMOVE_SCREEN
     ));
     private static final GlobalPermissionChecker DEFAULT_GLOBAL = (player, action, context) ->
-            player.opOrGameMaster() || PUBLIC_ACTIONS.contains(action);
+            player.opOrGameMaster() || PUBLIC_ACTIONS.contains(action) || context.isOwnerRemoval(player, action);
     private static final AreaPermissionChecker ALLOW_AREA = (player, action, context) -> true;
 
     private static volatile GlobalPermissionChecker globalChecker = DEFAULT_GLOBAL;

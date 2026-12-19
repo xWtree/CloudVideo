@@ -373,6 +373,10 @@ public class VlcDecoder {
         return paused ? lastPlayTime : System.currentTimeMillis() - lastPlayUpdateTime + lastPlayTime;
     }
 
+    boolean hasActiveMedia() {
+        return !released.get() && !stopped.get() && !awaitingPlaybackStart;
+    }
+
     public long getTotalProgress() {
         if (released.get()) return 0;
         long known = durationMs;

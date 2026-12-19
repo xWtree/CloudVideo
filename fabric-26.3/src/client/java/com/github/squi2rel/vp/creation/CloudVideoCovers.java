@@ -1,6 +1,7 @@
 package com.github.squi2rel.vp.creation;
 
 import com.github.squi2rel.vp.provider.bilibili.BiliCatalogClient;
+import com.github.squi2rel.vp.provider.music.CloudMusicCatalog;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -8,6 +9,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import javax.imageio.ImageIO;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Collection;
@@ -16,10 +20,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
-final class CloudVideoCovers {
+public final class CloudVideoCovers {
     private static final AtomicInteger IDS = new AtomicInteger();
     private final Map<URI, Cover> visible = new HashMap<>();
+    private final int musicImageSize;
     private URI featured;
+
+    public CloudVideoCovers() {
+        this(256);
+    }
+
+    public CloudVideoCovers(int musicImageSize) {
+        this.musicImageSize = musicImageSize;
+    }
 
     Identifier texture(BiliCatalogClient.Video video, boolean large) {
         Cover cover = visible.get(large ? featured : video.cover());
@@ -27,9 +40,14 @@ final class CloudVideoCovers {
         return cover != null && cover.loaded ? cover.id : null;
     }
 
-    Identifier texture(URI uri) {
+    public Identifier texture(URI uri) {
         Cover cover = visible.get(uri);
         return cover != null && cover.loaded ? cover.id : null;
+    }
+
+    public CoverPalette palette(URI uri) {
+        Cover cover = visible.get(uri);
+        return cover == null || cover.palette == null ? CoverPalette.DEFAULT : cover.palette;
     }
 
     void show(List<BiliCatalogClient.Video> videos, BiliCatalogClient.Video selected, int featuredPixels) {
@@ -40,7 +58,7 @@ final class CloudVideoCovers {
         update(addresses);
     }
 
-    void showImages(List<URI> addresses) {
+    public void showImages(List<URI> addresses) {
         featured = null;
         update(addresses);
     }
@@ -67,9 +85,14 @@ final class CloudVideoCovers {
 
     private void load(URI address, Cover cover) {
         var call = cover.request;
-        call.result().thenApplyAsync(CloudVideoCovers::decode).whenComplete((image, error) ->
+        call.result().thenApplyAsync(data -> {
+            boolean music = CloudMusicCatalog.isMusicCover(address);
+            NativeImage image = decode(data, music, musicImageSize);
+            return image == null ? null : new Artwork(image, music ? CoverPalette.extract(image) : null);
+        }).whenComplete((artwork, error) ->
                 Minecraft.getInstance().execute(() -> {
-                    if (image == null) return;
+                    if (artwork == null) return;
+                    NativeImage image = artwork.image();
                     if (visible.get(address) != cover) {
                         image.close();
                         return;
@@ -83,6 +106,7 @@ final class CloudVideoCovers {
                     }
                     try {
                         Minecraft.getInstance().getTextureManager().register(cover.id, texture);
+                        cover.palette = artwork.palette();
                         cover.loaded = true;
                     } catch (RuntimeException failed) {
                         texture.close();
@@ -90,7 +114,10 @@ final class CloudVideoCovers {
                 }));
     }
 
-    private static NativeImage decode(byte[] data) {
+    private record Artwork(NativeImage image, CoverPalette palette) {}
+
+    private static NativeImage decode(byte[] data, boolean allowJpeg, int musicImageSize) {
+        if (allowJpeg && data.length >= 2 && data[0] == (byte) 0xff && data[1] == (byte) 0xd8) return decodeJpeg(data, musicImageSize);
         // 封面接口应返回 PNG。先限制像素尺寸，避免异常封面占用大量内存。
         if (data.length < 24 || data[0] != (byte) 137 || data[1] != 80 || data[2] != 78 || data[3] != 71) return null;
         var header = java.nio.ByteBuffer.wrap(data);
@@ -104,7 +131,37 @@ final class CloudVideoCovers {
         }
     }
 
-    void close() {
+    private static NativeImage decodeJpeg(byte[] data, int maxSize) {
+        var readers = ImageIO.getImageReadersByFormatName("JPEG");
+        if (!readers.hasNext()) return null;
+        var reader = readers.next();
+        try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(data))) {
+            reader.setInput(input, true, true);
+            int width = reader.getWidth(0);
+            int height = reader.getHeight(0);
+            if (width < 1 || height < 1 || width > 1280 || height > 1280) return null;
+            int sample = Math.max(1, (Math.max(width, height) + maxSize - 1) / maxSize);
+            var params = reader.getDefaultReadParam();
+            params.setSourceSubsampling(sample, sample, 0, 0);
+            var decoded = reader.read(0, params);
+            var image = new NativeImage(decoded.getWidth(), decoded.getHeight(), false);
+            try {
+                for (int y = 0; y < image.getHeight(); y++) {
+                    for (int x = 0; x < image.getWidth(); x++) image.setPixel(x, y, decoded.getRGB(x, y));
+                }
+                return image;
+            } catch (RuntimeException failure) {
+                image.close();
+                throw failure;
+            }
+        } catch (IOException | RuntimeException invalid) {
+            return null;
+        } finally {
+            reader.dispose();
+        }
+    }
+
+    public void close() {
         visible.values().forEach(Cover::close);
         visible.clear();
         featured = null;
@@ -114,14 +171,18 @@ final class CloudVideoCovers {
         final Identifier id = CloudVideoSkin.id("covers/" + IDS.incrementAndGet());
         final BiliCatalogClient.Call<byte[]> request;
         boolean loaded;
+        CoverPalette palette;
 
         Cover(URI address) {
-            request = BiliCatalogClient.cover(address);
+            request = CloudMusicCatalog.isMusicCover(address) ? CloudMusicCatalog.cover(address) : BiliCatalogClient.cover(address);
         }
 
         void close() {
             request.cancel();
-            if (loaded) Minecraft.getInstance().getTextureManager().release(id);
+            if (loaded) {
+                com.github.squi2rel.vp.ScreenRenderer.forgetTextureLayer(id);
+                Minecraft.getInstance().getTextureManager().release(id);
+            }
         }
     }
 
