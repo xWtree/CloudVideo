@@ -83,10 +83,6 @@ final class CloudVideoPlaybackSettings {
         }).leadingIcon(icon);
     }
 
-    void openDanmaku(CloudVideoScreen menu) {
-        show(menu, Page.DANMAKU);
-    }
-
     private void show(CloudVideoScreen menu, Page target) {
         flush();
         page = target;
