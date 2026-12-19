@@ -50,15 +50,21 @@ final class CloudVideoAdvancedPanel extends Screen {
     private static final int GAP = CloudVideoPanelGrid.GAP;
     private static final int CONTROL_HEIGHT = CloudVideoPanelGrid.CONTROL_HEIGHT;
     private static final int ROW_HEIGHT = CONTROL_HEIGHT + 4;
-    private static final int BUTTON_ROW_GAP = 40;
+    private static final int META_FIELD_STEP = 58;
+    private static final int META_VOLUME_Y = 48;
+    private static final int META_KEY_Y = META_VOLUME_Y + META_FIELD_STEP;
+    private static final int META_VALUE_Y = META_KEY_Y + META_FIELD_STEP;
+    private static final int META_LIST_HEADING_Y = META_VALUE_Y + CONTROL_HEIGHT + 30;
+    private static final int META_LIST_Y = META_LIST_HEADING_Y + 28;
     private static final int FORM_ROW_GAP = 54;
     private static final int SETTING_ROW_STEP = CONTROL_HEIGHT + GAP;
     private static final int PARAM_ROW_GAP = FORM_ROW_GAP;
     private static final int LABEL_OFFSET = 13;
     private static final int DETAIL_ROW_HEIGHT = 22;
-    private static final int SCREEN_SETTINGS_DISPLAY_Y = 32;
-    private static final int SCREEN_SETTINGS_META_Y = SCREEN_SETTINGS_DISPLAY_Y + SETTING_ROW_STEP * 6 + CONTROL_HEIGHT + 24;
-    private static final int SCREEN_SETTINGS_META_CONTENT_Y = SCREEN_SETTINGS_META_Y + 18;
+    private static final int SCREEN_SETTINGS_DISPLAY_Y = 46;
+    private static final int SCREEN_SETTINGS_META_Y = SCREEN_SETTINGS_DISPLAY_Y + SETTING_ROW_STEP * 6 + CONTROL_HEIGHT + 28;
+    private static final int META_CARD_INSET_Y = 46;
+    private static final int SCREEN_SETTINGS_META_CONTENT_Y = SCREEN_SETTINGS_META_Y + META_CARD_INSET_Y;
     private static final int PLAYBACK_PROGRESS_HEIGHT = CONTROL_HEIGHT;
     private static final int PLAYER_CARD_HEIGHT = 188;
     private static final int PLAYER_PROGRESS_OFFSET = 83;
@@ -69,7 +75,6 @@ final class CloudVideoAdvancedPanel extends Screen {
     private static final int SECTION_FIRST_ROW = 49;
     private static final int PLAYBACK_ROW_STEP = 48;
 
-    private static final int PLAYBACK_COMPACT_CONTROLS_MAX_WIDTH = 320;
     private static final long PLAYBACK_SEEK_THROTTLE_MS = 250L;
     private static final long PLAYBACK_PREVIEW_END_GUARD_MS = 1000L;
     private static final float MIN_SCREEN_SCALE = 0.0625f;
@@ -101,6 +106,9 @@ final class CloudVideoAdvancedPanel extends Screen {
     private int screenScroll;
     private int contentScroll;
     private CloudVideoStandbySettings standby;
+    private ClientVideoScreen metadataDraftScreen;
+    private String metadataKeyDraft = "";
+    private String metadataValueDraft;
     private boolean confirmDeleteArea;
     private boolean confirmDeleteScreen;
     private WidgetGroup widgetGroup = WidgetGroup.FIXED;
@@ -218,6 +226,11 @@ final class CloudVideoAdvancedPanel extends Screen {
     protected void init() {
         ensureSelection();
         if (tab == Tab.SCREEN_SETTINGS) {
+            if (metadataDraftScreen != selectedScreen()) {
+                metadataDraftScreen = selectedScreen();
+                metadataKeyDraft = "";
+                metadataValueDraft = null;
+            }
             ClientVideoScreen target = selectedPlaybackScreen();
             if (target == null) standby = null;
             else if (standby == null || standby.screen() != target) standby = new CloudVideoStandbySettings(target);
@@ -587,15 +600,11 @@ final class CloudVideoAdvancedPanel extends Screen {
     private int estimateScreenSettingsHeight(int offset) {
         ClientVideoScreen screen = selectedScreen();
         int entries = screen == null ? 0 : screen.metadata.entries().size();
-        int displayHeight = SCREEN_SETTINGS_META_Y;
-        boolean compactMeta = mainW() < PLAYBACK_COMPACT_CONTROLS_MAX_WIDTH;
-        int metadataLabelOffset = compactMeta ? 254 : 173;
-        int metadataRowOffset = metadataLabelOffset + 23;
-        int metadataContentBottom = entries == 0
-                ? metadataRowOffset + 12
-                : metadataRowOffset + entries * DETAIL_ROW_HEIGHT + 4;
-        int metaHeight = SCREEN_SETTINGS_META_CONTENT_Y + standbyHeight() + Math.max(metadataLabelOffset, metadataContentBottom);
-        return offset + Math.max(displayHeight, metaHeight);
+        return offset + SCREEN_SETTINGS_META_CONTENT_Y + standbyHeight() + metadataHeight(entries) + 16;
+    }
+
+    private int metadataHeight(int entries) {
+        return META_LIST_Y + Math.max(1, entries) * DETAIL_ROW_HEIGHT + CloudVideoPanelGrid.INSET;
     }
 
     private void addSidebar(int x, List<String> areas) {
@@ -956,9 +965,10 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private void initScreenSettings(int x, int y, int width) {
-        initDisplay(x, y + SCREEN_SETTINGS_DISPLAY_Y, width);
+        int inset = CloudVideoPanelGrid.INSET;
+        initDisplay(x + inset, y + SCREEN_SETTINGS_DISPLAY_Y, width - 2 * inset);
         if (standby != null) standby.init(this, x, y + SCREEN_SETTINGS_META_Y, width);
-        initMeta(x, y + SCREEN_SETTINGS_META_CONTENT_Y + standbyHeight(), width);
+        initMeta(x + inset, y + SCREEN_SETTINGS_META_CONTENT_Y + standbyHeight(), width - 2 * inset);
     }
 
     private int standbyHeight() {
@@ -1040,11 +1050,13 @@ final class CloudVideoAdvancedPanel extends Screen {
         mapping.active = screen != null && screen.fill && screen.vertices.size() >= 3 && canScreen(VideoPermissionAction.SET_METADATA, screen);
         row += SETTING_ROW_STEP;
         int scaleSliderW = CloudVideoPanelGrid.columnWidth(controlW, 2, 0);
-        VpSliderWidget scaleX = slider("Scale X", actionX, row, scaleSliderW, scaleToSliderValue(screen == null ? 1 : screen.scaleX), value -> {
-        }, value -> setScreenScaleX(sliderValueToScale(value)), value -> "Scale X: " + format(sliderValueToScale(value)));
+        Component horizontalScale = CloudVideoScreen.tr("scale_horizontal", "Horizontal");
+        Component verticalScale = CloudVideoScreen.tr("scale_vertical", "Vertical");
+        VpSliderWidget scaleX = slider(horizontalScale.getString(), actionX, row, scaleSliderW, scaleToSliderValue(screen == null ? 1 : screen.scaleX), value -> {
+        }, value -> setScreenScaleX(sliderValueToScale(value)), value -> horizontalScale.getString() + " ×" + format(sliderValueToScale(value)));
         scaleX.active = screen != null && canScreen(VideoPermissionAction.SET_SCALE, screen);
-        VpSliderWidget scaleY = slider("Scale Y", actionX + scaleSliderW + GAP, row, scaleSliderW, scaleToSliderValue(screen == null ? 1 : screen.scaleY), value -> {
-        }, value -> setScreenScaleY(sliderValueToScale(value)), value -> "Scale Y: " + format(sliderValueToScale(value)));
+        VpSliderWidget scaleY = slider(verticalScale.getString(), actionX + scaleSliderW + GAP, row, scaleSliderW, scaleToSliderValue(screen == null ? 1 : screen.scaleY), value -> {
+        }, value -> setScreenScaleY(sliderValueToScale(value)), value -> verticalScale.getString() + " ×" + format(sliderValueToScale(value)));
         scaleY.active = screen != null && canScreen(VideoPermissionAction.SET_SCALE, screen);
     }
 
@@ -1063,30 +1075,31 @@ final class CloudVideoAdvancedPanel extends Screen {
                 .selected(screen != null && screen.metadata.getBool("autoSync", false));
         autoSync.active = screen != null && canScreen(VideoPermissionAction.SET_METADATA, screen);
 
-        row += BUTTON_ROW_GAP;
+        row = y + META_VOLUME_Y;
         VpSliderWidget defaultVolume = slider(VpTexts.tr("label.videoplayer.default_volume", "Default Volume"), x, row, contentW, screen == null ? 100 : screen.defaultVolume(), value -> {
         }, this::setDefaultVolume);
         defaultVolume.active = screen != null && canScreen(VideoPermissionAction.SET_METADATA, screen);
 
-        row += BUTTON_ROW_GAP;
-        boolean compact = contentW < PLAYBACK_COMPACT_CONTROLS_MAX_WIDTH;
-        int keyW = compact ? contentW : Math.max(100, Math.min(220, (contentW - GAP) / 2));
-        int typeW = compact ? contentW : Math.max(86, Math.min(120, contentW - keyW - GAP));
-        customKeyField = textField(x, row, keyW, "", 64);
+        row = y + META_KEY_Y;
+        int actionWidth = 84;
+        int keyW = contentW - 2 * (actionWidth + GAP);
+        int typeW = contentW - keyW - GAP;
+        var keyField = textField(x, row, keyW, metadataKeyDraft, 64, value -> true);
+        keyField.setResponder(value -> metadataKeyDraft = value);
+        customKeyField = keyField;
         VpButtonWidget type = button(VpTexts.tr("label.videoplayer.type_value", "Type: %s", customMetaType.label()),
-                compact ? x : x + keyW + GAP, compact ? row + CONTROL_HEIGHT + GAP : row, typeW, this::cycleCustomMetaType);
+                x + keyW + GAP, row, typeW, this::cycleCustomMetaType);
         type.active = screen != null;
 
-        int valueY = compact ? row + (CONTROL_HEIGHT + GAP) * 2 : row + BUTTON_ROW_GAP;
-        int setY = compact ? valueY + CONTROL_HEIGHT + GAP : valueY;
-        int setW = compact ? actionButtonWidth(contentW, 2) : 72;
-        int removeW = compact ? setW : 72;
-        int valueW = compact ? contentW : Math.max(100, contentW - setW - removeW - GAP * 2);
-        customValueField = textField(x, valueY, valueW, defaultValueFor(customMetaType), MetaValue.MAX_STRING_BYTES);
-        VpButtonWidget set = button(VpTexts.tr("button.videoplayer.set", "Set"), compact ? x : x + valueW + GAP, setY, setW, button -> setCustomMeta(button, false));
+        int valueY = y + META_VALUE_Y;
+        var valueField = textField(x, valueY, keyW, metadataValueDraft == null ? defaultValueFor(customMetaType) : metadataValueDraft,
+                MetaValue.MAX_STRING_BYTES, value -> true);
+        valueField.setResponder(value -> metadataValueDraft = value);
+        customValueField = valueField;
+        VpButtonWidget set = button(VpTexts.tr("button.videoplayer.set", "Set"), x + keyW + GAP, valueY, actionWidth, button -> setCustomMeta(button, false));
         set.active = screen != null && canScreen(VideoPermissionAction.SET_METADATA, screen);
-        VpButtonWidget remove = button(VpTexts.tr("button.videoplayer.remove", "Remove"), compact ? x + setW + GAP : x + valueW + GAP + setW + GAP,
-                setY, removeW, button -> setCustomMeta(button, true)).danger(true);
+        VpButtonWidget remove = button(VpTexts.tr("button.videoplayer.remove", "Remove"), x + contentW - actionWidth,
+                valueY, actionWidth, button -> setCustomMeta(button, true)).danger(true);
         remove.active = screen != null && canScreen(VideoPermissionAction.SET_METADATA, screen);
     }
 
@@ -1466,12 +1479,17 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private void drawScreenSettings(GuiGraphicsExtractor context, int x, int y, int width) {
-        drawLabel(context, CloudVideoSkin.semibold(VpTexts.tr("label.videoplayer.display", "Display")), x, y + 7, THEME.primaryTextColor());
-        drawDisplay(context, x, y + SCREEN_SETTINGS_DISPLAY_Y, width);
+        int inset = CloudVideoPanelGrid.INSET;
+        CloudVideoPanelGrid.section(context, font, VpTexts.tr("label.videoplayer.display", "Display"),
+                x, y, width, SCREEN_SETTINGS_META_Y - 12);
+        drawDisplay(context, x + inset, y + SCREEN_SETTINGS_DISPLAY_Y, width - 2 * inset);
         if (standby != null) standby.draw(context, font, x, y + SCREEN_SETTINGS_META_Y, width);
-        drawLabel(context, CloudVideoSkin.semibold(CloudVideoScreen.tr("metadata_entries", "Metadata entries")), x,
-                y + SCREEN_SETTINGS_META_Y + standbyHeight(), THEME.primaryTextColor());
-        drawMeta(context, x, y + SCREEN_SETTINGS_META_CONTENT_Y + standbyHeight(), width);
+        int metaY = y + SCREEN_SETTINGS_META_Y + standbyHeight();
+        ClientVideoScreen screen = selectedScreen();
+        int entries = screen == null ? 0 : screen.metadata.entries().size();
+        CloudVideoPanelGrid.section(context, font, CloudVideoScreen.tr("metadata_entries", "Screen metadata"),
+                x, metaY, width, metadataHeight(entries) + META_CARD_INSET_Y);
+        drawMeta(context, x + inset, metaY + META_CARD_INSET_Y, width - 2 * inset);
     }
 
     private void drawConnectionFooter(GuiGraphicsExtractor context, int x, int width) {
@@ -1544,22 +1562,17 @@ final class CloudVideoAdvancedPanel extends Screen {
 
     private void drawMeta(GuiGraphicsExtractor context, int x, int y, int width) {
         int contentW = contentWidth(width);
-        boolean compact = contentW < PLAYBACK_COMPACT_CONTROLS_MAX_WIDTH;
-        int keyY = y + 2 * BUTTON_ROW_GAP;
-        int valueY = keyY + (compact ? 2 * (CONTROL_HEIGHT + GAP) : BUTTON_ROW_GAP);
-        int metadataLabelY = valueY + (compact ? 2 * CONTROL_HEIGHT + GAP : CONTROL_HEIGHT) + 23;
-        int metadataRowY = metadataLabelY + 23;
-        drawLabel(context, CloudVideoScreen.tr("metadata_key", "Key"), x, keyY - LABEL_OFFSET, THEME.secondaryTextColor());
-        drawLabel(context, CloudVideoScreen.tr("metadata_value", "Value"), x, valueY - LABEL_OFFSET, THEME.secondaryTextColor());
+        drawLabel(context, CloudVideoScreen.tr("metadata_key", "Key"), x, y + META_KEY_Y - LABEL_OFFSET, THEME.secondaryTextColor());
+        drawLabel(context, CloudVideoScreen.tr("metadata_value", "Value"), x, y + META_VALUE_Y - LABEL_OFFSET, THEME.secondaryTextColor());
         ClientVideoScreen screen = selectedScreen();
         if (screen == null) return;
-        drawLabel(context, CloudVideoScreen.tr("metadata_entries", "Metadata entries"), x, metadataLabelY, THEME.secondaryTextColor());
-        int row = metadataRowY;
+        drawLabel(context, CloudVideoScreen.tr("metadata_saved", "Saved entries"), x, y + META_LIST_HEADING_Y, THEME.secondaryTextColor());
+        int row = y + META_LIST_Y;
         List<Map.Entry<String, MetaValue>> entries = screen.metadata.entries().entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .toList();
         if (entries.isEmpty()) {
-            drawLabel(context, "{}", x, row, THEME.secondaryTextColor());
+            drawLabel(context, CloudVideoScreen.tr("metadata_empty", "No metadata saved"), x, row, THEME.secondaryTextColor());
             trackContentBottom(row + 12);
             return;
         }
@@ -2425,6 +2438,7 @@ final class CloudVideoAdvancedPanel extends Screen {
     private void cycleCustomMetaType() {
         MetaType[] values = MetaType.values();
         customMetaType = values[(customMetaType.ordinal() + 1) % values.length];
+        metadataValueDraft = null;
         reopen(null);
     }
 
@@ -2613,6 +2627,9 @@ final class CloudVideoAdvancedPanel extends Screen {
                 playbackPreviewPinned
         );
         next.standby = standby;
+        next.metadataDraftScreen = metadataDraftScreen;
+        next.metadataKeyDraft = metadataKeyDraft;
+        next.metadataValueDraft = metadataValueDraft;
         replace(next);
     }
 

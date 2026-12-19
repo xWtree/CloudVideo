@@ -679,7 +679,7 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private void layoutQueue() {
-        footerY = bottom - 34;
+        footerY = bottom - 50;
         if (destination == null) {
             modeMenuOpen = false;
             return;
@@ -687,7 +687,7 @@ public final class CloudVideoScreen extends Screen {
         int y = QUEUE_HEADER_Y - CONTROL / 2;
         int x = queueModeX();
         int actionW = 112;
-        CloudVideoPlaybackAdjustments.layout(bodyX + bodyW - 344, footerY + 1, 344, () -> destination, this::addPanelWidget);
+        CloudVideoPlaybackAdjustments.layout(bodyX + bodyW - 344, footerY + 9, 344, () -> destination, this::addPanelWidget);
         button(x - actionW - 8, y, actionW, CONTROL, tr("advanced_playback", "Playback controls"), false, false,
                 () -> openAdvanced(displayedDestination, CloudVideoAdvancedPanel.Tab.PLAYBACK)).leadingIcon(Icon.PLAY);
         modeMenuButton = button(x, y, QUEUE_MODE_WIDTH, CONTROL, Component.empty(), false, false,
@@ -1099,7 +1099,7 @@ public final class CloudVideoScreen extends Screen {
         Component status = feedback.getString().isBlank() ? panelStatus : feedback;
         if (tab == Tab.QUEUE && destination != null) {
             label(graphics, font, status.getString().isBlank() ? screenLabel() : status,
-                    bodyX, footerY + 16, bodyW - 360, MUTED);
+                    bodyX, footerY + 25, bodyW - 360, MUTED);
         } else if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
             int targetW = bodyW * 47 / 100;
             int statusY = tab == Tab.VIDEO && music ? 649 : 659;
@@ -1325,9 +1325,6 @@ public final class CloudVideoScreen extends Screen {
         label(graphics, font, semibold(tr("area_corners", "Select two corners")), formX, AREA_FORM_Y + 177, formWidth, TEXT);
         drawAreaCorner(graphics, formX, AREA_FORM_Y + 201, formWidth, tr("area_first_corner", "First corner"), selectedPoints >= 1);
         drawAreaCorner(graphics, formX, AREA_FORM_Y + 251, formWidth, tr("area_second_corner", "Opposite corner"), selectedPoints >= 2);
-        label(graphics, font, tr("area_return", "Press %s to return and confirm", editor.openKeyText().getString()),
-                formX, AREA_FORM_Y + 334, formWidth, MUTED);
-
         label(graphics, font, semibold(tr("area_preview", "Area preview")), previewX, AREA_FORM_Y + 27, previewWidth - 92, TEXT);
         var count = text(tr("area_selected_count", "%s / 2 selected", selectedPoints));
         graphics.text(font, count, previewX + previewWidth - font.width(count), AREA_FORM_Y + 23, MUTED, false);

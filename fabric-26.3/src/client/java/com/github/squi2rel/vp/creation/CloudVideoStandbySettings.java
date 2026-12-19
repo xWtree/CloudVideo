@@ -23,7 +23,7 @@ final class CloudVideoStandbySettings {
     private static final int HEADER_HEIGHT = 68;
     private static final int FORM_Y = 90;
     private static final int OPTIONS_Y = 134;
-    private static final int LIST_Y = 178;
+    private static final int LIST_Y = 182;
     private static final int ENTRY_STEP = 46;
     private static final int PRIORITY_WIDTH = 92;
     private static final int ADD_WIDTH = 84;
@@ -88,7 +88,7 @@ final class CloudVideoStandbySettings {
                 .active = editable && !pending;
 
         Component mode = random ? VpTexts.tr("label.videoplayer.random", "Random") : VpTexts.tr("label.videoplayer.sequential", "Sequential");
-        panel.button(VpTexts.tr("label.videoplayer.mode_value", "Mode: %s", mode), left, y + OPTIONS_Y, buttonsWidth,
+        panel.button(VpTexts.tr("label.videoplayer.mode_value", "Mode: %s", mode.getString()), left, y + OPTIONS_Y, buttonsWidth,
                 button -> send(button, callback -> ClientPacketHandler.setIdlePlayMode(screen, !random, callback))).active = editable && !pending;
         panel.button(VpTexts.tr("button.videoplayer.clear", "Clear"), right - ROW_ACTION_WIDTH, y + OPTIONS_Y, ROW_ACTION_WIDTH,
                 button -> send(button, callback -> ClientPacketHandler.clearIdlePlay(screen, callback))).danger(true).active =
