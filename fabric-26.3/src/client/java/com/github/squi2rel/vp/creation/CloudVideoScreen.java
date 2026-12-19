@@ -81,6 +81,7 @@ public final class CloudVideoScreen extends Screen {
     private final CloudVideoPlaybackSettings playbackSettings = new CloudVideoPlaybackSettings();
     private final CloudVideoCovers covers = new CloudVideoCovers();
     private Tab tab;
+    private Tab advancedReturnTab = Tab.BUILD;
     private ClientVideoScreen destination;
     private ClientVideoScreen displayedDestination;
     private ClientVideoScreen editing;
@@ -233,6 +234,8 @@ public final class CloudVideoScreen extends Screen {
             case SETTINGS -> {
                 footerY = bottom - 23;
                 playbackSettings.layoutNavigation(this, left + GAP, sidebarW - 2 * GAP);
+                button(left + GAP, 267, sidebarW - 2 * GAP, 30, VpTexts.tr("label.videoplayer.danmaku_settings", "Danmaku settings"),
+                        false, false, () -> openAdvanced(null, CloudVideoAdvancedPanel.Tab.DANMAKU)).leadingIcon(Icon.SETTINGS);
                 playbackSettings.layout(this, bodyX, bodyW);
             }
         }
@@ -255,9 +258,7 @@ public final class CloudVideoScreen extends Screen {
                 () -> showSource(false)).leadingIcon(Icon.PLAY);
         button(x, 107, width, 30, tr("music_playback", "Music playback"), false, tab == Tab.VIDEO && music,
                 () -> showSource(true)).leadingIcon(Icon.MUSIC);
-        if ((tab == Tab.VIDEO || tab == Tab.QUEUE) && destination != null) {
-            nav(Tab.QUEUE, tr("queue", "Queue"), x, SIDEBAR_QUEUE_Y, width, tab == Tab.QUEUE).leadingIcon(Icon.QUEUE);
-        }
+        nav(Tab.QUEUE, tr("queue", "Queue"), x, SIDEBAR_QUEUE_Y, width, tab == Tab.QUEUE).leadingIcon(Icon.QUEUE);
     }
 
     private void refreshWatchSelection() {
@@ -267,7 +268,10 @@ public final class CloudVideoScreen extends Screen {
             watchRows = screenRoster();
             watchRosterRevision = currentRevision;
         }
-        if (displayedDestination != null && !isWatchScreen(displayedDestination)) displayedDestination = null;
+        ClientVideoScreen previous = displayedDestination;
+        if (displayedDestination == null || !isWatchScreen(displayedDestination)) {
+            displayedDestination = watchRows.stream().filter(WatchRow::playable).map(WatchRow::screen).findFirst().orElse(null);
+        }
         ClientVideoScreen target = displayedDestination == null ? null : displayedDestination.getScreen();
         if (destination != target) {
             modeMenuOpen = false;
@@ -275,8 +279,7 @@ public final class CloudVideoScreen extends Screen {
             feedback = Component.empty();
         }
         destination = target;
-        if (tab == Tab.QUEUE && destination == null) tab = Tab.VIDEO;
-        if (firstRoster && displayedDestination != null) {
+        if ((firstRoster || previous != displayedDestination) && displayedDestination != null) {
             for (int i = 0; i < watchRows.size(); i++) {
                 if (watchRows.get(i).screen() == displayedDestination) {
                     watchOffset = Math.max(1, i - sidebarRows() + 1);
@@ -305,14 +308,16 @@ public final class CloudVideoScreen extends Screen {
                 continue;
             }
             boolean selected = screen == displayedDestination;
-            button(WATCH_SCREEN_X, rowY, screenWidth, WATCH_ROW_HEIGHT - 3, row.title(), false, selected, () -> {
+            var screenButton = button(WATCH_SCREEN_X, rowY, screenWidth, WATCH_ROW_HEIGHT - 3, row.title(), false, selected, () -> {
                 if (displayedDestination == screen) return;
                 displayedDestination = screen;
                 layout();
-            }).leftAlign(WATCH_SCREEN_INSET);
+            });
+            screenButton.leftAlign(WATCH_SCREEN_INSET);
+            screenButton.active = row.playable();
             addRenderableOnly((graphics, mouseX, mouseY, delta) -> {
                 if (selected) rounded(graphics, WATCH_SCREEN_X, rowY + 8, 3, 14, ACCENT);
-                Icon.SCREEN.draw(graphics, WATCH_SCREEN_X + 9, rowY + 6, 18, selected ? ACCENT : MUTED);
+                Icon.SCREEN.draw(graphics, WATCH_SCREEN_X + 9, rowY + 6, 18, selected ? ACCENT : row.playable() ? MUTED : DISABLED);
             });
         }
     }
@@ -683,6 +688,12 @@ public final class CloudVideoScreen extends Screen {
         }
         int y = QUEUE_HEADER_Y - CONTROL / 2;
         int x = queueModeX();
+        button(x - 372, y, 124, CONTROL, tr("advanced_playback", "Playback controls"), false, false,
+                () -> openAdvanced(displayedDestination, CloudVideoAdvancedPanel.Tab.PLAYBACK)).leadingIcon(Icon.PLAY);
+        button(x - 240, y, 100, CONTROL, VpTexts.tr("label.videoplayer.danmaku", "Danmaku"), false, false,
+                () -> openAdvanced(null, CloudVideoAdvancedPanel.Tab.DANMAKU)).leadingIcon(Icon.SETTINGS);
+        button(x - 132, y, 124, CONTROL, VpTexts.tr("tab.videoplayer.screen_settings", "Screen settings"), false, false,
+                () -> openAdvanced(displayedDestination, CloudVideoAdvancedPanel.Tab.SCREEN_SETTINGS)).leadingIcon(Icon.SETTINGS);
         modeMenuButton = button(x, y, QUEUE_MODE_WIDTH, CONTROL, Component.empty(), false, false,
                 () -> setModeMenuOpen(!modeMenuOpen));
         modeMenuButton.leftAlign(12);
@@ -822,7 +833,9 @@ public final class CloudVideoScreen extends Screen {
             button(actionX + actionW + 5, actionY, actionW, CONTROL, tr("save", "Save selection"), true, false,
                     this::saveSelection).active = editor.ready() && !sending;
         } else {
-            button(actionX, actionY, actionW, CONTROL, tr("advanced_build", "Advanced"),
+            button(actionX - actionW - 5, actionY, actionW, CONTROL, VpTexts.tr("tab.videoplayer.screen_settings", "Screen settings"),
+                    false, false, () -> openAdvanced(editing, CloudVideoAdvancedPanel.Tab.SCREEN_SETTINGS)).active = editing != null;
+            button(actionX, actionY, actionW, CONTROL, tr("advanced_build", "Screen geometry"),
                     false, false,
                     () -> openAdvanced(editing));
             button(actionX + actionW + 5, actionY, actionW, CONTROL, tr("place", "Place / move screen"),
@@ -945,8 +958,13 @@ public final class CloudVideoScreen extends Screen {
     }
 
     void openAdvanced(ClientVideoScreen selected) {
+        openAdvanced(selected, CloudVideoAdvancedPanel.Tab.CREATE_EDIT);
+    }
+
+    private void openAdvanced(ClientVideoScreen selected, CloudVideoAdvancedPanel.Tab page) {
         editor.ensureDefaults();
-        replaceAdvanced(new CloudVideoAdvancedPanel(editor, selected, true));
+        advancedReturnTab = tab;
+        replaceAdvanced(new CloudVideoAdvancedPanel(editor, selected, page));
     }
 
     void replaceAdvanced(CloudVideoAdvancedPanel screen) {
@@ -980,7 +998,7 @@ public final class CloudVideoScreen extends Screen {
             closeEditorTool();
             return;
         }
-        tab = Tab.BUILD;
+        tab = advancedReturnTab;
         layout();
     }
 
@@ -1119,9 +1137,6 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private void drawSidebar(GuiGraphicsExtractor graphics) {
-        if (tab == Tab.VIDEO && destination == null) {
-            label(graphics, font, tr("choose_watch_screen", "Select a screen"), 20, 157, sidebarW - 40, MUTED);
-        }
         graphics.fill(20, 183, sidebarW - 20, 184, LINE);
         if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
             label(graphics, font, tr("available_watch_areas", "Viewing areas"), 20, 200, sidebarW - 40, MUTED);
@@ -1160,7 +1175,7 @@ public final class CloudVideoScreen extends Screen {
         if (row.heading()) {
             return clippedLabel(font, semibold(row.title()), groupWidth);
         }
-        if (row.screen() == null) return null;
+        if (!row.playable()) return tr("watch_screen_unavailable", "%s · Unavailable for playback", row.title().getString());
         var title = row.screen() == displayedDestination ? semibold(row.title()) : row.title();
         return clippedLabel(font, title, sidebarW - WATCH_SCREEN_X - GAP - WATCH_SCREEN_INSET - 9);
     }
@@ -1259,7 +1274,7 @@ public final class CloudVideoScreen extends Screen {
         var pose = graphics.pose();
         pose.pushMatrix();
         pose.translate(0, QUEUE_HEADER_Y - HEADING_CENTER_Y);
-        heading(graphics, tr("queue", "Queue"), queueModeX() - bodyX - 12);
+        heading(graphics, tr("queue", "Queue"), queueModeX() - bodyX - 384);
         pose.popMatrix();
         var hoveredLabel = CloudVideoQueueView.draw(graphics, font, destination, bodyX, bodyW, footerY, queueOffset,
                 mouseX, modeMenuOpen ? -1 : mouseY);
@@ -1585,20 +1600,22 @@ public final class CloudVideoScreen extends Screen {
                 .sorted(Comparator.comparing(ClientVideoArea::displayName).thenComparing(item -> item.name)).toList();
         for (var item : availableAreas) {
             Component areaTitle = Component.literal(item.menuLabel());
-            int firstScreen = rows.size();
-            item.screens.stream().map(ClientVideoScreen.class::cast)
-                    .filter(screen -> screen.interactable && loadedScreens.contains(screen)
-                            && ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, screen))
+            var screens = item.screens.stream().map(ClientVideoScreen.class::cast)
                     .sorted(Comparator.comparing(screen -> screen.name))
-                    .forEach(screen -> rows.add(new WatchRow(areaTitle, Component.literal(screen.name), screen, false)));
-            if (rows.size() > firstScreen) rows.add(firstScreen, new WatchRow(areaTitle, areaTitle, null, true));
+                    .map(screen -> new WatchRow(areaTitle, Component.literal(screen.name), screen, false,
+                            screen.interactable && loadedScreens.contains(screen)
+                                    && ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, screen)))
+                    .toList();
+            if (screens.stream().noneMatch(WatchRow::playable)) continue;
+            rows.add(new WatchRow(areaTitle, areaTitle, null, true, false));
+            rows.addAll(screens);
         }
         return rows;
     }
 
 
     private Component screenLabel() {
-        if (destination == null) return watchRows.isEmpty() ? tr("no_watch_areas", "No viewing areas available") : Component.empty();
+        if (destination == null) return tr("no_watch_areas", "No viewing areas available");
         return tr("destination", "Play to · %s / %s", ((ClientVideoArea) displayedDestination.area).menuLabel(), displayedDestination.name);
     }
 
@@ -1769,5 +1786,5 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private enum Tab { VIDEO, QUEUE, BUILD, ADVANCED, SETTINGS }
-    private record WatchRow(Component areaTitle, Component title, ClientVideoScreen screen, boolean heading) {}
+    private record WatchRow(Component areaTitle, Component title, ClientVideoScreen screen, boolean heading, boolean playable) {}
 }

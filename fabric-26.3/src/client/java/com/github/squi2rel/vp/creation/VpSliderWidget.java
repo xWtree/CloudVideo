@@ -61,7 +61,7 @@ class VpSliderWidget extends AbstractSliderButton {
         int fill = VpUiRenderer.darken(theme.nodeBodyColor(), active ? 0.04f : 0.12f);
         int border = isHovered() || isFocused() ? VpUiRenderer.blend(theme.panelBorderColor(), theme.accentColor(), 0.48f) : theme.panelBorderColor();
         if (!active) border = VpUiRenderer.blend(border, theme.canvasBackgroundColor(), 0.45f);
-        VpUiRenderer.drawBox(context, getX(), getY(), getWidth(), getHeight(), fill, border);
+        CloudVideoSkin.field(context, getX(), getY(), getWidth(), getHeight(), fill, border);
 
         int trackX = getX() + 6;
         int trackY = getY() + getHeight() - 6;
@@ -75,20 +75,12 @@ class VpSliderWidget extends AbstractSliderButton {
         context.fill(knobX, trackY - 2, knobX + 4, trackY + 4, theme.primaryTextColor());
 
         Font textRenderer = Minecraft.getInstance().font;
-        String text = getMessage().getString();
-        int textWidth = Math.max(1, getWidth() - 8);
-        String ellipsis = "...";
-        String visibleText = textRenderer.width(text) > textWidth
-                ? textRenderer.plainSubstrByWidth(text, Math.max(0, textWidth - textRenderer.width(ellipsis))) + ellipsis
-                : text;
-        int textX = getX() + 4;
-        int textY = getY() + 2;
+        int textWidth = Math.max(1, getWidth() - 16);
+        var caption = CloudVideoSkin.fit(textRenderer, getMessage(), textWidth);
+        int textX = getX() + 8;
+        int textY = getY() + (getHeight() - 7) / 2;
         int textColor = active ? theme.secondaryTextColor() : VpUiRenderer.blend(theme.secondaryTextColor(), theme.canvasBackgroundColor(), 0.45f);
-        if (theme.textShadow()) {
-            context.text(textRenderer, visibleText, textX, textY, textColor);
-            return;
-        }
-        context.text(textRenderer, visibleText, textX, textY, textColor, false);
+        context.text(textRenderer, caption, textX, textY, textColor, theme.textShadow());
     }
 
     @Override

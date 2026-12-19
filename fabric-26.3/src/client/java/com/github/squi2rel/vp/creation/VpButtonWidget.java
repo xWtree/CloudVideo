@@ -12,11 +12,11 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 class VpButtonWidget extends AbstractWidget {
-    private static final String ELLIPSIS = "...";
     private final VpUiTheme theme;
     private final Consumer<VpButtonWidget> onPress;
     private boolean selected;
     private boolean danger;
+    private CloudVideoSkin.Icon leadingIcon;
     private boolean clipped;
     private int clipLeft;
     private int clipTop;
@@ -33,6 +33,11 @@ class VpButtonWidget extends AbstractWidget {
 
     VpButtonWidget selected(boolean selected) {
         this.selected = selected;
+        return this;
+    }
+
+    VpButtonWidget leadingIcon(CloudVideoSkin.Icon icon) {
+        leadingIcon = icon;
         return this;
     }
 
@@ -74,7 +79,13 @@ class VpButtonWidget extends AbstractWidget {
         int fill = fillColor();
         int border = borderColor();
         int textColor = textColor();
-        CloudVideoSkin.field(context, getX(), getY(), getWidth(), getHeight(), fill, border);
+        if (leadingIcon == null || selected || isHovered() || isFocused()) {
+            CloudVideoSkin.field(context, getX(), getY(), getWidth(), getHeight(), fill, border);
+        }
+        if (leadingIcon != null) {
+            leadingIcon.draw(context, getX() + 9, getY() + (getHeight() - 18) / 2, 18,
+                    selected ? theme.accentColor() : theme.secondaryTextColor());
+        }
         Font textRenderer = Minecraft.getInstance().font;
         drawButtonText(context, textRenderer, textColor);
     }
@@ -97,17 +108,13 @@ class VpButtonWidget extends AbstractWidget {
     }
 
     private void drawButtonText(GuiGraphicsExtractor context, Font textRenderer, int color) {
-        int left = getX() + 4;
-        int right = getRight() - 4;
-        int innerWidth = Math.max(1, right - left);
-        String label = displayMessage().getString();
-        String visibleLabel = textRenderer.width(label) > innerWidth
-                ? textRenderer.plainSubstrByWidth(label, Math.max(0, innerWidth - textRenderer.width(ELLIPSIS))) + ELLIPSIS
-                : label;
-        Component visibleText = CloudVideoSkin.text(Component.literal(visibleLabel));
+        int left = getX() + (leadingIcon == null ? 8 : 32);
+        int innerWidth = Math.max(1, getRight() - 8 - left);
+        Component label = selected ? CloudVideoSkin.semibold(displayMessage()) : displayMessage();
+        Component visibleText = CloudVideoSkin.fit(textRenderer, label, innerWidth);
         int textWidth = textRenderer.width(visibleText);
-        int textX = left + Math.max(0, (innerWidth - textWidth) / 2);
-        int textY = getY() + Math.max(1, (getHeight() - textRenderer.lineHeight) / 2);
+        int textX = leadingIcon == null ? left + Math.max(0, (innerWidth - textWidth) / 2) : left;
+        int textY = getY() + getHeight() / 2;
         if (theme.textShadow()) {
             context.text(textRenderer, visibleText, textX, textY, color);
             return;
@@ -133,13 +140,13 @@ class VpButtonWidget extends AbstractWidget {
 
     private int borderColor() {
         if (danger && (selected || active && (isHovered() || isFocused()))) return theme.errorColor();
-        if (selected) return theme.accentColor();
+        if (selected) return CloudVideoSkin.FOCUS;
         if (active && isFocused()) return theme.accentColor();
         return theme.panelBorderColor();
     }
 
     private int textColor() {
-        if (!active) return CloudVideoSkin.DISABLED;
+        if (!active && (!selected || leadingIcon == null)) return CloudVideoSkin.DISABLED;
         return danger && selected ? theme.errorColor() : theme.primaryTextColor();
     }
 

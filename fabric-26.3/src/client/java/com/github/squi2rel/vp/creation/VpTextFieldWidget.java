@@ -66,7 +66,7 @@ class VpTextFieldWidget extends FilteredEditBox {
         if (!active) {
             border = VpUiRenderer.blend(border, theme.canvasBackgroundColor(), 0.45f);
         }
-        VpUiRenderer.drawBox(context, frameX, frameY, frameWidth, frameHeight, fill, border);
+        CloudVideoSkin.field(context, frameX, frameY, frameWidth, frameHeight, fill, border);
         renderTextContent(context);
     }
 
@@ -139,7 +139,7 @@ class VpTextFieldWidget extends FilteredEditBox {
         String visibleText = textRenderer.plainSubstrByWidth(text.substring(safeVisibleStart), getInnerWidth());
         int visibleEnd = Math.min(text.length(), safeVisibleStart + visibleText.length());
         int innerX = getX();
-        int innerY = getY();
+        int innerY = frameY + frameHeight / 2;
         int right = innerX + getInnerWidth();
         int textColor = active ? theme.primaryTextColor() : VpUiRenderer.blend(theme.secondaryTextColor(), theme.canvasBackgroundColor(), 0.42f);
 
@@ -184,11 +184,7 @@ class VpTextFieldWidget extends FilteredEditBox {
         if (text.isEmpty()) {
             return;
         }
-        if (theme.textShadow()) {
-            context.text(textRenderer, text, x, y, color);
-            return;
-        }
-        context.text(textRenderer, text, x, y, color, false);
+        context.text(textRenderer, CloudVideoSkin.text(Component.literal(text)), x, y, color, theme.textShadow());
     }
 
     private void syncSelectionState() {
