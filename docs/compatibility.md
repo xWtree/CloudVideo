@@ -14,7 +14,7 @@
 
 ## 验证结果
 
-本次基线为 [xWtree/CloudVideo 的 ecc5793](https://github.com/xWtree/CloudVideo/commit/ecc5793bb224912fd30c33e2b4c2527137d8082a)。CloudXmc 仓库本次读取到的主分支为 c05f070（2.0.44）。所有补充包的版本均取自作者的 `gradle.properties`。具体选包见 [README](../README.md#本地补充适配)。
+本次基线为 [xWtree/CloudVideo 的 ecc5793](https://github.com/xWtree/CloudVideo/commit/ecc5793bb224912fd30c33e2b4c2527137d8082a)。CloudXmc 仓库本次读取到的主分支为 c05f070（2.0.44）。所有补充包的版本均取自作者的 `gradle.properties`。具体选包见 [README](../README.md#下载与安装)。
 
 | 环境 | 已确认的结果 | 证据与限制 |
 |---|---|---|
@@ -40,6 +40,6 @@
 
 ## 构建与复核
 
-在审核目录执行 [README 中的构建命令](../README.md#本地补充包)。`work/env.json` 的 common 存放公共依赖路径，versions 为各游戏 JAR 和编译库。26.4.1 使用 Mojang 版本清单核对过的游戏 JAR。部分依赖指向上层工作区和本机缓存，迁移机器时需重新配置。保留这些缓存才能离线复现。
+在仓库根目录执行 [README 中的构建命令](../README.md#多加载器补充包)。`work/env.json` 的 common 存放公共依赖路径，versions 为各游戏 JAR 和编译库。26.4.1 使用 Mojang 版本清单核对过的游戏 JAR。部分依赖指向上层工作区和本机缓存，迁移机器时需重新配置。保留这些缓存才能离线复现。
 
 `work/` 中另需 ZXing、Brotli、bStats、Forge、NeoForge FML 和 Iris 编译库，对应 core.jar、dec.jar、bs.jar、fml.jar、forge2641.jar、neo13.jar、iris.jar。26.4.1 专用插件另外使用 paper2641.jar 和 adventure5.jar（5.2.0）。服务端测试使用本机的 `node work/server.cjs paper`、`node work/server.cjs spigot`、`node work/server.cjs test`，测试运行时需将 Java 21 放在 PATH 首位。构建目录和测试日志均保留在本地。

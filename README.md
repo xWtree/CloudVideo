@@ -5,14 +5,14 @@
 <p align="center">在 Minecraft 里搭建自己的放映厅，和朋友一起看视频、追番、听歌。</p>
 <p align="center">
   <a href="https://github.com/xWtree/CloudVideo/releases"><img src="https://img.shields.io/github/v/release/xWtree/CloudVideo?label=GitHub%20Release&amp;color=536B9C" alt="GitHub 最新发行版"></a>
-  <img src="https://img.shields.io/badge/Minecraft-26.3-536B9C" alt="Minecraft 26.3">
-  <img src="https://img.shields.io/badge/客户端-Fabric-536B9C" alt="Fabric 客户端">
-  <img src="https://img.shields.io/badge/服务端-Paper%20%2F%20Folia-536B9C" alt="Paper 和 Folia 服务端">
+  <img src="https://img.shields.io/badge/Minecraft-1.21.11%20~%2026.4.1-536B9C" alt="Minecraft 1.21.11 至 26.4.1">
+  <img src="https://img.shields.io/badge/客户端-Fabric%20%2F%20Forge%20%2F%20NeoForge-536B9C" alt="Fabric、Forge、NeoForge 客户端">
+  <img src="https://img.shields.io/badge/服务端-Paper%20%2F%20Bukkit%20%2F%20Folia-536B9C" alt="Paper、Bukkit、Folia 服务端">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0--only-536B9C" alt="AGPL-3.0-only"></a>
 </p>
 <p align="center">
   <a href="https://github.com/xWtree/CloudVideo/releases"><strong>下载发行版</strong></a> ·
-  <a href="#快速安装">快速安装</a> ·
+  <a href="#下载与安装">按版本下载</a> ·
   <a href="#界面预览">界面预览</a> ·
   <a href="#音乐屏幕与光影">音乐屏幕与光影</a> ·
   <a href="#服务端管理">服务端管理</a> ·
@@ -28,27 +28,30 @@
 | --- | --- | --- |
 | 浏览 B 站、选分集、排队播放 | 搜索网易云和酷狗，在世界屏幕看滚动歌词 | 自定义屏幕形状、画面比例和点播权限 |
 
-## 本地补充适配
+## 下载与安装
 
-本地审核版以 [xWtree/CloudVideo v2.0.56](https://github.com/xWtree/CloudVideo/releases/tag/v2.0.56) 为基线。补充包位于 `build/compat/`，校验值见同目录的 `SHA256SUMS.txt`。下表的“原版”指沿用作者模块，“补充”指本地生成的客户端包。每个版本只安装与游戏和加载器匹配的一个包。
+在 [CloudVideo 2.0.56 发行版](https://github.com/xWtree/CloudVideo/releases/tag/v2.0.56) 中，按 Minecraft 版本找到对应行，再点击加载器名称下载客户端。每位观看者都要安装客户端模组。1.21.11 使用 Java 21，26.x 使用 Java 25。
 
-| Minecraft | Fabric | Forge | NeoForge | 服务端选包 |
+| Minecraft | Fabric 客户端 | Forge 客户端 | NeoForge 客户端 | 服务端插件 |
 |---|---|---|---|---|
-| 1.21.11 | 原版 | 补充 | 补充 | Paper / Folia 沿用原版，Bukkit 选通用包 |
-| 26.1、26.1.1、26.1.2 | 补充 | 补充 | 补充 | 通用包 |
-| 26.2、26.3 | 原版 | 补充 | 补充 | Paper / Folia 沿用原版，Bukkit 选通用包 |
-| 26.4 | 补充 | 补充 | 补充 | 通用包 |
-| 26.4.1 | 补充 | 补充 | 补充 | 26.4.1 专用包 |
+| 1.21.11 | 本版未附 | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-1.21.11-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-1.21.11-2.0.56.jar) | [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
+| 26.1 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Fabric-26.1-2.0.56.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.1-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.1-2.0.56.jar) | [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
+| 26.1.1 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Fabric-26.1.1-2.0.56.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.1.1-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.1.1-2.0.56.jar) | [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
+| 26.1.2 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Fabric-26.1.2-2.0.56.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.1.2-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.1.2-2.0.56.jar) | [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
+| 26.2 | 本版未附 | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.2-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.2-2.0.56.jar) | [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
+| 26.3 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-2.0.56-26.3.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.3-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.3-2.0.56.jar) | [Paper / Folia 原版](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Paper-2.0.56-26.3.jar) · [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
+| 26.4 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Fabric-26.4-2.0.56.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.4-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.4-2.0.56.jar) | [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
+| 26.4.1 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Fabric-26.4.1-2.0.56.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.4.1-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.4.1-2.0.56.jar) | [26.4.1 专用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-26.4.1-2.0.56.jar) |
 
-- **客户端** 将 `CloudVideo-<加载器>-<游戏版本>-2.0.56.jar` 放入 `mods/`。例如 Fabric 26.4.1 对应 `CloudVideo-Fabric-26.4.1-2.0.56.jar`。1.21.11 使用 Java 21，26.x 使用 Java 25。
-- **服务端** 将通用包 `CloudVideo-Server-2.0.56.jar` 或专用包 `CloudVideo-Server-26.4.1-2.0.56.jar` 放入 `plugins/`。Paper、Bukkit 兼容核心和 Folia 共用插件入口，同一服务器只放一个 CloudVideo 插件。首次启动需允许服务端下载依赖。
-- **验证范围** Fabric 26.4.1 与 Paper 26.4.1 已在本机完成进服和握手。Forge、NeoForge、独立 Bukkit 核心和 Folia 26.4.1 尚未完成实机验证。播放和光影效果待测。详见[兼容性记录](docs/compatibility.md)。
+- **客户端** 将与加载器匹配的一个 JAR 放入 `mods/`。Fabric 26.3 还需安装对应的 Fabric API，详见[快速安装](#快速安装)。本次发行未附 Fabric 1.21.11 和 26.2 客户端，相关源码见 [1.21.11 模块](fabric-1.21.11/) 和 [26.2 模块](fabric-26.2/)。
+- **多人服务器** 将一个插件 JAR 放入 `plugins/`。26.3 的 Paper / Folia 服务器可继续使用原版，Bukkit 兼容核心选通用包。26.4.1 使用专用包。首次启动需要联网下载依赖。
+- **文件校验** [SHA256SUMS.txt](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/SHA256SUMS.txt) 包含 21 个补充客户端和 2 个补充插件的校验值。两个 26.3 原版文件未列入清单。
+
+**实测范围** · Fabric 26.4.1 与 Paper 26.4.1 已完成本机进服和握手，通用插件已在 Paper 1.21.11 启动。Forge、NeoForge、独立 Bukkit 核心和 Folia 26.4.1 尚未完成实机验证。补充包的播放、光影及多人同步效果待测。[查看兼容性和测试记录](docs/compatibility.md)
 
 ## 快速安装
 
-以下为作者原版 Fabric 26.3 的安装说明。
-
-Minecraft **26.3** 使用 **Java 25**。多人服务器使用兼容的客户端和服务端版本，每位观看者均需安装模组。
+以下步骤适用于 **Fabric 26.3** 原版。其他版本请查看[下载与安装](#下载与安装)。
 
 | 安装位置 | 平台 | 放入目录 |
 | --- | --- | --- |
@@ -139,9 +142,11 @@ Minecraft **26.3** 使用 **Java 25**。多人服务器使用兼容的客户端�
 
 ## 从源码构建
 
-### 本地补充包
+### 多加载器补充包
 
-在本次工作区根目录使用 Node.js 24、PowerShell 和 JDK 25，先将 `JAVA_HOME` 指向 JDK 25。构建依赖使用本机缓存，路径和版本见[构建说明](docs/compatibility.md#构建与复核)。
+补充包的源码见 [multiloader](multiloader/)。构建时使用包含该目录的主分支或[适配提交](https://github.com/xWtree/CloudVideo/tree/67525cf6419d9f5ddd75da931500a8fa14f9ff29)，原 v2.0.56 标签早于这次提交。
+
+在仓库根目录使用 Node.js 24、PowerShell 和 JDK 25，先将 `JAVA_HOME` 指向 JDK 25。构建依赖使用本机缓存，路径和版本见[构建说明](docs/compatibility.md#构建与复核)。
 
 ```powershell
 node multiloader/build.cjs
