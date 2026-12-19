@@ -28,7 +28,25 @@
 | --- | --- | --- |
 | 浏览 B 站、选分集、排队播放 | 搜索网易云和酷狗，在世界屏幕看滚动歌词 | 自定义屏幕形状、画面比例和点播权限 |
 
+## 本地补充适配
+
+本地审核版以 [xWtree/CloudVideo v2.0.56](https://github.com/xWtree/CloudVideo/releases/tag/v2.0.56) 为基线。补充包位于 `build/compat/`，校验值见同目录的 `SHA256SUMS.txt`。下表的“原版”指沿用作者模块，“补充”指本地生成的客户端包。每个版本只安装与游戏和加载器匹配的一个包。
+
+| Minecraft | Fabric | Forge | NeoForge | 服务端选包 |
+|---|---|---|---|---|
+| 1.21.11 | 原版 | 补充 | 补充 | Paper / Folia 沿用原版，Bukkit 选通用包 |
+| 26.1、26.1.1、26.1.2 | 补充 | 补充 | 补充 | 通用包 |
+| 26.2、26.3 | 原版 | 补充 | 补充 | Paper / Folia 沿用原版，Bukkit 选通用包 |
+| 26.4 | 补充 | 补充 | 补充 | 通用包 |
+| 26.4.1 | 补充 | 补充 | 补充 | 26.4.1 专用包 |
+
+- **客户端** 将 `CloudVideo-<加载器>-<游戏版本>-2.0.56.jar` 放入 `mods/`。例如 Fabric 26.4.1 对应 `CloudVideo-Fabric-26.4.1-2.0.56.jar`。1.21.11 使用 Java 21，26.x 使用 Java 25。
+- **服务端** 将通用包 `CloudVideo-Server-2.0.56.jar` 或专用包 `CloudVideo-Server-26.4.1-2.0.56.jar` 放入 `plugins/`。Paper、Bukkit 兼容核心和 Folia 共用插件入口，同一服务器只放一个 CloudVideo 插件。首次启动需允许服务端下载依赖。
+- **验证范围** Fabric 26.4.1 与 Paper 26.4.1 已在本机完成进服和握手。Forge、NeoForge、独立 Bukkit 核心和 Folia 26.4.1 尚未完成实机验证。播放和光影效果待测。详见[兼容性记录](docs/compatibility.md)。
+
 ## 快速安装
+
+以下为作者原版 Fabric 26.3 的安装说明。
 
 Minecraft **26.3** 使用 **Java 25**。多人服务器使用兼容的客户端和服务端版本，每位观看者均需安装模组。
 
@@ -120,6 +138,19 @@ Minecraft **26.3** 使用 **Java 25**。多人服务器使用兼容的客户端�
 服务端向媒体源请求的数据未单独采集，本轮也没有得到完整的持续播放样本。这两组数据可用于参考单玩家的 Minecraft 连接流量。
 
 ## 从源码构建
+
+### 本地补充包
+
+在本次工作区根目录使用 Node.js 24、PowerShell 和 JDK 25，先将 `JAVA_HOME` 指向 JDK 25。构建依赖使用本机缓存，路径和版本见[构建说明](docs/compatibility.md#构建与复核)。
+
+```powershell
+node multiloader/build.cjs
+./multiloader/verify.ps1
+```
+
+仅构建 26.4.1 客户端和两个插件包时运行 `node multiloader/build.cjs 26.4.1 server`。校验脚本会检查整套补充包。
+
+### 作者原有模块
 
 使用 **JDK 25**，通过仓库附带的 Gradle Wrapper 构建。
 
