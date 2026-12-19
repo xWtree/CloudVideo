@@ -2,23 +2,26 @@
   <img src="src/main/resources/assets/videoplayer/icon.png" width="112" alt="CloudVideo 标志">
 </p>
 <h1 align="center">CloudVideo</h1>
-<p align="center">在 Minecraft 里建影院、和朋友一起看番、听歌。</p>
+<p align="center">在 Minecraft 里搭建自己的放映厅，和朋友一起看视频、追番、听歌。</p>
 <p align="center">
   <a href="https://github.com/xWtree/CloudVideo/releases"><img src="https://img.shields.io/github/v/release/xWtree/CloudVideo?label=GitHub%20Release&amp;color=536B9C" alt="GitHub 最新发行版"></a>
   <img src="https://img.shields.io/badge/Minecraft-26.3-536B9C" alt="Minecraft 26.3">
+  <img src="https://img.shields.io/badge/客户端-Fabric-536B9C" alt="Fabric 客户端">
+  <img src="https://img.shields.io/badge/服务端-Paper%20%2F%20Folia-536B9C" alt="Paper 和 Folia 服务端">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0--only-536B9C" alt="AGPL-3.0-only"></a>
 </p>
 <p align="center">
   <a href="https://github.com/xWtree/CloudVideo/releases"><strong>下载发行版</strong></a> ·
   <a href="#快速安装">快速安装</a> ·
   <a href="#界面预览">界面预览</a> ·
-  <a href="#服务端管理">服务端管理</a>
+  <a href="#服务端管理">服务端管理</a> ·
+  <a href="#服务端带宽实测">带宽实测</a>
 </p>
 <p align="center">
   由 <a href="https://github.com/xWtree">xWtree</a> 维护，分叉自 squi2rel 的 <a href="https://github.com/squi2rel/VideoPlayer">VideoPlayer</a>。
 </p>
 
-![CloudVideo 播放队列，左侧显示可用观影区，右侧可切换循环和随机播放](docs/images/playback-queue.png)
+![CloudVideo 播放队列，左侧按观影区列出屏幕，右侧显示当前视频和待播列表](docs/images/playback-queue.png)
 
 ## 快速安装
 
@@ -38,14 +41,16 @@ Minecraft **26.3** 使用 **Java 25**。多人服务器使用兼容的客户端�
 
 ## 界面预览
 
-| 网易云与酷狗音乐面板 | 创建观影区与选区预览 |
+| B 站视频浏览 | 网易云和酷狗音乐 |
 | --- | --- |
-| ![音乐面板，支持按歌名、歌手或链接搜索](docs/images/music-panel.png) | ![创建观影区表单与三维选区预览](docs/images/area-editor.png) |
+| ![B 站推荐页，可切换直播、热门、动画和影视](docs/images/video-panel.png) | ![音乐面板，支持按歌名、歌手或链接搜索](docs/images/music-panel.png) |
+| **创建观影区** | **声音与音效** |
+| ![创建观影区表单与三维选区预览](docs/images/area-editor.png) | ![声音设置中的 2D、3D 和环境音效](docs/images/audio-settings.png) |
 
 <details>
 <summary>查看播放依赖设置</summary>
 
-![播放与依赖设置，可切换 MPV 和 VLC、下载安装或自动修复](docs/images/playback-settings.png)
+![播放与依赖设置，可切换 MPV 和 VLC、自动修复依赖并隐藏视频 Boss 条](docs/images/playback-settings.png)
 
 </details>
 
@@ -57,8 +62,9 @@ Minecraft **26.3** 使用 **Java 25**。多人服务器使用兼容的客户端�
 | **网易云与酷狗** | 浏览网易云热歌榜和酷狗 TOP500，按歌名、歌手或链接搜索，点播或加入屏幕队列。 |
 | **播放队列** | 支持顺序播放、单条循环、列表循环、随机播放和投票跳过。 |
 | **观影区与屏幕** | 左栏按观影区分组，显示当前位置有点播权限的屏幕。支持同名区域、自由顶点、曲面、360° 球面、裁切和缩放。 |
-| **播放与声音** | 支持 MPV / VLC、进度同步、弹幕、字幕和空闲播放。默认 2D 音效，切换到 3D 后以屏幕为声源，共 14 种音效。 |
-| **自动保存设置** | 在菜单里管理播放后端、yt-dlp、下载代理及输出声道。 |
+| **播放与声音** | 支持 MPV / VLC、进度同步、弹幕和字幕。默认 2D 音效，切换到 3D 后以屏幕为声源，共 14 种音效。 |
+| **待机播放** | 在「编辑 → 屏幕设置」为选中的屏幕配置待机媒体，可设优先级，并在顺序与随机之间切换。 |
+| **自动保存设置** | 在菜单里管理播放后端、yt-dlp、下载代理、输出声道和视频 Boss 条显示。 |
 
 ## 服务端管理
 
@@ -77,6 +83,17 @@ Minecraft **26.3** 使用 **Java 25**。多人服务器使用兼容的客户端�
 - **编辑旧区域** · 没有所有者的旧观影区会向有相应管理权限的玩家显示。
 
 </details>
+
+## 服务端带宽实测
+
+测试环境为 **Shiroha 26.3 + CloudVideo 2.0.44 + 1 位 Fabric 客户端**。玩家停在同一个观影区，点播一段 480p MP4 样片。下表以服务端为视角，统计本地 Minecraft TCP 连接的应用数据，包含区块、实体更新等游戏流量。1 KB = 1,000 字节。
+
+| 场景 | 采样时长 | 服务端发出 | 服务端收到 | 平均发送 | 平均接收 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 待机 | 15.03 秒 | 29.37 KB | 1.48 KB | **1.95 KB/s** | **0.10 KB/s** |
+| 点播到客户端开始播放 | 59.87 秒 | 48.43 KB | 6.03 KB | **0.81 KB/s** | **0.10 KB/s** |
+
+服务端向媒体源请求的数据未单独采集，本轮也没有得到完整的持续播放样本。这两组数据可用于参考单玩家的 Minecraft 连接流量。
 
 ## 从源码构建
 
