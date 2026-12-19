@@ -86,7 +86,7 @@ public final class VideoCreationEditor {
                 "key.videoplayer.creation_editor",
                 InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_V,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("videoplayer", "videoplayer"))
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("cloudvideo", "controls"))
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
@@ -128,11 +128,11 @@ public final class VideoCreationEditor {
         while (openKey.consumeClick()) {
             stopDragging();
             if (selecting) {
-                CLIENT.gui.setScreen(new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()));
+                CLIENT.gui.setScreen(new CloudVideoScreen(this, null));
             } else if (client.gui.screen() instanceof CloudVideoScreen panel) {
                 panel.onClose();
             } else if (client.gui.screen() == null) {
-                client.gui.setScreen(new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()));
+                client.gui.setScreen(new CloudVideoScreen(this, null));
             }
         }
     }
@@ -248,7 +248,7 @@ public final class VideoCreationEditor {
     }
 
     public void openConfigScreen() {
-        CLIENT.gui.setScreen(new CloudVideoScreen(this, VideoPlayerClient.currentPlaybackScreen()));
+        CLIENT.gui.setScreen(new CloudVideoScreen(this, null));
     }
 
     public void openConfigScreen(ClientVideoScreen selectedScreen) {

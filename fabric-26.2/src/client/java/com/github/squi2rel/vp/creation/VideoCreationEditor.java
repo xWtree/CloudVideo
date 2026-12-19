@@ -85,7 +85,7 @@ public final class VideoCreationEditor {
                 "key.videoplayer.creation_editor",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_V,
-                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("videoplayer", "videoplayer"))
+                KeyMapping.Category.register(Identifier.fromNamespaceAndPath("cloudvideo", "controls"))
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);

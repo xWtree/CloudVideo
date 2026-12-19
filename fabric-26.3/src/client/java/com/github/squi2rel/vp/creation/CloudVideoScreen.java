@@ -219,6 +219,7 @@ public final class CloudVideoScreen extends Screen {
             advancedContent().init(DESIGN_WIDTH, DESIGN_HEIGHT - ADVANCED_TOP);
             return;
         }
+        if (tab == Tab.VIDEO || tab == Tab.QUEUE) refreshWatchSelection();
         layoutPlaybackNav();
         if (tab == Tab.VIDEO || tab == Tab.QUEUE) layoutWatchSidebar();
         switch (tab) {
@@ -254,20 +255,19 @@ public final class CloudVideoScreen extends Screen {
                 () -> showSource(false)).leadingIcon(Icon.PLAY);
         button(x, 107, width, 30, tr("music_playback", "Music playback"), false, tab == Tab.VIDEO && music,
                 () -> showSource(true)).leadingIcon(Icon.MUSIC);
-        nav(Tab.QUEUE, tr("queue", "Queue"), x, SIDEBAR_QUEUE_Y, width, tab == Tab.QUEUE).leadingIcon(Icon.QUEUE);
+        if ((tab == Tab.VIDEO || tab == Tab.QUEUE) && destination != null) {
+            nav(Tab.QUEUE, tr("queue", "Queue"), x, SIDEBAR_QUEUE_Y, width, tab == Tab.QUEUE).leadingIcon(Icon.QUEUE);
+        }
     }
 
-    private void layoutWatchSidebar() {
+    private void refreshWatchSelection() {
         long currentRevision = ClientPacketHandler.watchRosterRevision();
         boolean firstRoster = watchRosterRevision == -1;
         if (watchRosterRevision != currentRevision) {
             watchRows = screenRoster();
             watchRosterRevision = currentRevision;
         }
-        ClientVideoScreen previousSelection = displayedDestination;
-        if (displayedDestination == null || !isWatchScreen(displayedDestination)) {
-            displayedDestination = watchRows.stream().map(WatchRow::screen).filter(java.util.Objects::nonNull).findFirst().orElse(null);
-        }
+        if (displayedDestination != null && !isWatchScreen(displayedDestination)) displayedDestination = null;
         ClientVideoScreen target = displayedDestination == null ? null : displayedDestination.getScreen();
         if (destination != target) {
             modeMenuOpen = false;
@@ -275,6 +275,18 @@ public final class CloudVideoScreen extends Screen {
             feedback = Component.empty();
         }
         destination = target;
+        if (tab == Tab.QUEUE && destination == null) tab = Tab.VIDEO;
+        if (firstRoster && displayedDestination != null) {
+            for (int i = 0; i < watchRows.size(); i++) {
+                if (watchRows.get(i).screen() == displayedDestination) {
+                    watchOffset = Math.max(1, i - sidebarRows() + 1);
+                    break;
+                }
+            }
+        }
+    }
+
+    private void layoutWatchSidebar() {
         if (watchRows.isEmpty()) {
             watchOffset = 0;
             return;
@@ -282,13 +294,6 @@ public final class CloudVideoScreen extends Screen {
         int rows = sidebarRows();
         // 第一行固定显示当前观影区，其余行随列表滚动。
         watchOffset = Math.clamp(watchOffset, 1, Math.max(1, watchRows.size() - rows));
-        if (displayedDestination != null && (firstRoster || previousSelection != displayedDestination)) {
-            for (int i = 0; i < watchRows.size(); i++) {
-                if (watchRows.get(i).screen() != displayedDestination) continue;
-                watchOffset = Math.clamp(watchOffset, Math.max(1, i - rows + 1), i);
-                break;
-            }
-        }
         int screenWidth = sidebarW - WATCH_SCREEN_X - GAP;
         for (int i = watchOffset; i < Math.min(watchRows.size(), watchOffset + rows); i++) {
             WatchRow row = watchRows.get(i);
@@ -297,12 +302,6 @@ public final class CloudVideoScreen extends Screen {
             if (row.heading()) {
                 addRenderableOnly((graphics, mouseX, mouseY, delta) ->
                         drawWatchGroup(graphics, row.areaTitle(), rowY, false));
-                continue;
-            }
-            if (screen == null) {
-                addRenderableOnly((graphics, mouseX, mouseY, delta) ->
-                        label(graphics, font, row.title(), WATCH_SCREEN_X + WATCH_SCREEN_INSET, rowY + 16,
-                                screenWidth - WATCH_SCREEN_INSET - GAP, MUTED));
                 continue;
             }
             boolean selected = screen == displayedDestination;
@@ -1120,6 +1119,9 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private void drawSidebar(GuiGraphicsExtractor graphics) {
+        if (tab == Tab.VIDEO && destination == null) {
+            label(graphics, font, tr("choose_watch_screen", "Select a screen"), 20, 157, sidebarW - 40, MUTED);
+        }
         graphics.fill(20, 183, sidebarW - 20, 184, LINE);
         if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
             label(graphics, font, tr("available_watch_areas", "Viewing areas"), 20, 200, sidebarW - 40, MUTED);
@@ -1290,7 +1292,7 @@ public final class CloudVideoScreen extends Screen {
         label(graphics, font, areaMode ? tr("area_bounds", "Area bounds") : tr("geometry", "Screen geometry"),
                 panelX, fieldY - 21, panelW, MUTED);
         rounded(graphics, panelX, fieldY, panelW, CONTROL, CARD);
-        label(graphics, font, tr("points", "Selected points · %s", points), panelX + 8, fieldY + 7, panelW - 10, TEXT);
+        label(graphics, font, tr("points", "Selected points · %s", points), panelX + 11, fieldY + CONTROL / 2, panelW - 22, TEXT);
     }
 
     private void drawAreaForm(GuiGraphicsExtractor graphics) {
@@ -1578,12 +1580,15 @@ public final class CloudVideoScreen extends Screen {
 
     private List<WatchRow> screenRoster() {
         var rows = new ArrayList<WatchRow>();
+        var loadedScreens = new java.util.HashSet<>(VideoPlayerClient.screens);
         var availableAreas = VideoPlayerClient.areas.values().stream().filter(area -> area.loaded)
                 .sorted(Comparator.comparing(ClientVideoArea::displayName).thenComparing(item -> item.name)).toList();
         for (var item : availableAreas) {
             Component areaTitle = Component.literal(item.menuLabel());
             int firstScreen = rows.size();
-            item.screens.stream().map(ClientVideoScreen.class::cast).filter(this::isWatchScreen)
+            item.screens.stream().map(ClientVideoScreen.class::cast)
+                    .filter(screen -> screen.interactable && loadedScreens.contains(screen)
+                            && ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, screen))
                     .sorted(Comparator.comparing(screen -> screen.name))
                     .forEach(screen -> rows.add(new WatchRow(areaTitle, Component.literal(screen.name), screen, false)));
             if (rows.size() > firstScreen) rows.add(firstScreen, new WatchRow(areaTitle, areaTitle, null, true));
@@ -1593,8 +1598,8 @@ public final class CloudVideoScreen extends Screen {
 
 
     private Component screenLabel() {
-        return destination == null ? tr("no_screen", "None of your screens is available here")
-                : tr("destination", "Play to · %s / %s", ((ClientVideoArea) displayedDestination.area).menuLabel(), displayedDestination.name);
+        if (destination == null) return watchRows.isEmpty() ? tr("no_watch_areas", "No viewing areas available") : Component.empty();
+        return tr("destination", "Play to · %s / %s", ((ClientVideoArea) displayedDestination.area).menuLabel(), displayedDestination.name);
     }
 
     private void updatePlayButton() {
