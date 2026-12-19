@@ -60,12 +60,14 @@ final class CloudVideoAdvancedPanel extends Screen {
     private static final int SCREEN_SETTINGS_META_Y = SCREEN_SETTINGS_DISPLAY_Y + SETTING_ROW_STEP * 6 + CONTROL_HEIGHT + 24;
     private static final int SCREEN_SETTINGS_META_CONTENT_Y = SCREEN_SETTINGS_META_Y + 18;
     private static final int PLAYBACK_PROGRESS_HEIGHT = CONTROL_HEIGHT;
-    private static final int PLAYER_CARD_HEIGHT = 159;
-    private static final int PLAYER_PROGRESS_OFFSET = 72;
-    private static final int PLAYER_ACTION_OFFSET = 113;
-    private static final int MEDIA_CARD_GAP = 16;
-    private static final int MEDIA_CARD_HEIGHT = 164;
-    private static final int MEDIA_INPUT_OFFSET = 44;
+    private static final int PLAYER_CARD_HEIGHT = 188;
+    private static final int PLAYER_PROGRESS_OFFSET = 83;
+    private static final int PLAYER_ACTION_OFFSET = 134;
+    private static final int PLAYBACK_SECTION_GAP = 22;
+    private static final int LINK_CARD_HEIGHT = 106;
+    private static final int ACTIONS_CARD_HEIGHT = 141;
+    private static final int SECTION_FIRST_ROW = 49;
+    private static final int PLAYBACK_ROW_STEP = 48;
 
     private static final int PLAYBACK_COMPACT_CONTROLS_MAX_WIDTH = 320;
     private static final long PLAYBACK_SEEK_THROTTLE_MS = 250L;
@@ -571,7 +573,7 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private int estimatePlaybackHeight(int offset) {
-        return offset + PLAYER_CARD_HEIGHT + MEDIA_CARD_GAP + MEDIA_CARD_HEIGHT;
+        return offset + PLAYER_CARD_HEIGHT + 2 * PLAYBACK_SECTION_GAP + LINK_CARD_HEIGHT + ACTIONS_CARD_HEIGHT;
     }
 
     private int estimateScreenSettingsHeight(int offset) {
@@ -827,58 +829,63 @@ final class CloudVideoAdvancedPanel extends Screen {
 
     private void initPlayback(int x, int y, int width) {
         int inset = CloudVideoPanelGrid.INSET;
-        x += inset;
-        int row = y + PLAYER_CARD_HEIGHT + MEDIA_CARD_GAP + MEDIA_INPUT_OFFSET;
-        int contentW = contentWidth(width) - 2 * inset;
-        ClientVideoScreen selected = selectedScreen();
-        boolean compactInput = contentW < PLAYBACK_COMPACT_CONTROLS_MAX_WIDTH;
-        int playButtonW = compactInput ? actionButtonWidth(contentW, 2) : 112;
-        int idleListButtonW = playButtonW;
-        int urlW = compactInput ? contentW : Math.max(70, contentW - playButtonW - idleListButtonW - GAP * 2);
-        urlField = textField(x, row, urlW, "", VideoScreen.MAX_PLAY_URL_BYTES, VideoScreen::validPlayUrlInput);
-        int actionY = compactInput ? row + CONTROL_HEIGHT + GAP : row;
-        int playX = compactInput ? x : x + urlW + GAP;
-        VpButtonWidget play = button(VpTexts.tr("button.videoplayer.play", "Play"), playX, actionY, playButtonW, button -> {
+        int left = x + inset;
+        int contentWidth = width - 2 * inset;
+        initLinkPlayback(left, linkCardY(y) + SECTION_FIRST_ROW, contentWidth);
+        initPlaybackActions(left, playbackActionsY(y) + SECTION_FIRST_ROW, contentWidth);
+        addPlaybackProgressSlider(left, contentWidth);
+        addPlaybackBottomControls(left, contentWidth);
+    }
+
+    private void initLinkPlayback(int x, int y, int width) {
+        int playWidth = 144;
+        int linkWidth = width - playWidth - GAP;
+        urlField = textField(x, y, linkWidth, "", VideoScreen.MAX_PLAY_URL_BYTES, VideoScreen::validPlayUrlInput);
+        VpButtonWidget play = button(VpTexts.tr("button.videoplayer.play", "Play"), x + linkWidth + GAP, y, playWidth, button -> {
             ClientVideoScreen screen = selectedScreen();
             if (screen == null || urlField.getValue().isBlank()) return;
             ClientPacketHandler.request(screen.getScreen(), urlField.getValue().trim(), permissionFeedback(button));
         });
-        play.active = selected != null && canScreen(VideoPermissionAction.PLAY, selected.getScreen());
-        int idleX = compactInput ? x + playButtonW + GAP : x + urlW + GAP + playButtonW + GAP;
-        VpButtonWidget idleList = button(VpTexts.tr("button.videoplayer.idle_list", "Idle List"), idleX, actionY, idleListButtonW, () -> {
+        ClientVideoScreen playback = selectedPlaybackScreen();
+        play.active = playback != null && canScreen(VideoPermissionAction.PLAY, playback);
+    }
+
+    private void initPlaybackActions(int x, int row, int contentW) {
+        ClientVideoScreen selected = selectedScreen();
+        int secondX = CloudVideoPanelGrid.columnX(x, contentW, 3, 1);
+        int thirdX = CloudVideoPanelGrid.columnX(x, contentW, 3, 2);
+        int firstWidth = CloudVideoPanelGrid.columnWidth(contentW, 3, 0);
+        int secondWidth = CloudVideoPanelGrid.columnWidth(contentW, 3, 1);
+        int thirdWidth = CloudVideoPanelGrid.columnWidth(contentW, 3, 2);
+        VpButtonWidget idleList = button(VpTexts.tr("button.videoplayer.idle_list", "Idle List"), thirdX, row, thirdWidth, () -> {
             ClientVideoScreen screen = selectedPlaybackScreen();
             if (screen != null && minecraft != null) showTool(new IdlePlayListScreen(host(), screen));
         });
         idleList.active = selected != null && canScreen(VideoPermissionAction.SET_IDLE_PLAY, selectedPlaybackScreen());
-        row += BUTTON_ROW_GAP * (compactInput ? 2 : 1);
-        int modeW = actionButtonWidth(contentW, 2);
-        VpButtonWidget stereo = button(VpTexts.tr("label.videoplayer.video_mode", "Video: %s", selected == null || !selected.stereo3d ? "2D" : "3D"), x, row, modeW, this::togglePlaybackStereo)
+        VpButtonWidget stereo = button(VpTexts.tr("label.videoplayer.video_mode", "Video: %s", selected == null || !selected.stereo3d ? "2D" : "3D"), x, row, firstWidth, this::togglePlaybackStereo)
                 .selected(selected != null && selected.stereo3d);
         stereo.active = selected != null && canScreen(VideoPermissionAction.UPDATE_SCREEN, selected);
         VpButtonWidget surface = button(VpTexts.tr("label.videoplayer.display_surface", "Display: %s",
                         selected == null ? VpTexts.tr("label.videoplayer.surface.flat", "Flat").getString() : VpTexts.text(selected.surface.translation()).getString()),
-                x + modeW + GAP, row, modeW, this::togglePlaybackSurface)
+                secondX, row, secondWidth, this::togglePlaybackSurface)
                 .selected(selected != null && selected.surface == ScreenSurface.SPHERE_360);
         surface.active = selected != null && canScreen(VideoPermissionAction.UPDATE_SCREEN, selected);
-        row += BUTTON_ROW_GAP;
-        int buttonW = actionButtonWidth(contentW, 3);
-        VpButtonWidget voteSkip = button(VpTexts.tr("button.videoplayer.vote_skip", "Vote Skip"), x, row, buttonW, button -> {
+        row += PLAYBACK_ROW_STEP;
+        VpButtonWidget voteSkip = button(VpTexts.tr("button.videoplayer.vote_skip", "Vote Skip"), x, row, firstWidth, button -> {
             ClientVideoScreen screen = selectedScreen();
             if (screen != null) ClientPacketHandler.skip(screen.getScreen(), false, permissionFeedback(button));
         });
         voteSkip.active = selected != null && canScreen(VideoPermissionAction.VOTE_SKIP, selected.getScreen());
-        VpButtonWidget forceSkip = button(VpTexts.tr("button.videoplayer.force_skip", "Force Skip"), x + buttonW + GAP, row, buttonW, button -> {
+        VpButtonWidget forceSkip = button(VpTexts.tr("button.videoplayer.force_skip", "Force Skip"), secondX, row, secondWidth, button -> {
             ClientVideoScreen screen = selectedScreen();
             if (screen != null) ClientPacketHandler.skip(screen.getScreen(), true, permissionFeedback(button));
         });
         forceSkip.active = selected != null && canScreen(VideoPermissionAction.FORCE_SKIP, selected.getScreen());
-        VpButtonWidget sync = button(VpTexts.tr("button.videoplayer.sync_progress", "Sync Progress"), x + (buttonW + GAP) * 2, row, buttonW, button -> {
+        VpButtonWidget sync = button(VpTexts.tr("button.videoplayer.sync_progress", "Sync Progress"), thirdX, row, thirdWidth, button -> {
             ClientVideoScreen screen = selectedScreen();
             if (screen != null) ClientPacketHandler.sync(screen.getScreen(), permissionFeedback(button));
         });
         sync.active = selected != null && canScreen(VideoPermissionAction.SYNC, selected.getScreen());
-        addPlaybackProgressSlider(x, contentW);
-        addPlaybackBottomControls(x, contentW);
     }
 
     private void addPlaybackProgressSlider(int x, int width) {
@@ -1301,13 +1308,23 @@ final class CloudVideoAdvancedPanel extends Screen {
         VideoInfo current = screen == null ? null : screen.currentPlaybackInfo();
         if (current == null && screen != null) current = screen.infos.peek();
         Component title = current == null ? CloudVideoScreen.tr("controls_no_media", "Nothing is playing") : Component.literal(current.name());
-        CloudVideoSkin.label(context, font, title, x + inset, y + 48, width - 2 * inset,
+        CloudVideoSkin.label(context, font, title, x + inset, y + 55, width - 2 * inset,
                 current == null ? CloudVideoSkin.MUTED : CloudVideoSkin.TEXT);
 
-        int mediaY = y + PLAYER_CARD_HEIGHT + MEDIA_CARD_GAP;
-        if (showPlaybackProgressPreview() && drawPlaybackProgressPreview(context, x, mediaY)) return;
-        CloudVideoPanelGrid.section(context, font, CloudVideoScreen.tr("controls_actions", "Media sources and controls"),
-                x, mediaY, width, MEDIA_CARD_HEIGHT);
+        int linkY = linkCardY(y);
+        if (showPlaybackProgressPreview() && drawPlaybackProgressPreview(context, x, linkY)) return;
+        CloudVideoPanelGrid.section(context, font, CloudVideoScreen.tr("controls_link", "Play from a link"),
+                x, linkY, width, LINK_CARD_HEIGHT);
+        CloudVideoPanelGrid.section(context, font, CloudVideoScreen.tr("controls_actions", "Screen actions"),
+                x, playbackActionsY(y), width, ACTIONS_CARD_HEIGHT);
+    }
+
+    private static int linkCardY(int top) {
+        return top + PLAYER_CARD_HEIGHT + PLAYBACK_SECTION_GAP;
+    }
+
+    private static int playbackActionsY(int top) {
+        return linkCardY(top) + LINK_CARD_HEIGHT + PLAYBACK_SECTION_GAP;
     }
 
     private VpProgressSliderWidget.ProgressState playbackProgressState() {
