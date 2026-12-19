@@ -38,7 +38,7 @@ public final class CloudVideoScreen extends Screen {
     private static final int DESIGN_WIDTH = 1024;
     private static final int DESIGN_HEIGHT = 684;
     private static final int GAP = 10;
-    private static final int CONTROL = 32;
+    private static final int CONTROL = CloudVideoPanelGrid.CONTROL_HEIGHT;
     private static final int SIDEBAR_QUEUE_Y = 142;
     private static final int QUEUE_HEADER_Y = 112;
     private static final int QUEUE_MODE_WIDTH = 171;
@@ -200,9 +200,9 @@ public final class CloudVideoScreen extends Screen {
         right = DESIGN_WIDTH - 1;
         top = 1;
         bottom = DESIGN_HEIGHT - 1;
-        sidebarW = 176;
-        bodyX = 201;
-        bodyW = 798;
+        sidebarW = CloudVideoPanelGrid.SIDEBAR_WIDTH;
+        bodyX = CloudVideoPanelGrid.CONTENT_X;
+        bodyW = DESIGN_WIDTH - bodyX - CloudVideoPanelGrid.RIGHT_INSET;
 
         int closeX = right - HEADER_CLOSE_INSET;
         int settingsX = closeX - 10 - HEADER_TOOL_WIDTH;
@@ -234,8 +234,6 @@ public final class CloudVideoScreen extends Screen {
             case SETTINGS -> {
                 footerY = bottom - 23;
                 playbackSettings.layoutNavigation(this, left + GAP, sidebarW - 2 * GAP);
-                button(left + GAP, 267, sidebarW - 2 * GAP, 30, VpTexts.tr("label.videoplayer.danmaku_settings", "Danmaku settings"),
-                        false, false, () -> openAdvanced(null, CloudVideoAdvancedPanel.Tab.DANMAKU)).leadingIcon(Icon.SETTINGS);
                 playbackSettings.layout(this, bodyX, bodyW);
             }
         }
@@ -688,12 +686,16 @@ public final class CloudVideoScreen extends Screen {
         }
         int y = QUEUE_HEADER_Y - CONTROL / 2;
         int x = queueModeX();
-        button(x - 372, y, 124, CONTROL, tr("advanced_playback", "Playback controls"), false, false,
+        int actionW = 112;
+        CloudVideoPlaybackAdjustments.layout(bodyX + bodyW - 344, footerY + 1, 344, () -> destination, this::addPanelWidget);
+        button(x - 3 * (actionW + 8), y, actionW, CONTROL, tr("advanced_playback", "Playback controls"), false, false,
                 () -> openAdvanced(displayedDestination, CloudVideoAdvancedPanel.Tab.PLAYBACK)).leadingIcon(Icon.PLAY);
-        button(x - 240, y, 100, CONTROL, VpTexts.tr("label.videoplayer.danmaku", "Danmaku"), false, false,
-                () -> openAdvanced(null, CloudVideoAdvancedPanel.Tab.DANMAKU)).leadingIcon(Icon.SETTINGS);
-        button(x - 132, y, 124, CONTROL, VpTexts.tr("tab.videoplayer.screen_settings", "Screen settings"), false, false,
-                () -> openAdvanced(displayedDestination, CloudVideoAdvancedPanel.Tab.SCREEN_SETTINGS)).leadingIcon(Icon.SETTINGS);
+        button(x - 2 * (actionW + 8), y, actionW, CONTROL, VpTexts.tr("label.videoplayer.danmaku", "Danmaku"), false, false,
+                this::openDanmakuSettings).leadingIcon(Icon.SETTINGS);
+        var screenSettings = button(x - actionW - 8, y, actionW, CONTROL, VpTexts.tr("tab.videoplayer.screen_settings", "Screen settings"), false, false,
+                () -> openAdvanced(displayedDestination, CloudVideoAdvancedPanel.Tab.SCREEN_SETTINGS));
+        screenSettings.leadingIcon(Icon.SETTINGS);
+        screenSettings.active = isEditableArea((ClientVideoArea) displayedDestination.area);
         modeMenuButton = button(x, y, QUEUE_MODE_WIDTH, CONTROL, Component.empty(), false, false,
                 () -> setModeMenuOpen(!modeMenuOpen));
         modeMenuButton.leftAlign(12);
@@ -1002,6 +1004,16 @@ public final class CloudVideoScreen extends Screen {
         layout();
     }
 
+    void openDanmakuSettings() {
+        tab = Tab.SETTINGS;
+        feedback = Component.empty();
+        playbackSettings.openDanmaku(this);
+    }
+
+    void addPanelWidget(net.minecraft.client.gui.components.AbstractWidget widget) {
+        addRenderableWidget(widget);
+    }
+
     private void openSettings() {
         tab = Tab.SETTINGS;
         feedback = Component.empty();
@@ -1097,7 +1109,10 @@ public final class CloudVideoScreen extends Screen {
                 : tab == Tab.VIDEO && !dependencyStatus.key().equals("cloudvideo.dependencies.ready")
                         ? VpTexts.text(dependencyStatus) : Component.empty();
         Component status = feedback.getString().isBlank() ? panelStatus : feedback;
-        if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
+        if (tab == Tab.QUEUE && destination != null) {
+            label(graphics, font, status.getString().isBlank() ? screenLabel() : status,
+                    bodyX, footerY + 16, bodyW - 360, MUTED);
+        } else if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
             int targetW = bodyW * 47 / 100;
             int statusY = tab == Tab.VIDEO && music ? 649 : 659;
             label(graphics, font, screenLabel(), bodyX, statusY, targetW, MUTED);
@@ -1263,18 +1278,14 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private void headingAt(GuiGraphicsExtractor graphics, Component title, int width, int y) {
-        var pose = graphics.pose();
-        pose.pushMatrix();
-        pose.translate(bodyX, y).scale(1.4f);
-        label(graphics, font, semibold(title), 0, 0, (int) (width / 1.4f), TEXT);
-        pose.popMatrix();
+        CloudVideoPanelGrid.title(graphics, font, title, bodyX, y, width);
     }
 
     private Component drawQueue(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         var pose = graphics.pose();
         pose.pushMatrix();
         pose.translate(0, QUEUE_HEADER_Y - HEADING_CENTER_Y);
-        heading(graphics, tr("queue", "Queue"), queueModeX() - bodyX - 384);
+        heading(graphics, tr("queue", "Queue"), (destination == null ? bodyW : queueModeX() - bodyX - 368));
         pose.popMatrix();
         var hoveredLabel = CloudVideoQueueView.draw(graphics, font, destination, bodyX, bodyW, footerY, queueOffset,
                 mouseX, modeMenuOpen ? -1 : mouseY);

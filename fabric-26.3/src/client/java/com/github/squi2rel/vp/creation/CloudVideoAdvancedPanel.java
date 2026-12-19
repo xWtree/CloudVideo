@@ -20,12 +20,9 @@ import com.github.squi2rel.vp.video.ClientVideoArea;
 import com.github.squi2rel.vp.video.ClientVideoScreen;
 import com.github.squi2rel.vp.video.MetaType;
 import com.github.squi2rel.vp.video.MetaValue;
-import com.github.squi2rel.vp.video.MpvVideoBackend;
 import com.github.squi2rel.vp.video.ScreenMetadata;
 import com.github.squi2rel.vp.video.ScreenSurface;
 import com.github.squi2rel.vp.video.ScreenVolumeCache;
-import com.github.squi2rel.vp.video.VideoBackends;
-import com.github.squi2rel.vp.video.VideoPlayer;
 import com.github.squi2rel.vp.video.VideoScreen;
 import org.joml.Vector3f;
 
@@ -35,7 +32,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
@@ -50,30 +46,24 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 final class CloudVideoAdvancedPanel extends Screen {
-    private static final int OUTER_MARGIN = 20;
-    private static final int PANEL_GAP = 41;
-    private static final int SIDEBAR_MIN_WIDTH = 92;
-    private static final int SIDEBAR_PREFERRED_WIDTH = 140;
-    private static final int SIDEBAR_MAX_WIDTH = 148;
-    private static final int CONTENT_MIN_WIDTH = 176;
+    private static final int SIDEBAR_INSET = 20;
     private static final int BUTTON_MIN_WIDTH = 34;
-    private static final int ROW_HEIGHT = 34;
-    private static final int GAP = 8;
-    private static final int CONTROL_HEIGHT = 30;
+    private static final int GAP = CloudVideoPanelGrid.GAP;
+    private static final int CONTROL_HEIGHT = CloudVideoPanelGrid.CONTROL_HEIGHT;
+    private static final int ROW_HEIGHT = CONTROL_HEIGHT + 4;
     private static final int BUTTON_ROW_GAP = 40;
     private static final int FORM_ROW_GAP = 54;
+    private static final int SETTING_ROW_STEP = CONTROL_HEIGHT + GAP;
     private static final int PARAM_ROW_GAP = FORM_ROW_GAP;
     private static final int LABEL_OFFSET = 13;
     private static final int DETAIL_ROW_HEIGHT = 22;
-    private static final int DANMAKU_FIRST_ROW = 37;
-    private static final int DANMAKU_ROW_GAP = 54;
     private static final int SCREEN_SETTINGS_CONNECTION_ADDRESS_Y = 22;
     private static final int SCREEN_SETTINGS_CONNECTION_STATUS_Y = 44;
     private static final int SCREEN_SETTINGS_DISPLAY_LABEL_Y = 77;
     private static final int SCREEN_SETTINGS_DISPLAY_Y = SCREEN_SETTINGS_DISPLAY_LABEL_Y + 27;
-    private static final int SCREEN_SETTINGS_META_Y = SCREEN_SETTINGS_DISPLAY_Y + FORM_ROW_GAP * 6 + CONTROL_HEIGHT + 10;
+    private static final int SCREEN_SETTINGS_META_Y = SCREEN_SETTINGS_DISPLAY_Y + SETTING_ROW_STEP * 6 + CONTROL_HEIGHT + 24;
     private static final int SCREEN_SETTINGS_META_CONTENT_Y = SCREEN_SETTINGS_META_Y + 18;
-    private static final int PLAYBACK_PROGRESS_HEIGHT = 30;
+    private static final int PLAYBACK_PROGRESS_HEIGHT = CONTROL_HEIGHT;
     private static final int PLAYBACK_PROGRESS_GAP = 8;
     private static final int PLAYBACK_BOTTOM_CONTROLS_GAP = 6;
     private static final int PLAYBACK_COMPACT_CONTROLS_MAX_WIDTH = 320;
@@ -81,29 +71,11 @@ final class CloudVideoAdvancedPanel extends Screen {
     private static final long PLAYBACK_PREVIEW_END_GUARD_MS = 1000L;
     private static final float MIN_SCREEN_SCALE = 0.0625f;
     private static final float MAX_SCREEN_SCALE = 16f;
-    private static final int DANMAKU_OVERLAY_WIDTH = 334;
-    private static final int DANMAKU_OVERLAY_BASE_HEIGHT = 306;
-    private static final int DANMAKU_OVERLAY_DENSITY_EXTRA_HEIGHT = 54;
     private static final int BILI_QUALITY_OVERLAY_MIN_WIDTH = 96;
     private static final int BILI_QUALITY_OVERLAY_HEADER_HEIGHT = 34;
     private static final int BILI_QUALITY_OVERLAY_PADDING = 10;
     private static final int BILI_QUALITY_OVERLAY_BUTTON_GAP = 5;
     private static final int BILI_QUALITY_OVERLAY_VISIBLE_ROWS = 5;
-    private static final int[] DANMAKU_RANGE_OPTIONS = {25, 50, 75, 100};
-    private static final String[] DANMAKU_SPEED_KEYS = {
-            "label.videoplayer.danmaku_speed.slowest",
-            "label.videoplayer.danmaku_speed.slow",
-            "label.videoplayer.danmaku_speed.medium",
-            "label.videoplayer.danmaku_speed.fast",
-            "label.videoplayer.danmaku_speed.fastest"
-    };
-    private static final String[] DANMAKU_SPEED_FALLBACKS = {"Slowest", "Slow", "Medium", "Fast", "Fastest"};
-    private static final String[] DANMAKU_DENSITY_KEYS = {
-            "label.videoplayer.danmaku_density.normal",
-            "label.videoplayer.danmaku_density.more",
-            "label.videoplayer.danmaku_density.overlap"
-    };
-    private static final String[] DANMAKU_DENSITY_FALLBACKS = {"Normal", "More", "Overlap"};
     private static final VpUiTheme THEME = CloudVideoSkin.panelTheme();
     private final VideoCreationEditor editor;
     private CloudVideoScreen menu;
@@ -132,8 +104,8 @@ final class CloudVideoAdvancedPanel extends Screen {
     private final List<Renderable> areaScrollDrawables = new ArrayList<>();
     private final List<Renderable> screenScrollDrawables = new ArrayList<>();
     private final List<Renderable> contentScrollDrawables = new ArrayList<>();
-    private final List<Renderable> danmakuOverlayDrawables = new ArrayList<>();
-    private final List<AbstractWidget> danmakuOverlayWidgets = new ArrayList<>();
+    private final List<Renderable> overlayDrawables = new ArrayList<>();
+    private final List<AbstractWidget> overlayWidgets = new ArrayList<>();
     private int areaScrollContentHeight;
     private int areaRows;
     private int screenScrollContentHeight;
@@ -156,20 +128,19 @@ final class CloudVideoAdvancedPanel extends Screen {
     private VpProgressSliderWidget playbackProgressSlider;
     private boolean playbackProgressPreview;
     private boolean playbackPreviewPinned;
-    private boolean danmakuOverlayOpen;
     private boolean biliLocalQualityOverlayOpen;
     private boolean biliScreenQualityOverlayOpen;
     private boolean youtubeScreenQualityOverlay;
     private boolean ccSubtitleOverlayOpen;
-    private int danmakuOverlayX;
-    private int danmakuOverlayY;
-    private int danmakuOverlayW;
-    private int danmakuOverlayH;
+    private int overlayX;
+    private int overlayY;
+    private int overlayW;
+    private int overlayH;
     private int biliQualityOverlayScroll;
     private int biliQualityOverlayViewportTop;
     private int biliQualityOverlayViewportBottom;
     private int biliQualityOverlayContentHeight;
-    private AbstractWidget activeDanmakuOverlayWidget;
+    private AbstractWidget activeOverlayWidget;
     private ClientVideoScreen playbackProgressDragScreen;
     private boolean playbackProgressPausedBeforeDrag;
     private boolean playbackProgressPauseApplied;
@@ -181,15 +152,11 @@ final class CloudVideoAdvancedPanel extends Screen {
     private String ccSubtitleOverlaySignature = "";
 
     CloudVideoAdvancedPanel(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab) {
-        this(editor, focusedScreen, tab, false);
-    }
-
-    private CloudVideoAdvancedPanel(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab, boolean danmakuOverlayOpen) {
-        this(editor, focusedScreen, tab, danmakuOverlayOpen, false, false, false, false, false);
+        this(editor, focusedScreen, tab, false, false, false, false, false);
     }
 
     private CloudVideoAdvancedPanel(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab,
-                                  boolean danmakuOverlayOpen, boolean biliLocalQualityOverlayOpen,
+                                  boolean biliLocalQualityOverlayOpen,
                                   boolean biliScreenQualityOverlayOpen, boolean youtubeScreenQualityOverlay,
                                   boolean ccSubtitleOverlayOpen,
                                   boolean playbackPreviewPinned) {
@@ -197,7 +164,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         this.editor = editor;
         this.tab = tab;
         this.playbackPreviewPinned = playbackPreviewPinned && tab == Tab.PLAYBACK;
-        this.danmakuOverlayOpen = danmakuOverlayOpen && tab == Tab.PLAYBACK;
         this.biliLocalQualityOverlayOpen = biliLocalQualityOverlayOpen && tab == Tab.PLAYBACK;
         this.biliScreenQualityOverlayOpen = biliScreenQualityOverlayOpen && tab == Tab.SCREEN_SETTINGS;
         this.youtubeScreenQualityOverlay = youtubeScreenQualityOverlay && this.biliScreenQualityOverlayOpen;
@@ -220,15 +186,8 @@ final class CloudVideoAdvancedPanel extends Screen {
 
     private CloudVideoAdvancedPanel(VideoCreationEditor editor, Tab tab, String selectedAreaName, String selectedScreenName,
                                   int areaScroll, int screenScroll, int contentScroll, boolean confirmDeleteArea, boolean confirmDeleteScreen,
-        MetaType customMetaType, boolean preserveDraftDisplay, boolean danmakuOverlayOpen) {
-        this(editor, tab, selectedAreaName, selectedScreenName, areaScroll, screenScroll, contentScroll, confirmDeleteArea, confirmDeleteScreen,
-                customMetaType, preserveDraftDisplay, danmakuOverlayOpen, false, false, false, false, false);
-    }
-
-    private CloudVideoAdvancedPanel(VideoCreationEditor editor, Tab tab, String selectedAreaName, String selectedScreenName,
-                                  int areaScroll, int screenScroll, int contentScroll, boolean confirmDeleteArea, boolean confirmDeleteScreen,
                                   MetaType customMetaType, boolean preserveDraftDisplay,
-                                  boolean danmakuOverlayOpen, boolean biliLocalQualityOverlayOpen,
+                                  boolean biliLocalQualityOverlayOpen,
                                   boolean biliScreenQualityOverlayOpen, boolean youtubeScreenQualityOverlay,
                                   boolean ccSubtitleOverlayOpen,
                                   boolean playbackPreviewPinned) {
@@ -236,7 +195,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         this.editor = editor;
         this.tab = tab;
         this.playbackPreviewPinned = playbackPreviewPinned && tab == Tab.PLAYBACK;
-        this.danmakuOverlayOpen = danmakuOverlayOpen && tab == Tab.PLAYBACK;
         this.biliLocalQualityOverlayOpen = biliLocalQualityOverlayOpen && tab == Tab.PLAYBACK;
         this.biliScreenQualityOverlayOpen = biliScreenQualityOverlayOpen && tab == Tab.SCREEN_SETTINGS;
         this.youtubeScreenQualityOverlay = youtubeScreenQualityOverlay && this.biliScreenQualityOverlayOpen;
@@ -270,14 +228,13 @@ final class CloudVideoAdvancedPanel extends Screen {
         button(CloudVideoScreen.tr("back_short", "Back"), mainX + mainW - 90, top, 90, menu::closeAdvanced)
                 .leadingIcon(CloudVideoSkin.Icon.PREVIOUS);
         int contentTop = contentTop(mainW);
-        if (tab != Tab.DANMAKU) addSidebar(sidebarX, areas);
+        addSidebar(sidebarX, areas);
 
         widgetGroup = WidgetGroup.CONTENT_SCROLL;
         switch (tab) {
             case CREATE_EDIT -> initCreateEdit(mainX, contentTop - contentScroll, mainW);
             case PLAYBACK -> initPlayback(mainX, contentTop - contentScroll, mainW);
             case SCREEN_SETTINGS -> initScreenSettings(mainX, contentTop - contentScroll, mainW);
-            case DANMAKU -> initDanmakuOverlay(mainX + 500, contentTop, mainX, mainX + mainW);
         }
         widgetGroup = WidgetGroup.FIXED;
         if (tab == Tab.SCREEN_SETTINGS) initReconnectServerButton(mainX, mainW);
@@ -325,17 +282,15 @@ final class CloudVideoAdvancedPanel extends Screen {
         int sidebarWidth = sidebarWidth();
         int contentTop = contentTop(mainW);
 
-        CloudVideoSkin.label(context, font, CloudVideoSkin.semibold(tab.label()), mainX, topY() + 15,
-                mainW - 104, CloudVideoSkin.TEXT);
+        CloudVideoPanelGrid.title(context, font, tab.label(), mainX, topY() + CONTROL_HEIGHT / 2, mainW - 104);
         context.fill(mainX, contentViewportTop() - 8, mainX + mainW, contentViewportTop() - 7, CloudVideoSkin.LINE);
-        if (tab != Tab.DANMAKU) drawSidebar(context, mouseX, mouseY, delta, sidebarX, sidebarWidth);
+        drawSidebar(context, mouseX, mouseY, delta, sidebarX, sidebarWidth);
         renderContent(context, mouseX, mouseY, delta, mainX, contentTop - contentScroll, mainW);
         renderDrawables(context, fixedDrawables, mouseX, mouseY, delta);
-        if (tab != Tab.DANMAKU && !hidePlaybackScrollpane(mouseX, mouseY)) {
+        if (!hidePlaybackScrollpane(mouseX, mouseY)) {
             drawScrollbar(context, mainX + mainW + 5, contentViewportTop(), contentViewportBottom(), contentScroll, contentScrollContentHeight);
         }
-        if (tab == Tab.DANMAKU) renderDanmakuOverlay(context, mouseX, mouseY, delta);
-        else renderActiveOverlay(context, mouseX, mouseY, delta);
+        renderActiveOverlay(context, mouseX, mouseY, delta);
     }
 
     private void drawSidebar(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, int sidebarX, int sidebarWidth) {
@@ -355,15 +310,15 @@ final class CloudVideoAdvancedPanel extends Screen {
     public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
         if (overlayOpen() && !insideActiveOverlay(click.x(), click.y())) {
             closeOverlays();
-            activeDanmakuOverlayWidget = null;
+            activeOverlayWidget = null;
             rebuildWidgets();
             return true;
         }
         if (insideActiveOverlay(click.x(), click.y())) {
-            for (int i = danmakuOverlayWidgets.size() - 1; i >= 0; i--) {
-                AbstractWidget widget = danmakuOverlayWidgets.get(i);
+            for (int i = overlayWidgets.size() - 1; i >= 0; i--) {
+                AbstractWidget widget = overlayWidgets.get(i);
                 if (widget.mouseClicked(click, doubleClick)) {
-                    activeDanmakuOverlayWidget = widget;
+                    activeOverlayWidget = widget;
                     setFocused(widget);
                     if (click.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) setDragging(true);
                     return true;
@@ -376,17 +331,17 @@ final class CloudVideoAdvancedPanel extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent click, double deltaX, double deltaY) {
-        if (activeDanmakuOverlayWidget != null) {
-            return activeDanmakuOverlayWidget.mouseDragged(click, deltaX, deltaY) || insideActiveOverlay(click.x(), click.y());
+        if (activeOverlayWidget != null) {
+            return activeOverlayWidget.mouseDragged(click, deltaX, deltaY) || insideActiveOverlay(click.x(), click.y());
         }
         return super.mouseDragged(click, deltaX, deltaY);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent click) {
-        if (activeDanmakuOverlayWidget != null) {
-            boolean handled = activeDanmakuOverlayWidget.mouseReleased(click);
-            activeDanmakuOverlayWidget = null;
+        if (activeOverlayWidget != null) {
+            boolean handled = activeOverlayWidget.mouseReleased(click);
+            activeOverlayWidget = null;
             setDragging(false);
             return handled || insideActiveOverlay(click.x(), click.y());
         }
@@ -478,13 +433,13 @@ final class CloudVideoAdvancedPanel extends Screen {
         areaScrollDrawables.clear();
         screenScrollDrawables.clear();
         contentScrollDrawables.clear();
-        danmakuOverlayDrawables.clear();
-        danmakuOverlayWidgets.clear();
-        activeDanmakuOverlayWidget = null;
-        danmakuOverlayX = 0;
-        danmakuOverlayY = 0;
-        danmakuOverlayW = 0;
-        danmakuOverlayH = 0;
+        overlayDrawables.clear();
+        overlayWidgets.clear();
+        activeOverlayWidget = null;
+        overlayX = 0;
+        overlayY = 0;
+        overlayW = 0;
+        overlayH = 0;
         biliQualityOverlayScroll = 0;
         biliQualityOverlayViewportTop = 0;
         biliQualityOverlayViewportBottom = 0;
@@ -497,26 +452,23 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private int sidebarX() {
-        return OUTER_MARGIN;
+        return SIDEBAR_INSET;
     }
 
     private int sidebarWidth() {
-        int availableWidth = Math.max(1, width - OUTER_MARGIN * 2 - PANEL_GAP);
-        int contentFloor = Math.min(CONTENT_MIN_WIDTH, Math.max(1, availableWidth - SIDEBAR_MIN_WIDTH));
-        int maxWidth = Math.max(SIDEBAR_MIN_WIDTH, availableWidth - contentFloor);
-        return Math.clamp(SIDEBAR_PREFERRED_WIDTH, SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, maxWidth));
+        return CloudVideoPanelGrid.SIDEBAR_WIDTH - 2 * SIDEBAR_INSET;
     }
 
     private int mainX() {
-        return sidebarX() + sidebarWidth() + PANEL_GAP;
+        return CloudVideoPanelGrid.CONTENT_X;
     }
 
     private int mainW() {
-        return Math.max(1, width - mainX() - OUTER_MARGIN);
+        return width - mainX() - CloudVideoPanelGrid.RIGHT_INSET;
     }
 
     private int topY() {
-        return 24;
+        return 36;
     }
 
     private int contentWidth(int width) {
@@ -561,13 +513,8 @@ final class CloudVideoAdvancedPanel extends Screen {
         return playbackProgressY() + PLAYBACK_PROGRESS_HEIGHT + PLAYBACK_BOTTOM_CONTROLS_GAP;
     }
 
-    private int playbackBottomControlsRows() {
-        return mainW() < PLAYBACK_COMPACT_CONTROLS_MAX_WIDTH ? 2 : 1;
-    }
-
     private int playbackBottomControlsHeight() {
-        int rows = playbackBottomControlsRows();
-        return rows * CONTROL_HEIGHT + Math.max(0, rows - 1) * GAP;
+        return CONTROL_HEIGHT;
     }
 
     private boolean hidePlaybackScrollpane(double mouseX, double mouseY) {
@@ -590,7 +537,7 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private int sidebarAreaLabelY() {
-        return topY() + 8;
+        return 32;
     }
 
     private int sidebarAreaViewportTop() {
@@ -635,7 +582,6 @@ final class CloudVideoAdvancedPanel extends Screen {
             case CREATE_EDIT -> estimateCreateEditHeight(offset);
             case PLAYBACK -> estimatePlaybackHeight(offset);
             case SCREEN_SETTINGS -> estimateScreenSettingsHeight(offset);
-            case DANMAKU -> 0;
         };
     }
 
@@ -760,24 +706,26 @@ final class CloudVideoAdvancedPanel extends Screen {
 
         ClientVideoArea area = selectedArea();
         ClientVideoScreen screen = selectedScreen();
-        int nameW = Math.min(260, contentW);
+        int optionsWidth = CloudVideoPanelGrid.OPTIONS_WIDTH;
+        int optionsX = x + contentW - optionsWidth;
+        int nameW = optionsWidth;
         if (draft.operation == VideoCreationEditor.Operation.CREATE_SCREEN) {
-            nameField = textField(x, row, nameW, draft.name.isBlank() ? editor.suggestedScreenName(selectedAreaName) : draft.name, VideoScreen.MAX_NAME_BYTES, VideoScreen::validNameInput);
+            nameField = textField(optionsX, row, nameW, draft.name.isBlank() ? editor.suggestedScreenName(selectedAreaName) : draft.name, VideoScreen.MAX_NAME_BYTES, VideoScreen::validNameInput);
         } else {
-            nameField = textField(x, row, nameW, selectedScreenName == null ? "" : selectedScreenName, VideoScreen.MAX_NAME_BYTES, VideoScreen::validNameInput);
+            nameField = textField(optionsX, row, nameW, selectedScreenName == null ? "" : selectedScreenName, VideoScreen.MAX_NAME_BYTES, VideoScreen::validNameInput);
             nameField.active = false;
         }
         row += FORM_ROW_GAP;
-        int sourceButtonW = 72;
-        int sourceW = Math.max(72, Math.min(260, contentW - sourceButtonW - GAP));
-        sourceField = textField(x, row, sourceW, draft.operation == VideoCreationEditor.Operation.EDIT_SCREEN_GEOMETRY && screen != null ? safe(screen.source) : safe(draft.source), VideoScreen.MAX_NAME_BYTES, VideoScreen::validNameInput);
-        button(VpTexts.tr("button.videoplayer.select", "Select"), x + sourceW + GAP, row, sourceButtonW, this::cycleSource).active = area != null;
+        int sourceButtonW = CloudVideoPanelGrid.columnWidth(optionsWidth, 3, 2);
+        int sourceW = optionsWidth - sourceButtonW - GAP;
+        sourceField = textField(optionsX, row, sourceW, draft.operation == VideoCreationEditor.Operation.EDIT_SCREEN_GEOMETRY && screen != null ? safe(screen.source) : safe(draft.source), VideoScreen.MAX_NAME_BYTES, VideoScreen::validNameInput);
+        button(VpTexts.tr("button.videoplayer.select", "Select"), optionsX + sourceW + GAP, row, sourceButtonW, this::cycleSource).active = area != null;
         row += FORM_ROW_GAP;
-        int typeW = actionButtonWidth(contentW, 2);
+        int typeW = actionButtonWidth(optionsWidth, 2);
         Component surfaceLabel = draft.operation == VideoCreationEditor.Operation.CREATE_SCREEN
                 ? VpTexts.tr("label.videoplayer.surface_after_create", "After Create: %s", VpTexts.text(draft.surface.translation()).getString())
                 : VpTexts.tr("label.videoplayer.display_surface", "Display: %s", VpTexts.text(draft.surface.translation()).getString());
-        VpButtonWidget draftSurface = button(surfaceLabel, x, row, typeW, () -> {
+        VpButtonWidget draftSurface = button(surfaceLabel, optionsX, row, typeW, () -> {
             copyCreateEditFieldsToDraft();
             VideoCreationEditor.Draft d = editor.draft();
             if (d.surface == ScreenSurface.FLAT) {
@@ -788,32 +736,32 @@ final class CloudVideoAdvancedPanel extends Screen {
             reopenPreservingDraft();
         }).selected(draft.surface == ScreenSurface.SPHERE_360);
         draftSurface.active = draft.surface == ScreenSurface.SPHERE_360 || draft.spherePreset;
-        button(VpTexts.tr("label.videoplayer.video_mode", "Video: %s", draft.stereo3d ? "3D" : "2D"), x + typeW + GAP, row, typeW, () -> {
+        button(VpTexts.tr("label.videoplayer.video_mode", "Video: %s", draft.stereo3d ? "3D" : "2D"), optionsX + typeW + GAP, row, typeW, () -> {
             draft.stereo3d = !draft.stereo3d;
             editor.draft().stereo3d = draft.stereo3d;
             reopenPreservingDraft();
         }).selected(draft.stereo3d);
         row += FORM_ROW_GAP;
 
-        button(VpTexts.tr("label.videoplayer.mode_value", "Mode: %s", draft.screenMode.label()), x, row, Math.min(260, contentW), () -> {
+        button(VpTexts.tr("label.videoplayer.mode_value", "Mode: %s", draft.screenMode.label()), optionsX, row, optionsWidth, () -> {
             draft.screenMode = draft.screenMode.next();
             editor.draft().screenMode = draft.screenMode;
             reopenPreservingDraft();
         });
         row += FORM_ROW_GAP;
         if (draft.screenMode == VideoCreationEditor.ScreenMode.RECTANGLE) {
-            int transformW = actionButtonWidth(contentW, 3);
-            button(VpTexts.tr("label.videoplayer.rotation_value", "Rotation: %sdeg", draft.rectangleRotation * 90), x, row, transformW, () -> {
+            int transformW = actionButtonWidth(optionsWidth, 3);
+            button(VpTexts.tr("label.videoplayer.rotation_value", "Rotation: %sdeg", draft.rectangleRotation * 90), optionsX, row, transformW, () -> {
                 draft.rectangleRotation = Math.floorMod(draft.rectangleRotation + 1, 4);
                 editor.draft().rectangleRotation = draft.rectangleRotation;
                 reopenPreservingDraft();
             }).selected(draft.rectangleRotation != 0);
-            button(VpTexts.tr("label.videoplayer.flip_horizontal", "Horizontal Flip: %s", onOff(draft.rectangleFlipHorizontal).getString()), x + transformW + GAP, row, transformW, () -> {
+            button(VpTexts.tr("label.videoplayer.flip_horizontal", "Horizontal Flip: %s", onOff(draft.rectangleFlipHorizontal).getString()), optionsX + transformW + GAP, row, transformW, () -> {
                 draft.rectangleFlipHorizontal = !draft.rectangleFlipHorizontal;
                 editor.draft().rectangleFlipHorizontal = draft.rectangleFlipHorizontal;
                 reopenPreservingDraft();
             }).selected(draft.rectangleFlipHorizontal);
-            button(VpTexts.tr("label.videoplayer.flip_vertical", "Vertical Flip: %s", onOff(draft.rectangleFlipVertical).getString()), x + (transformW + GAP) * 2, row, transformW, () -> {
+            button(VpTexts.tr("label.videoplayer.flip_vertical", "Vertical Flip: %s", onOff(draft.rectangleFlipVertical).getString()), optionsX + (transformW + GAP) * 2, row, transformW, () -> {
                 draft.rectangleFlipVertical = !draft.rectangleFlipVertical;
                 editor.draft().rectangleFlipVertical = draft.rectangleFlipVertical;
                 reopenPreservingDraft();
@@ -821,8 +769,8 @@ final class CloudVideoAdvancedPanel extends Screen {
             row += FORM_ROW_GAP;
         }
 
-        int presetW = actionButtonWidth(contentW, 3);
-        button(VpTexts.tr("label.videoplayer.sphere_preset_value", "360 Preset: %s", onOff(draft.spherePreset).getString()), x, row, presetW, () -> {
+        int presetW = actionButtonWidth(optionsWidth, 3);
+        button(VpTexts.tr("label.videoplayer.sphere_preset_value", "360 Preset: %s", onOff(draft.spherePreset).getString()), optionsX, row, presetW, () -> {
             copyCreateEditFieldsToDraft();
             VideoCreationEditor.Draft d = editor.draft();
             if (d.spherePreset) {
@@ -836,13 +784,13 @@ final class CloudVideoAdvancedPanel extends Screen {
             reopenPreservingDraft();
         }).selected(draft.spherePreset);
         if (draft.spherePreset) {
-            VpButtonWidget pickSphere = button(VpTexts.tr("button.videoplayer.pick_sphere_center_radius", "Pick Center/Radius"), x + presetW + GAP, row, presetW, () -> {
+            VpButtonWidget pickSphere = button(VpTexts.tr("button.videoplayer.pick_sphere_center_radius", "Pick Center/Radius"), optionsX + presetW + GAP, row, presetW, () -> {
                 copyCreateEditFieldsToDraft();
                 ensureSpherePresetDefaults(editor.draft());
                 editor.beginSpherePresetSelection(editor.draft());
             }).selected(editor.selectingSpherePreset());
             pickSphere.active = area != null && !draft.sphereSkybox;
-            button(VpTexts.tr("button.videoplayer.clear_preset", "Clear Preset"), x + (presetW + GAP) * 2, row, presetW, () -> {
+            button(VpTexts.tr("button.videoplayer.clear_preset", "Clear Preset"), optionsX + (presetW + GAP) * 2, row, presetW, () -> {
                 copyCreateEditFieldsToDraft();
                 editor.draft().spherePreset = false;
                 editor.draft().sphereCenter = null;
@@ -910,8 +858,8 @@ final class CloudVideoAdvancedPanel extends Screen {
         int contentW = contentWidth(width);
         ClientVideoScreen selected = selectedScreen();
         boolean compactInput = contentW < PLAYBACK_COMPACT_CONTROLS_MAX_WIDTH;
-        int playButtonW = compactInput ? actionButtonWidth(contentW, 2) : 72;
-        int idleListButtonW = compactInput ? playButtonW : 84;
+        int playButtonW = compactInput ? actionButtonWidth(contentW, 2) : 112;
+        int idleListButtonW = playButtonW;
         int urlW = compactInput ? contentW : Math.max(70, contentW - playButtonW - idleListButtonW - GAP * 2);
         urlField = textField(x, row, urlW, "", VideoScreen.MAX_PLAY_URL_BYTES, VideoScreen::validPlayUrlInput);
         int actionY = compactInput ? row + CONTROL_HEIGHT + GAP : row;
@@ -956,25 +904,10 @@ final class CloudVideoAdvancedPanel extends Screen {
         });
         sync.active = selected != null && canScreen(VideoPermissionAction.SYNC, selected.getScreen());
         row += BUTTON_ROW_GAP;
-        int sliderW = actionButtonWidth(contentW, 2);
-        slider(VpTexts.tr("label.videoplayer.brightness", "Brightness"), x, row, sliderW, VideoPlayerClient.config.brightness, value -> {
-            VideoPlayerClient.config.brightness = value;
+        CloudVideoPlaybackAdjustments.layout(x, row, contentW, this::selectedPlaybackScreen, slider -> {
+            addRenderableWidget(slider);
+            registerDrawable(slider, slider.getY(), CONTROL_HEIGHT);
         });
-        ClientVideoScreen playbackScreen = selectedPlaybackScreen();
-        if (usesMpvPlaybackVolume(playbackScreen)) {
-            slider(VpTexts.tr("label.videoplayer.volume", "Volume"), x + sliderW + GAP, row, sliderW, playbackScreen == null ? 100 : playbackScreen.volume, value -> {
-                ClientVideoScreen current = selectedPlaybackScreen();
-                if (current == null) return;
-                current.volume = Math.clamp(value, 0, 100);
-                ScreenVolumeCache.put(current, current.volume);
-                if (current.player instanceof VideoPlayer player) player.setVolume(current.volume);
-            }, ignored -> VideoPlayerClient.saveVolumeSettings());
-        } else {
-            slider(VpTexts.tr("label.videoplayer.volume", "Volume"), x + sliderW + GAP, row, sliderW, VideoPlayerClient.config.volume, value -> {
-                VideoPlayerClient.config.volume = value;
-                VideoPlayerClient.applyConfiguredVolume();
-            }, ignored -> VideoPlayerClient.saveVolumeSettings());
-        }
         addPlaybackProgressSlider(x, width);
         addPlaybackBottomControls(x, width);
     }
@@ -996,65 +929,26 @@ final class CloudVideoAdvancedPanel extends Screen {
         widgetGroup = WidgetGroup.FIXED;
         int row = playbackBottomControlsY();
         int contentW = contentWidth(width);
-        int pinW = 68;
-        int danmakuSettingsW = 106;
-        boolean compact = contentW < PLAYBACK_COMPACT_CONTROLS_MAX_WIDTH;
-        int qualityY = row;
-        int pinY = row;
-        int qualityW;
-        int qualityX;
-        int pinX;
-        int ccW;
-        int danmakuToggleW;
-        if (compact) {
-            int compactRowW = contentW;
-            ccW = Math.max(44, Math.min(112, compactRowW / 3));
-            danmakuToggleW = Math.max(34, compactRowW - ccW - danmakuSettingsW - GAP * 2);
-            qualityY = row + CONTROL_HEIGHT + GAP;
-            qualityW = Math.max(34, contentW - pinW - GAP);
-            qualityX = x;
-            pinX = x + contentW - pinW;
-            pinY = qualityY;
-        } else {
-            qualityW = Math.max(86, Math.min(150, (contentW - pinW - GAP) / 4));
-            pinX = x + contentW - pinW;
-            qualityX = pinX - GAP - qualityW;
-            int leftW = Math.max(0, qualityX - x - GAP);
-            ccW = Math.max(44, Math.min(112, leftW / 3));
-            danmakuToggleW = Math.max(34, Math.min(150, leftW - ccW - danmakuSettingsW - GAP * 2));
-            int leftControlsW = danmakuToggleW + danmakuSettingsW + ccW + GAP * 2;
-            if (leftControlsW > leftW) {
-                int overflow = leftControlsW - leftW;
-                int ccShrink = Math.min(overflow, Math.max(0, ccW - 34));
-                ccW -= ccShrink;
-                overflow -= ccShrink;
-                danmakuToggleW = Math.max(34, danmakuToggleW - overflow);
-            }
-        }
-        VpButtonWidget danmaku = button(VpTexts.tr("label.videoplayer.danmaku_value", "Danmaku: %s", onOff(ClientDanmakuController.isGlobalEnabled()).getString()), x, row, danmakuToggleW, () -> {
-            ClientDanmakuController.toggleGlobal();
-            reopen(null);
-        }).selected(ClientDanmakuController.isGlobalEnabled());
-        danmaku.active = true;
-        int danmakuSettingsX = x + danmakuToggleW + GAP;
-        VpButtonWidget danmakuSettings = button(VpTexts.tr("label.videoplayer.danmaku_settings", "Danmaku settings"), danmakuSettingsX, row, danmakuSettingsW, () -> {
-            danmakuOverlayOpen = !danmakuOverlayOpen;
-            biliLocalQualityOverlayOpen = false;
-            biliScreenQualityOverlayOpen = false;
-            youtubeScreenQualityOverlay = false;
-            rebuildWidgets();
-        }).selected(danmakuOverlayOpen);
-        danmakuSettings.active = true;
-        if (danmakuOverlayOpen) {
-            initDanmakuOverlay(danmakuSettings.getRight(), row - DANMAKU_OVERLAY_BASE_HEIGHT - DANMAKU_OVERLAY_DENSITY_EXTRA_HEIGHT - 10, x, x + contentW);
-        }
+        int widthPerAction = CloudVideoPanelGrid.columnWidth(contentW, 5, 0);
+        button(VpTexts.tr("label.videoplayer.danmaku_value", "Danmaku: %s", onOff(ClientDanmakuController.isGlobalEnabled()).getString()),
+                x, row, widthPerAction, () -> {
+                    ClientDanmakuController.toggleGlobal();
+                    reopen(null);
+                }).selected(ClientDanmakuController.isGlobalEnabled());
+        button(VpTexts.tr("label.videoplayer.danmaku_settings", "Danmaku settings"),
+                CloudVideoPanelGrid.columnX(x, contentW, 5, 1), row, CloudVideoPanelGrid.columnWidth(contentW, 5, 1),
+                menu::openDanmakuSettings);
         ClientVideoScreen playbackScreen = selectedPlaybackScreen();
-        int ccX = danmakuSettings.getRight() + GAP;
+        int ccX = CloudVideoPanelGrid.columnX(x, contentW, 5, 2);
+        int ccW = CloudVideoPanelGrid.columnWidth(contentW, 5, 2);
+        int qualityX = CloudVideoPanelGrid.columnX(x, contentW, 5, 3);
+        int qualityW = CloudVideoPanelGrid.columnWidth(contentW, 5, 3);
+        int pinX = CloudVideoPanelGrid.columnX(x, contentW, 5, 4);
+        int pinW = CloudVideoPanelGrid.columnWidth(contentW, 5, 4);
         VpButtonWidget ccSubtitle = button(ccSubtitleButtonText(playbackScreen), ccX, row, ccW, () -> {
             boolean open = !ccSubtitleOverlayOpen;
             ccSubtitleOverlayOpen = open;
             if (open) biliQualityOverlayScroll = 0;
-            danmakuOverlayOpen = false;
             biliLocalQualityOverlayOpen = false;
             biliScreenQualityOverlayOpen = false;
             youtubeScreenQualityOverlay = false;
@@ -1066,11 +960,10 @@ final class CloudVideoAdvancedPanel extends Screen {
         } else if (ccSubtitleOverlayOpen) {
             ccSubtitleOverlayOpen = false;
         }
-        VpButtonWidget quality = button(localBiliQualityButtonText(), qualityX, qualityY, qualityW, () -> {
+        VpButtonWidget quality = button(localBiliQualityButtonText(), qualityX, row, qualityW, () -> {
             boolean open = !biliLocalQualityOverlayOpen;
             biliLocalQualityOverlayOpen = open;
             if (open) biliQualityOverlayScroll = 0;
-            danmakuOverlayOpen = false;
             ccSubtitleOverlayOpen = false;
             biliScreenQualityOverlayOpen = false;
             youtubeScreenQualityOverlay = false;
@@ -1078,11 +971,11 @@ final class CloudVideoAdvancedPanel extends Screen {
         }).selected(biliLocalQualityOverlayOpen);
         quality.active = currentBiliInfo(playbackScreen) != null || currentYouTubeInfo(playbackScreen) != null;
         if (biliLocalQualityOverlayOpen && quality.active) {
-            initBiliLocalQualityOverlay(quality.getRight(), qualityY - 144, x, x + contentW);
+            initBiliLocalQualityOverlay(quality.getRight(), row - 144, x, x + contentW);
         } else if (biliLocalQualityOverlayOpen) {
             biliLocalQualityOverlayOpen = false;
         }
-        VpButtonWidget pin = button(CloudVideoScreen.tr("playback_preview", "Preview"), pinX, pinY, pinW, () -> {
+        VpButtonWidget pin = button(CloudVideoScreen.tr("playback_preview", "Preview"), pinX, row, pinW, () -> {
             playbackPreviewPinned = !playbackPreviewPinned;
             rebuildWidgets();
         }).selected(playbackPreviewPinned);
@@ -1107,9 +1000,9 @@ final class CloudVideoAdvancedPanel extends Screen {
         ClientVideoScreen screen = selectedScreen();
         int contentW = contentWidth(width);
         int row = y;
-        int controlW = 246;
+        int controlW = CloudVideoPanelGrid.OPTIONS_WIDTH;
         int actionX = x + contentW - controlW;
-        int displayModeW = actionButtonWidth(controlW, 2);
+        int displayModeW = CloudVideoPanelGrid.columnWidth(controlW, 2, 0);
         VpButtonWidget stretch = button(VpTexts.tr("button.videoplayer.stretch", "Stretch"), actionX, row, displayModeW, button -> {
             ClientVideoScreen s = selectedScreen();
             if (s != null) setScaleAndRefresh(s, true, 1, 1, permissionFeedback(button));
@@ -1120,21 +1013,20 @@ final class CloudVideoAdvancedPanel extends Screen {
             if (s != null) setScaleAndRefresh(s, false, 1, 1, permissionFeedback(button));
         }).selected(screen != null && !screen.fill);
         auto.active = screen != null && canScreen(VideoPermissionAction.SET_SCALE, screen);
-        row += FORM_ROW_GAP;
+        row += SETTING_ROW_STEP;
         VpButtonWidget showIdleImage = button(VpTexts.tr("label.videoplayer.show_idle_image_value", "Idle Image: %s", boolLabel(screen, ScreenMetadata.KEY_SHOW_IDLE_IMAGE, true).getString()), actionX, row, controlW, button -> toggleMeta(button, ScreenMetadata.KEY_SHOW_IDLE_IMAGE, true))
                 .selected(screen != null && screen.metadata.getBool(ScreenMetadata.KEY_SHOW_IDLE_IMAGE, true));
         showIdleImage.active = screen != null && canScreen(VideoPermissionAction.SET_METADATA, screen);
-        row += FORM_ROW_GAP;
+        row += SETTING_ROW_STEP;
         VpButtonWidget danmaku = button(VpTexts.tr("label.videoplayer.danmaku_value", "Danmaku: %s", boolLabel(screen, ScreenMetadata.KEY_DANMAKU_ENABLED, true).getString()), actionX, row, controlW, button -> toggleMeta(button, ScreenMetadata.KEY_DANMAKU_ENABLED, true))
                 .selected(screen != null && screen.metadata.getBool(ScreenMetadata.KEY_DANMAKU_ENABLED, true));
         danmaku.active = screen != null && canScreen(VideoPermissionAction.SET_METADATA, screen);
-        row += FORM_ROW_GAP;
+        row += SETTING_ROW_STEP;
         VpButtonWidget biliQuality = button(screenBiliQualityButtonText(screen), actionX, row, controlW, () -> {
             boolean open = !biliScreenQualityOverlayOpen || youtubeScreenQualityOverlay;
             biliScreenQualityOverlayOpen = open;
             youtubeScreenQualityOverlay = false;
             if (open) biliQualityOverlayScroll = 0;
-            danmakuOverlayOpen = false;
             biliLocalQualityOverlayOpen = false;
             rebuildWidgets();
         }).selected(biliScreenQualityOverlayOpen && !youtubeScreenQualityOverlay);
@@ -1144,13 +1036,12 @@ final class CloudVideoAdvancedPanel extends Screen {
         } else if (biliScreenQualityOverlayOpen && !youtubeScreenQualityOverlay && !biliQuality.active) {
             biliScreenQualityOverlayOpen = false;
         }
-        row += FORM_ROW_GAP;
+        row += SETTING_ROW_STEP;
         VpButtonWidget youtubeQuality = button(screenYouTubeQualityButtonText(screen), actionX, row, controlW, () -> {
             boolean open = !biliScreenQualityOverlayOpen || !youtubeScreenQualityOverlay;
             biliScreenQualityOverlayOpen = open;
             youtubeScreenQualityOverlay = open;
             if (open) biliQualityOverlayScroll = 0;
-            danmakuOverlayOpen = false;
             biliLocalQualityOverlayOpen = false;
             rebuildWidgets();
         }).selected(biliScreenQualityOverlayOpen && youtubeScreenQualityOverlay);
@@ -1161,18 +1052,18 @@ final class CloudVideoAdvancedPanel extends Screen {
             biliScreenQualityOverlayOpen = false;
             youtubeScreenQualityOverlay = false;
         }
-        row += FORM_ROW_GAP;
+        row += SETTING_ROW_STEP;
         VpButtonWidget mapping = button(VpTexts.tr("button.videoplayer.open_mapping_editor", "Open Mapping Editor"), actionX, row, controlW, () -> {
             ClientVideoScreen selected = selectedScreen();
             if (selected != null && selected.fill) showTool(new VideoMappingScreen(host(), selected));
         });
         mapping.active = screen != null && screen.fill && screen.vertices.size() >= 3 && canScreen(VideoPermissionAction.SET_METADATA, screen);
-        row += FORM_ROW_GAP;
-        int scaleSliderW = actionButtonWidth(contentW, 2);
-        VpSliderWidget scaleX = slider("Scale X", x, row, scaleSliderW, scaleToSliderValue(screen == null ? 1 : screen.scaleX), value -> {
+        row += SETTING_ROW_STEP;
+        int scaleSliderW = CloudVideoPanelGrid.columnWidth(controlW, 2, 0);
+        VpSliderWidget scaleX = slider("Scale X", actionX, row, scaleSliderW, scaleToSliderValue(screen == null ? 1 : screen.scaleX), value -> {
         }, value -> setScreenScaleX(sliderValueToScale(value)), value -> "Scale X: " + format(sliderValueToScale(value)));
         scaleX.active = screen != null && canScreen(VideoPermissionAction.SET_SCALE, screen);
-        VpSliderWidget scaleY = slider("Scale Y", x + scaleSliderW + GAP, row, scaleSliderW, scaleToSliderValue(screen == null ? 1 : screen.scaleY), value -> {
+        VpSliderWidget scaleY = slider("Scale Y", actionX + scaleSliderW + GAP, row, scaleSliderW, scaleToSliderValue(screen == null ? 1 : screen.scaleY), value -> {
         }, value -> setScreenScaleY(sliderValueToScale(value)), value -> "Scale Y: " + format(sliderValueToScale(value)));
         scaleY.active = screen != null && canScreen(VideoPermissionAction.SET_SCALE, screen);
     }
@@ -1231,7 +1122,6 @@ final class CloudVideoAdvancedPanel extends Screen {
             case CREATE_EDIT -> drawCreateEdit(context, x, y, width);
             case PLAYBACK -> drawPlayback(context, x, y, width, mouseX, mouseY);
             case SCREEN_SETTINGS -> drawScreenSettings(context, x, y, width);
-            case DANMAKU -> { }
         }
     }
 
@@ -1258,40 +1148,21 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private void renderActiveOverlay(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        if (!overlayOpen() || danmakuOverlayW <= 0 || danmakuOverlayH <= 0) {
+        if (!overlayOpen() || overlayW <= 0 || overlayH <= 0) {
             return;
         }
-        if (danmakuOverlayOpen) {
-            renderDanmakuOverlay(context, mouseX, mouseY, delta);
-        } else if (ccSubtitleOverlayOpen) {
+        if (ccSubtitleOverlayOpen) {
             renderCcSubtitleOverlay(context, mouseX, mouseY, delta);
         } else {
             renderBiliQualityOverlay(context, mouseX, mouseY, delta);
         }
     }
 
-    private void renderDanmakuOverlay(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        if ((tab != Tab.DANMAKU && !danmakuOverlayOpen) || danmakuOverlayW <= 0 || danmakuOverlayH <= 0) {
-            return;
-        }
-        CloudVideoSkin.card(context, danmakuOverlayX, danmakuOverlayY, danmakuOverlayW, danmakuOverlayH, CloudVideoSkin.CARD);
-        int innerX = danmakuOverlayX + 10;
-        boolean showDensity = showDanmakuDensityControls();
-        drawLabel(context, CloudVideoSkin.semibold(CloudVideoScreen.tr("danmaku_filter", "Filters")),
-                innerX, danmakuOverlayY + 17, THEME.primaryTextColor());
-        drawLabel(context, VpTexts.tr("label.videoplayer.display_range", "Display Range"), innerX, danmakuOverlayY + DANMAKU_FIRST_ROW + DANMAKU_ROW_GAP - LABEL_OFFSET, THEME.secondaryTextColor());
-        if (showDensity) {
-            drawLabel(context, VpTexts.tr("label.videoplayer.danmaku_density", "Danmaku Density"), innerX, danmakuOverlayY + DANMAKU_FIRST_ROW + 2 * DANMAKU_ROW_GAP - LABEL_OFFSET, THEME.secondaryTextColor());
-        }
-        drawLabel(context, VpTexts.tr("label.videoplayer.rolling_speed", "Rolling Speed"), innerX, danmakuOverlayY + DANMAKU_FIRST_ROW + (showDensity ? 3 : 2) * DANMAKU_ROW_GAP - LABEL_OFFSET, THEME.secondaryTextColor());
-        renderDrawables(context, danmakuOverlayDrawables, mouseX, mouseY, delta);
-    }
-
     private void renderBiliQualityOverlay(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         if (!biliLocalQualityOverlayOpen && !biliScreenQualityOverlayOpen) {
             return;
         }
-        CloudVideoSkin.card(context, danmakuOverlayX, danmakuOverlayY, danmakuOverlayW, danmakuOverlayH, CloudVideoSkin.CARD);
+        CloudVideoSkin.card(context, overlayX, overlayY, overlayW, overlayH, CloudVideoSkin.CARD);
         Component title;
         if (biliLocalQualityOverlayOpen) {
             title = currentYouTubeInfo(selectedPlaybackScreen()) != null
@@ -1302,11 +1173,11 @@ final class CloudVideoAdvancedPanel extends Screen {
                     ? VpTexts.tr("label.videoplayer.youtube_quality.screen_limit", "YouTube Limit")
                     : VpTexts.tr("label.videoplayer.bili_quality.screen_limit", "Bili Limit");
         }
-        drawLabel(context, title, danmakuOverlayX + 10, danmakuOverlayY + 8, THEME.primaryTextColor());
-        int left = danmakuOverlayX + BILI_QUALITY_OVERLAY_PADDING;
-        int right = danmakuOverlayX + danmakuOverlayW - BILI_QUALITY_OVERLAY_PADDING;
+        drawLabel(context, title, overlayX + 10, overlayY + 8, THEME.primaryTextColor());
+        int left = overlayX + BILI_QUALITY_OVERLAY_PADDING;
+        int right = overlayX + overlayW - BILI_QUALITY_OVERLAY_PADDING;
         context.enableScissor(left, biliQualityOverlayViewportTop, right, biliQualityOverlayViewportBottom);
-        renderDrawables(context, danmakuOverlayDrawables, mouseX, mouseY, delta);
+        renderDrawables(context, overlayDrawables, mouseX, mouseY, delta);
         context.disableScissor();
         drawScrollbar(context, right - 4, biliQualityOverlayViewportTop, biliQualityOverlayViewportBottom, biliQualityOverlayScroll, biliQualityOverlayContentHeight);
     }
@@ -1315,25 +1186,25 @@ final class CloudVideoAdvancedPanel extends Screen {
         if (!ccSubtitleOverlayOpen) {
             return;
         }
-        CloudVideoSkin.card(context, danmakuOverlayX, danmakuOverlayY, danmakuOverlayW, danmakuOverlayH, CloudVideoSkin.CARD);
-        drawLabel(context, VpTexts.tr("label.videoplayer.cc_subtitle", "CC Subtitles"), danmakuOverlayX + 10, danmakuOverlayY + 8, THEME.primaryTextColor());
-        int left = danmakuOverlayX + BILI_QUALITY_OVERLAY_PADDING;
-        int right = danmakuOverlayX + danmakuOverlayW - BILI_QUALITY_OVERLAY_PADDING;
+        CloudVideoSkin.card(context, overlayX, overlayY, overlayW, overlayH, CloudVideoSkin.CARD);
+        drawLabel(context, VpTexts.tr("label.videoplayer.cc_subtitle", "CC Subtitles"), overlayX + 10, overlayY + 8, THEME.primaryTextColor());
+        int left = overlayX + BILI_QUALITY_OVERLAY_PADDING;
+        int right = overlayX + overlayW - BILI_QUALITY_OVERLAY_PADDING;
         context.enableScissor(left, biliQualityOverlayViewportTop, right, biliQualityOverlayViewportBottom);
-        renderDrawables(context, danmakuOverlayDrawables, mouseX, mouseY, delta);
+        renderDrawables(context, overlayDrawables, mouseX, mouseY, delta);
         context.disableScissor();
         drawScrollbar(context, right - 4, biliQualityOverlayViewportTop, biliQualityOverlayViewportBottom, biliQualityOverlayScroll, biliQualityOverlayContentHeight);
     }
 
     private boolean insideActiveOverlay(double mouseX, double mouseY) {
-        return (overlayOpen() || tab == Tab.DANMAKU)
-                && danmakuOverlayW > 0
-                && danmakuOverlayH > 0
-                && inside(mouseX, mouseY, danmakuOverlayX, danmakuOverlayY, danmakuOverlayX + danmakuOverlayW, danmakuOverlayY + danmakuOverlayH);
+        return overlayOpen()
+                && overlayW > 0
+                && overlayH > 0
+                && inside(mouseX, mouseY, overlayX, overlayY, overlayX + overlayW, overlayY + overlayH);
     }
 
     private boolean overlayOpen() {
-        return tab == Tab.PLAYBACK && (danmakuOverlayOpen || biliLocalQualityOverlayOpen || ccSubtitleOverlayOpen)
+        return tab == Tab.PLAYBACK && (biliLocalQualityOverlayOpen || ccSubtitleOverlayOpen)
                 || tab == Tab.SCREEN_SETTINGS && biliScreenQualityOverlayOpen;
     }
 
@@ -1346,7 +1217,6 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private void closeOverlays() {
-        danmakuOverlayOpen = false;
         biliLocalQualityOverlayOpen = false;
         biliScreenQualityOverlayOpen = false;
         youtubeScreenQualityOverlay = false;
@@ -1365,14 +1235,14 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private void rebuildBiliQualityOverlayAtCurrentPosition() {
-        int anchorRight = danmakuOverlayX + danmakuOverlayW;
-        int anchorY = danmakuOverlayY;
-        for (AbstractWidget widget : danmakuOverlayWidgets) {
+        int anchorRight = overlayX + overlayW;
+        int anchorY = overlayY;
+        for (AbstractWidget widget : overlayWidgets) {
             removeWidget(widget);
         }
-        danmakuOverlayDrawables.clear();
-        danmakuOverlayWidgets.clear();
-        activeDanmakuOverlayWidget = null;
+        overlayDrawables.clear();
+        overlayWidgets.clear();
+        activeOverlayWidget = null;
         if (biliLocalQualityOverlayOpen) {
             initBiliLocalQualityOverlay(anchorRight, anchorY, mainX(), mainX() + mainW());
         } else if (biliScreenQualityOverlayOpen) {
@@ -1404,28 +1274,28 @@ final class CloudVideoAdvancedPanel extends Screen {
     private void drawCreateEdit(GuiGraphicsExtractor context, int x, int y, int width) {
         VideoCreationEditor.Draft draft = editor.draft();
         int contentW = contentWidth(width);
-        drawLabel(context, CloudVideoSkin.semibold(operationLabel(draft.operation)), x, y + 8, THEME.primaryTextColor());
+        drawLabel(context, CloudVideoSkin.semibold(CloudVideoScreen.tr("geometry_operation", "Operation")), x, y + 8, THEME.primaryTextColor());
         int row = y + 34 + FORM_ROW_GAP;
         if (draft.operation == VideoCreationEditor.Operation.CREATE_AREA) {
-            drawLabel(context, VpTexts.tr("label.videoplayer.name", "Name"), x, row - LABEL_OFFSET, THEME.secondaryTextColor());
+            drawLabel(context, VpTexts.tr("label.videoplayer.name", "Name"), x, row + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
             row += FORM_ROW_GAP;
-            drawLabel(context, VpTexts.tr("label.videoplayer.selection_points", "Selection: %s", editor.pointProgress()), x, row - LABEL_OFFSET, THEME.secondaryTextColor());
+            drawLabel(context, VpTexts.tr("label.videoplayer.selection_points", "Selection: %s", editor.pointProgress()), x, row + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
         } else {
-            drawLabel(context, VpTexts.tr("label.videoplayer.name", "Name"), x, row - LABEL_OFFSET, THEME.secondaryTextColor());
+            drawLabel(context, VpTexts.tr("label.videoplayer.name", "Name"), x, row + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
             row += FORM_ROW_GAP;
-            drawLabel(context, CloudVideoScreen.tr("advanced_source_screen", "Source screen"), x, row - LABEL_OFFSET, THEME.secondaryTextColor());
+            drawLabel(context, CloudVideoScreen.tr("advanced_source_screen", "Source screen"), x, row + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
             row += FORM_ROW_GAP;
             drawLabel(context, draft.operation == VideoCreationEditor.Operation.CREATE_SCREEN
                     ? VpTexts.tr("label.videoplayer.display_after_create_video", "Display After Create / Video")
-                    : VpTexts.tr("label.videoplayer.display_video", "Display / Video"), x, row - LABEL_OFFSET, THEME.secondaryTextColor());
+                    : VpTexts.tr("label.videoplayer.display_video", "Display / Video"), x, row + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
             row += FORM_ROW_GAP;
-            drawLabel(context, VpTexts.tr("label.videoplayer.mode", "Mode"), x, row - LABEL_OFFSET, THEME.secondaryTextColor());
+            drawLabel(context, VpTexts.tr("label.videoplayer.mode", "Mode"), x, row + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
             row += FORM_ROW_GAP;
             if (draft.screenMode == VideoCreationEditor.ScreenMode.RECTANGLE) {
-                drawLabel(context, VpTexts.tr("label.videoplayer.rectangle_direction", "Rectangle Direction"), x, row - LABEL_OFFSET, THEME.secondaryTextColor());
+                drawLabel(context, VpTexts.tr("label.videoplayer.rectangle_direction", "Rectangle Direction"), x, row + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
                 row += FORM_ROW_GAP;
             }
-            drawLabel(context, VpTexts.tr("label.videoplayer.sphere_preset", "360 Preset"), x, row - LABEL_OFFSET, THEME.secondaryTextColor());
+            drawLabel(context, VpTexts.tr("label.videoplayer.sphere_preset", "360 Preset"), x, row + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
             if (draft.spherePreset) {
                 row += PARAM_ROW_GAP;
 
@@ -1628,10 +1498,11 @@ final class CloudVideoAdvancedPanel extends Screen {
                 y + SCREEN_SETTINGS_CONNECTION_ADDRESS_Y, THEME.secondaryTextColor());
         drawLabel(context, trimToWidth(status.getString(), contentW), x,
                 y + SCREEN_SETTINGS_CONNECTION_STATUS_Y, connectionStatusColor(connection.state()));
-        drawLabel(context, VpTexts.tr("label.videoplayer.display", "Display"), x,
+        drawLabel(context, CloudVideoSkin.semibold(VpTexts.tr("label.videoplayer.display", "Display")), x,
                 y + SCREEN_SETTINGS_DISPLAY_LABEL_Y, THEME.primaryTextColor());
         drawDisplay(context, x, y + SCREEN_SETTINGS_DISPLAY_Y, width);
-        drawLabel(context, CloudVideoScreen.tr("metadata_entries", "Metadata entries"), x, y + SCREEN_SETTINGS_META_Y, THEME.primaryTextColor());
+        drawLabel(context, CloudVideoSkin.semibold(CloudVideoScreen.tr("metadata_entries", "Metadata entries")), x,
+                y + SCREEN_SETTINGS_META_Y, THEME.primaryTextColor());
         drawMeta(context, x, y + SCREEN_SETTINGS_META_CONTENT_Y, width);
     }
 
@@ -1675,21 +1546,19 @@ final class CloudVideoAdvancedPanel extends Screen {
 
     private void drawDisplay(GuiGraphicsExtractor context, int x, int y, int width) {
         int contentW = contentWidth(width);
-        int scaleSliderW = actionButtonWidth(contentW, 2);
         drawLabel(context, VpTexts.tr("label.videoplayer.mode", "Mode"), x, y + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
-        int idleImageRow = y + FORM_ROW_GAP;
-        int danmakuRow = idleImageRow + FORM_ROW_GAP;
-        int biliQualityRow = danmakuRow + FORM_ROW_GAP;
-        int youtubeQualityRow = biliQualityRow + FORM_ROW_GAP;
-        int mappingRow = youtubeQualityRow + FORM_ROW_GAP;
-        int scaleRow = mappingRow + FORM_ROW_GAP;
+        int idleImageRow = y + SETTING_ROW_STEP;
+        int danmakuRow = idleImageRow + SETTING_ROW_STEP;
+        int biliQualityRow = danmakuRow + SETTING_ROW_STEP;
+        int youtubeQualityRow = biliQualityRow + SETTING_ROW_STEP;
+        int mappingRow = youtubeQualityRow + SETTING_ROW_STEP;
+        int scaleRow = mappingRow + SETTING_ROW_STEP;
         drawLabel(context, VpTexts.tr("label.videoplayer.show_idle_image", "Show Default Image When Idle"), x, idleImageRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
         drawLabel(context, VpTexts.tr("label.videoplayer.danmaku", "Danmaku"), x, danmakuRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
         drawLabel(context, VpTexts.tr("label.videoplayer.bili_quality.screen_limit", "Bili Limit"), x, biliQualityRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
         drawLabel(context, VpTexts.tr("label.videoplayer.youtube_quality.screen_limit", "YouTube Limit"), x, youtubeQualityRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
         drawLabel(context, VpTexts.tr("label.videoplayer.vertex_mapping", "Vertex Mapping"), x, mappingRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
-        drawLabel(context, "Scale X", x, scaleRow - LABEL_OFFSET, THEME.secondaryTextColor());
-        drawLabel(context, "Scale Y", x + scaleSliderW + GAP, scaleRow - LABEL_OFFSET, THEME.secondaryTextColor());
+        CloudVideoPanelGrid.settingLabel(context, font, CloudVideoScreen.tr("screen_scale", "Picture scale"), x, scaleRow, contentW - CloudVideoPanelGrid.OPTIONS_WIDTH - GAP);
         trackContentBottom(scaleRow + CONTROL_HEIGHT + 4);
     }
 
@@ -1775,152 +1644,12 @@ final class CloudVideoAdvancedPanel extends Screen {
         return button;
     }
 
-    private VpButtonWidget squareButton(String label, int x, int y, Runnable action) {
-        return squareButton(Component.literal(label), x, y, action);
-    }
-
-    private VpButtonWidget squareButton(Component label, int x, int y, Runnable action) {
-        VpButtonWidget button = new VpButtonWidget(x, y, CONTROL_HEIGHT, CONTROL_HEIGHT, label, ignored -> action.run(), THEME);
-        addRenderableWidget(button);
-        registerDrawable(button, y, CONTROL_HEIGHT);
-        return button;
-    }
-
-    private VpButtonWidget danmakuOverlayButton(String label, int x, int y, int width, Consumer<VpButtonWidget> action) {
-        return danmakuOverlayButton(Component.literal(label), x, y, width, action);
-    }
-
-    private VpButtonWidget danmakuOverlayButton(Component label, int x, int y, int width, Consumer<VpButtonWidget> action) {
+    private VpButtonWidget overlayButton(Component label, int x, int y, int width, Consumer<VpButtonWidget> action) {
         VpButtonWidget button = new VpButtonWidget(x, y, Math.max(34, width), CONTROL_HEIGHT, label, action, THEME);
         addRenderableWidget(button);
-        danmakuOverlayDrawables.add(button);
-        danmakuOverlayWidgets.add(button);
+        overlayDrawables.add(button);
+        overlayWidgets.add(button);
         return button;
-    }
-
-    private VpSliderWidget danmakuOverlaySlider(String label, int x, int y, int width, int value,
-                                                IntConsumer action, IntConsumer commit, IntFunction<String> messageFormatter) {
-        VpSliderWidget slider = new VpSliderWidget(x, y, Math.max(60, width), CONTROL_HEIGHT, label, value, action, commit,
-                (VpSliderWidget.TextFormatter) v -> Component.literal(messageFormatter.apply(v)), THEME);
-        addRenderableWidget(slider);
-        danmakuOverlayDrawables.add(slider);
-        danmakuOverlayWidgets.add(slider);
-        return slider;
-    }
-
-    private VpSliderWidget danmakuOverlaySlider(Component label, int x, int y, int width, int value,
-                                                IntConsumer action, IntConsumer commit, VpSliderWidget.TextFormatter messageFormatter) {
-        VpSliderWidget slider = new VpSliderWidget(x, y, Math.max(60, width), CONTROL_HEIGHT, "", value, action, commit, messageFormatter, THEME);
-        addRenderableWidget(slider);
-        danmakuOverlayDrawables.add(slider);
-        danmakuOverlayWidgets.add(slider);
-        return slider;
-    }
-
-    private void initDanmakuOverlay(int anchorRight, int anchorY, int minX, int maxX) {
-        normalizeDanmakuOverlayConfig();
-        boolean showDensity = showDanmakuDensityControls();
-        int availableW = contentWidth(maxX - minX);
-        danmakuOverlayW = Math.min(tab == Tab.DANMAKU ? 500 : DANMAKU_OVERLAY_WIDTH, availableW);
-        danmakuOverlayH = DANMAKU_OVERLAY_BASE_HEIGHT + (showDensity ? DANMAKU_OVERLAY_DENSITY_EXTRA_HEIGHT : 0);
-        int maxPanelX = Math.max(minX, maxX - danmakuOverlayW);
-        danmakuOverlayX = Math.clamp(anchorRight - danmakuOverlayW, minX, maxPanelX);
-        int maxPanelY = Math.max(contentViewportTop(), height - 18 - danmakuOverlayH);
-        danmakuOverlayY = Math.clamp(anchorY, contentViewportTop(), maxPanelY);
-
-        int padding = 10;
-        int innerX = danmakuOverlayX + padding;
-        int innerW = danmakuOverlayW - padding * 2;
-        int blockRow = danmakuOverlayY + DANMAKU_FIRST_ROW;
-        int rangeRow = blockRow + DANMAKU_ROW_GAP;
-        int densityRow = rangeRow + DANMAKU_ROW_GAP;
-        int speedRow = densityRow + (showDensity ? DANMAKU_ROW_GAP : 0);
-        int opacityRow = speedRow + 42;
-        int scaleRow = opacityRow + 39;
-        int guardRow = scaleRow + 39;
-
-        int blockW = (innerW - GAP * 2) / 3;
-        addDanmakuToggle(VpTexts.tr("label.videoplayer.block_rolling", "Block Rolling"), innerX, blockRow, blockW,
-                () -> VideoPlayerClient.config.danmakuBlockRolling,
-                value -> VideoPlayerClient.config.danmakuBlockRolling = value);
-        addDanmakuToggle(VpTexts.tr("label.videoplayer.block_fixed", "Block Fixed"), innerX + blockW + GAP, blockRow, blockW,
-                () -> VideoPlayerClient.config.danmakuBlockFixed,
-                value -> VideoPlayerClient.config.danmakuBlockFixed = value);
-        addDanmakuToggle(VpTexts.tr("label.videoplayer.block_colored", "Block Colored"), innerX + (blockW + GAP) * 2, blockRow, innerW - (blockW + GAP) * 2,
-                () -> VideoPlayerClient.config.danmakuBlockColored,
-                value -> VideoPlayerClient.config.danmakuBlockColored = value);
-
-        VpButtonWidget[] rangeButtons = new VpButtonWidget[DANMAKU_RANGE_OPTIONS.length];
-        int rangeGap = 4;
-        int rangeW = (innerW - rangeGap * (DANMAKU_RANGE_OPTIONS.length - 1)) / DANMAKU_RANGE_OPTIONS.length;
-        for (int i = 0; i < DANMAKU_RANGE_OPTIONS.length; i++) {
-            int option = DANMAKU_RANGE_OPTIONS[i];
-            int buttonX = innerX + (rangeW + rangeGap) * i;
-            int buttonW = i == DANMAKU_RANGE_OPTIONS.length - 1 ? innerX + innerW - buttonX : rangeW;
-            rangeButtons[i] = danmakuOverlayButton(option + "%", buttonX, rangeRow, buttonW, button -> {
-                boolean hadDensity = showDanmakuDensityControls();
-                VideoPlayerClient.config.danmakuRollingRangePercent = option;
-                saveDanmakuOverlayConfig();
-                if (hadDensity != showDanmakuDensityControls()) {
-                    rebuildDanmakuOverlayAtCurrentPosition();
-                } else {
-                    updateDanmakuRangeButtons(rangeButtons);
-                }
-            });
-            rangeButtons[i].selected(VideoPlayerClient.config.danmakuRollingRangePercent == option);
-        }
-
-        if (showDensity) {
-            VpButtonWidget[] densityButtons = new VpButtonWidget[DANMAKU_DENSITY_KEYS.length];
-            int densityGap = 4;
-            int densityW = (innerW - densityGap * (DANMAKU_DENSITY_KEYS.length - 1)) / DANMAKU_DENSITY_KEYS.length;
-            for (int i = 0; i < DANMAKU_DENSITY_KEYS.length; i++) {
-                int preset = i;
-                int buttonX = innerX + (densityW + densityGap) * i;
-                int buttonW = i == DANMAKU_DENSITY_KEYS.length - 1 ? innerX + innerW - buttonX : densityW;
-                densityButtons[i] = danmakuOverlayButton(danmakuDensityLabel(i), buttonX, densityRow, buttonW, button -> {
-                    VideoPlayerClient.config.danmakuDensityPreset = preset;
-                    saveDanmakuOverlayConfig();
-                    updateDanmakuDensityButtons(densityButtons);
-                });
-                densityButtons[i].selected(VideoPlayerClient.config.danmakuDensityPreset == i);
-            }
-        }
-
-        VpButtonWidget[] speedButtons = new VpButtonWidget[DANMAKU_SPEED_KEYS.length];
-        int speedGap = 4;
-        int speedW = (innerW - speedGap * (DANMAKU_SPEED_KEYS.length - 1)) / DANMAKU_SPEED_KEYS.length;
-        for (int i = 0; i < DANMAKU_SPEED_KEYS.length; i++) {
-            int preset = i;
-            int buttonX = innerX + (speedW + speedGap) * i;
-            int buttonW = i == DANMAKU_SPEED_KEYS.length - 1 ? innerX + innerW - buttonX : speedW;
-            speedButtons[i] = danmakuOverlayButton(danmakuSpeedLabel(i), buttonX, speedRow, buttonW, button -> {
-                VideoPlayerClient.config.danmakuSpeedPreset = preset;
-                saveDanmakuOverlayConfig();
-                updateDanmakuSpeedButtons(speedButtons);
-            });
-            speedButtons[i].selected(VideoPlayerClient.config.danmakuSpeedPreset == i);
-        }
-
-        danmakuOverlaySlider(VpTexts.tr("label.videoplayer.opacity", "Opacity"), innerX, opacityRow, innerW, opacityToSliderValue(VideoPlayerClient.config.danmakuOpacity), value -> {
-            VideoPlayerClient.config.danmakuOpacity = sliderValueToOpacity(value);
-            saveDanmakuOverlayConfig();
-        }, value -> {
-            VideoPlayerClient.config.danmakuOpacity = sliderValueToOpacity(value);
-            saveDanmakuOverlayConfig();
-        }, value -> VpTexts.tr("label.videoplayer.opacity_percent", "Opacity: %s%%", sliderValueToOpacity(value)));
-
-        danmakuOverlaySlider(VpTexts.tr("label.videoplayer.font_size", "Font Size"), innerX, scaleRow, innerW, danmakuScaleToSliderValue(VideoPlayerClient.config.danmakuScalePercent), value -> {
-            VideoPlayerClient.config.danmakuScalePercent = sliderValueToDanmakuScale(value);
-            saveDanmakuOverlayConfig();
-        }, value -> {
-            VideoPlayerClient.config.danmakuScalePercent = sliderValueToDanmakuScale(value);
-            saveDanmakuOverlayConfig();
-        }, value -> VpTexts.tr("label.videoplayer.font_size_percent", "Font Size: %s%%", sliderValueToDanmakuScale(value)));
-
-        addDanmakuToggle(VpTexts.tr("label.videoplayer.bottom_guard", "Bottom Guard"), innerX, guardRow, innerW,
-                () -> VideoPlayerClient.config.danmakuBottomGuard,
-                value -> VideoPlayerClient.config.danmakuBottomGuard = value);
     }
 
     private void initBiliLocalQualityOverlay(int anchorRight, int anchorY, int minX, int maxX) {
@@ -1991,30 +1720,30 @@ final class CloudVideoAdvancedPanel extends Screen {
     private void initCcSubtitleOverlay(int anchorRight, int anchorY, int minX, int maxX,
                                        List<SubtitleChoice> choices, String selected, ClientSubtitleController subtitles) {
         int availableW = contentWidth(maxX - minX);
-        danmakuOverlayW = Math.max(BILI_QUALITY_OVERLAY_MIN_WIDTH, availableW / 4);
+        overlayW = Math.max(BILI_QUALITY_OVERLAY_MIN_WIDTH, availableW / 4);
         int contentHeight = choices.size() * CONTROL_HEIGHT + Math.max(0, choices.size() - 1) * BILI_QUALITY_OVERLAY_BUTTON_GAP;
         int maxViewportHeight = BILI_QUALITY_OVERLAY_VISIBLE_ROWS * CONTROL_HEIGHT
                 + Math.max(0, BILI_QUALITY_OVERLAY_VISIBLE_ROWS - 1) * BILI_QUALITY_OVERLAY_BUTTON_GAP;
         int viewportHeight = Math.min(contentHeight, maxViewportHeight);
         biliQualityOverlayContentHeight = contentHeight;
         biliQualityOverlayScroll = clampScroll(biliQualityOverlayScroll, biliQualityOverlayContentHeight, Math.max(1, viewportHeight));
-        danmakuOverlayH = BILI_QUALITY_OVERLAY_HEADER_HEIGHT + viewportHeight + BILI_QUALITY_OVERLAY_PADDING;
-        int maxPanelX = Math.max(minX, maxX - danmakuOverlayW);
-        danmakuOverlayX = Math.clamp(anchorRight - danmakuOverlayW, minX, maxPanelX);
-        int maxPanelY = Math.max(contentViewportTop(), height - 18 - danmakuOverlayH);
-        danmakuOverlayY = Math.clamp(anchorY, contentViewportTop(), maxPanelY);
+        overlayH = BILI_QUALITY_OVERLAY_HEADER_HEIGHT + viewportHeight + BILI_QUALITY_OVERLAY_PADDING;
+        int maxPanelX = Math.max(minX, maxX - overlayW);
+        overlayX = Math.clamp(anchorRight - overlayW, minX, maxPanelX);
+        int maxPanelY = Math.max(contentViewportTop(), height - 18 - overlayH);
+        overlayY = Math.clamp(anchorY, contentViewportTop(), maxPanelY);
 
-        biliQualityOverlayViewportTop = danmakuOverlayY + BILI_QUALITY_OVERLAY_HEADER_HEIGHT;
+        biliQualityOverlayViewportTop = overlayY + BILI_QUALITY_OVERLAY_HEADER_HEIGHT;
         biliQualityOverlayViewportBottom = biliQualityOverlayViewportTop + viewportHeight;
-        int innerX = danmakuOverlayX + BILI_QUALITY_OVERLAY_PADDING;
-        int innerW = danmakuOverlayW - BILI_QUALITY_OVERLAY_PADDING * 2;
+        int innerX = overlayX + BILI_QUALITY_OVERLAY_PADDING;
+        int innerW = overlayW - BILI_QUALITY_OVERLAY_PADDING * 2;
         boolean needsScroll = contentHeight > viewportHeight;
         int buttonW = innerW - (needsScroll ? 8 : 0);
         int rowY = biliQualityOverlayViewportTop - biliQualityOverlayScroll;
         for (int i = 0; i < choices.size(); i++) {
             SubtitleChoice choice = choices.get(i);
             int buttonY = rowY + i * (CONTROL_HEIGHT + BILI_QUALITY_OVERLAY_BUTTON_GAP);
-            VpButtonWidget button = danmakuOverlayButton(choice.label(), innerX, buttonY, buttonW, ignored -> {
+            VpButtonWidget button = overlayButton(choice.label(), innerX, buttonY, buttonW, ignored -> {
                 subtitles.select(choice.key());
                 rebuildWidgets();
             });
@@ -2031,110 +1760,33 @@ final class CloudVideoAdvancedPanel extends Screen {
             return;
         }
         int availableW = contentWidth(maxX - minX);
-        danmakuOverlayW = Math.max(BILI_QUALITY_OVERLAY_MIN_WIDTH, availableW / 4);
+        overlayW = Math.max(BILI_QUALITY_OVERLAY_MIN_WIDTH, availableW / 4);
         int contentHeight = options.size() * CONTROL_HEIGHT + Math.max(0, options.size() - 1) * BILI_QUALITY_OVERLAY_BUTTON_GAP;
         int maxViewportHeight = BILI_QUALITY_OVERLAY_VISIBLE_ROWS * CONTROL_HEIGHT
                 + Math.max(0, BILI_QUALITY_OVERLAY_VISIBLE_ROWS - 1) * BILI_QUALITY_OVERLAY_BUTTON_GAP;
         int viewportHeight = Math.min(contentHeight, maxViewportHeight);
         biliQualityOverlayContentHeight = contentHeight;
         biliQualityOverlayScroll = clampScroll(biliQualityOverlayScroll, biliQualityOverlayContentHeight, Math.max(1, viewportHeight));
-        danmakuOverlayH = BILI_QUALITY_OVERLAY_HEADER_HEIGHT + viewportHeight + BILI_QUALITY_OVERLAY_PADDING;
-        int maxPanelX = Math.max(minX, maxX - danmakuOverlayW);
-        danmakuOverlayX = Math.clamp(anchorRight - danmakuOverlayW, minX, maxPanelX);
-        int maxPanelY = Math.max(contentViewportTop(), height - 18 - danmakuOverlayH);
-        danmakuOverlayY = Math.clamp(anchorY, contentViewportTop(), maxPanelY);
+        overlayH = BILI_QUALITY_OVERLAY_HEADER_HEIGHT + viewportHeight + BILI_QUALITY_OVERLAY_PADDING;
+        int maxPanelX = Math.max(minX, maxX - overlayW);
+        overlayX = Math.clamp(anchorRight - overlayW, minX, maxPanelX);
+        int maxPanelY = Math.max(contentViewportTop(), height - 18 - overlayH);
+        overlayY = Math.clamp(anchorY, contentViewportTop(), maxPanelY);
 
-        biliQualityOverlayViewportTop = danmakuOverlayY + BILI_QUALITY_OVERLAY_HEADER_HEIGHT;
+        biliQualityOverlayViewportTop = overlayY + BILI_QUALITY_OVERLAY_HEADER_HEIGHT;
         biliQualityOverlayViewportBottom = biliQualityOverlayViewportTop + viewportHeight;
-        int innerX = danmakuOverlayX + BILI_QUALITY_OVERLAY_PADDING;
-        int innerW = danmakuOverlayW - BILI_QUALITY_OVERLAY_PADDING * 2;
+        int innerX = overlayX + BILI_QUALITY_OVERLAY_PADDING;
+        int innerW = overlayW - BILI_QUALITY_OVERLAY_PADDING * 2;
         boolean needsScroll = contentHeight > viewportHeight;
         int buttonW = innerW - (needsScroll ? 8 : 0);
         int rowY = biliQualityOverlayViewportTop - biliQualityOverlayScroll;
         for (int i = 0; i < options.size(); i++) {
             int option = options.get(i);
             int buttonY = rowY + i * (CONTROL_HEIGHT + BILI_QUALITY_OVERLAY_BUTTON_GAP);
-            VpButtonWidget button = danmakuOverlayButton(labeler.apply(option), innerX, buttonY, buttonW, ignored -> selector.accept(option));
+            VpButtonWidget button = overlayButton(labeler.apply(option), innerX, buttonY, buttonW, ignored -> selector.accept(option));
             button.clip(innerX, biliQualityOverlayViewportTop, innerX + buttonW, biliQualityOverlayViewportBottom);
             button.selected(option == selected);
         }
-    }
-
-    private VpButtonWidget addDanmakuToggle(Component label, int x, int y, int width, BooleanSupplier getter, Consumer<Boolean> setter) {
-        VpButtonWidget button = danmakuOverlayButton(label, x, y, width, widget -> {
-            setter.accept(!getter.getAsBoolean());
-            saveDanmakuOverlayConfig();
-            widget.selected(getter.getAsBoolean());
-        });
-        return button.selected(getter.getAsBoolean());
-    }
-
-    private void updateDanmakuRangeButtons(VpButtonWidget[] buttons) {
-        for (int i = 0; i < buttons.length; i++) {
-            buttons[i].selected(VideoPlayerClient.config.danmakuRollingRangePercent == DANMAKU_RANGE_OPTIONS[i]);
-        }
-    }
-
-    private void updateDanmakuSpeedButtons(VpButtonWidget[] buttons) {
-        for (int i = 0; i < buttons.length; i++) {
-            buttons[i].selected(VideoPlayerClient.config.danmakuSpeedPreset == i);
-        }
-    }
-
-    private void updateDanmakuDensityButtons(VpButtonWidget[] buttons) {
-        for (int i = 0; i < buttons.length; i++) {
-            buttons[i].selected(VideoPlayerClient.config.danmakuDensityPreset == i);
-        }
-    }
-
-    private boolean showDanmakuDensityControls() {
-        return VideoPlayerClient.config != null && VideoPlayerClient.config.danmakuRollingRangePercent == 100;
-    }
-
-    private void rebuildDanmakuOverlayAtCurrentPosition() {
-        int anchorRight = danmakuOverlayX + danmakuOverlayW;
-        int anchorY = danmakuOverlayY;
-        for (AbstractWidget widget : danmakuOverlayWidgets) {
-            removeWidget(widget);
-        }
-        danmakuOverlayDrawables.clear();
-        danmakuOverlayWidgets.clear();
-        activeDanmakuOverlayWidget = null;
-        initDanmakuOverlay(anchorRight, anchorY, mainX(), mainX() + mainW());
-    }
-
-    private void saveDanmakuOverlayConfig() {
-        normalizeDanmakuOverlayConfig();
-        VideoPlayerClient.saveConfig();
-    }
-
-    private void normalizeDanmakuOverlayConfig() {
-        VideoPlayerClient.config.danmakuRollingRangePercent = switch (VideoPlayerClient.config.danmakuRollingRangePercent) {
-            case 25, 50, 75, 100 -> VideoPlayerClient.config.danmakuRollingRangePercent;
-            default -> 50;
-        };
-        VideoPlayerClient.config.danmakuSpeedPreset = Math.clamp(VideoPlayerClient.config.danmakuSpeedPreset, 0, DANMAKU_SPEED_KEYS.length - 1);
-        VideoPlayerClient.config.danmakuDensityPreset = Math.clamp(VideoPlayerClient.config.danmakuDensityPreset, 0, DANMAKU_DENSITY_KEYS.length - 1);
-        VideoPlayerClient.config.danmakuOpacity = Math.clamp(VideoPlayerClient.config.danmakuOpacity, 20, 100);
-        VideoPlayerClient.config.danmakuScalePercent = Math.clamp(VideoPlayerClient.config.danmakuScalePercent, 50, 170);
-    }
-
-    private int opacityToSliderValue(int opacity) {
-        int clamped = Math.clamp(opacity, 20, 100);
-        return Math.clamp(Math.round((clamped - 20) * 100.0f / 80.0f), 0, 100);
-    }
-
-    private int sliderValueToOpacity(int value) {
-        return Math.clamp(20 + Math.round(Math.clamp(value, 0, 100) * 80.0f / 100.0f), 20, 100);
-    }
-
-    private int danmakuScaleToSliderValue(int scale) {
-        int clamped = Math.clamp(scale, 50, 170);
-        return Math.clamp(Math.round((clamped - 50) * 100.0f / 120.0f), 0, 100);
-    }
-
-    private int sliderValueToDanmakuScale(int value) {
-        return Math.clamp(50 + Math.round(Math.clamp(value, 0, 100) * 120.0f / 100.0f), 50, 170);
     }
 
     private Component localBiliQualityButtonText() {
@@ -2871,13 +2523,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         return screen == null ? null : screen.getScreen();
     }
 
-    private boolean usesMpvPlaybackVolume(ClientVideoScreen playbackScreen) {
-        if (playbackScreen != null && playbackScreen.player instanceof VideoPlayer player) {
-            return VideoBackends.MPV.equals(player.backendName());
-        }
-        return VideoBackends.MPV.equals(VideoBackends.normalize(VideoPlayerClient.config.videoBackend)) && MpvVideoBackend.isAvailable();
-    }
-
     private List<String> areaNames() {
         return VideoPlayerClient.areas.values().stream()
                 .filter(this::availableArea)
@@ -2964,7 +2609,7 @@ final class CloudVideoAdvancedPanel extends Screen {
     private void reopen(ClientVideoScreen focusedScreen, boolean preserveDraftDisplay) {
         if (focusedScreen != null) {
             replace(new CloudVideoAdvancedPanel(editor, focusedScreen, tab,
-                    danmakuOverlayOpen, biliLocalQualityOverlayOpen, biliScreenQualityOverlayOpen,
+                    biliLocalQualityOverlayOpen, biliScreenQualityOverlayOpen,
                     youtubeScreenQualityOverlay, ccSubtitleOverlayOpen,
                     playbackPreviewPinned));
             return;
@@ -2981,7 +2626,6 @@ final class CloudVideoAdvancedPanel extends Screen {
                 confirmDeleteScreen,
                 customMetaType,
                 preserveDraftDisplay,
-                danmakuOverlayOpen,
                 biliLocalQualityOverlayOpen,
                 biliScreenQualityOverlayOpen,
                 youtubeScreenQualityOverlay,
@@ -3013,16 +2657,6 @@ final class CloudVideoAdvancedPanel extends Screen {
 
     private Component onOff(boolean value) {
         return value ? VpTexts.tr("label.videoplayer.on", "On") : VpTexts.tr("label.videoplayer.off", "Off");
-    }
-
-    private Component danmakuSpeedLabel(int index) {
-        int safeIndex = Math.clamp(index, 0, DANMAKU_SPEED_KEYS.length - 1);
-        return VpTexts.tr(DANMAKU_SPEED_KEYS[safeIndex], DANMAKU_SPEED_FALLBACKS[safeIndex]);
-    }
-
-    private Component danmakuDensityLabel(int index) {
-        int safeIndex = Math.clamp(index, 0, DANMAKU_DENSITY_KEYS.length - 1);
-        return VpTexts.tr(DANMAKU_DENSITY_KEYS[safeIndex], DANMAKU_DENSITY_FALLBACKS[safeIndex]);
     }
 
     private String defaultValueFor(MetaType type) {
@@ -3088,8 +2722,7 @@ final class CloudVideoAdvancedPanel extends Screen {
     enum Tab {
         CREATE_EDIT("cloudvideo.advanced_build", "Screen geometry"),
         PLAYBACK("cloudvideo.advanced_playback", "Playback controls"),
-        SCREEN_SETTINGS("tab.videoplayer.screen_settings", "Screen settings"),
-        DANMAKU("label.videoplayer.danmaku_settings", "Danmaku settings");
+        SCREEN_SETTINGS("tab.videoplayer.screen_settings", "Screen settings");
 
         final String key;
         final String fallback;
