@@ -165,6 +165,36 @@ class NativePackageManagerInstallTest {
     }
 
     @Test
+    void reusesPackageRecordedWithAnOlderCloudVideoVersion() throws Exception {
+        String platform = NativeDownloadConfig.WINDOWS_X64;
+        Path root = temporary.resolve("legacy-mpv");
+        Files.createDirectories(root);
+        Path library = root.resolve("libmpv-2.dll");
+        Files.writeString(library, "mpv-runtime");
+        Path manifest = root.resolve(".videoplayer-package.json");
+        String original = System.getProperty("videoplayer.version");
+        try {
+            System.setProperty("videoplayer.version", "2.0.55");
+            NativePackageManager.writePackageManifest(root, NativePackageManager.BACKEND_MPV, platform);
+            String current = Files.readString(manifest);
+            assertTrue(current.contains("\"installerVersion\":\"2.0.12\""));
+            String legacy = current.replace("\"installerVersion\":\"2.0.12\"", "\"installerVersion\":\"2.0.44\"");
+            Files.writeString(manifest, legacy);
+            assertTrue(NativePackageManager.isValidInstallation(root, NativePackageManager.BACKEND_MPV, platform));
+
+            Files.writeString(manifest, legacy.replace("\"2.0.44\"", "\"2.0.11\""));
+            assertFalse(NativePackageManager.isValidInstallation(root, NativePackageManager.BACKEND_MPV, platform));
+
+            Files.writeString(manifest, legacy);
+            Files.writeString(library, "MPV-runtime");
+            assertFalse(NativePackageManager.isValidInstallation(root, NativePackageManager.BACKEND_MPV, platform));
+        } finally {
+            if (original == null) System.clearProperty("videoplayer.version");
+            else System.setProperty("videoplayer.version", original);
+        }
+    }
+
+    @Test
     void preparedRootsAreIsolatedByProcessVersionBackendPlatformAndPackage() {
         Path first = NativePackageManager.preparedRoot(temporary, "vlc", "windows_x64", "2.0.1", "process-10", "package-a");
         Path otherProcess = NativePackageManager.preparedRoot(temporary, "vlc", "windows_x64", "2.0.1", "process-11", "package-a");
