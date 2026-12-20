@@ -4,23 +4,20 @@
 <h1 align="center">CloudVideo</h1>
 <p align="center">在 Minecraft 里搭建自己的放映厅，和朋友一起看视频、追番、听歌。</p>
 <p align="center">
-  <a href="https://github.com/xWtree/CloudVideo/releases"><img src="https://img.shields.io/github/v/release/xWtree/CloudVideo?label=GitHub%20Release&amp;color=536B9C" alt="GitHub 最新发行版"></a>
-  <img src="https://img.shields.io/badge/Minecraft-1.21.11%20~%2026.4.1-536B9C" alt="Minecraft 1.21.11 至 26.4.1">
-  <img src="https://img.shields.io/badge/客户端-Fabric%20%2F%20Forge%20%2F%20NeoForge-536B9C" alt="Fabric、Forge、NeoForge 客户端">
-  <img src="https://img.shields.io/badge/服务端-Paper%20%2F%20Bukkit%20%2F%20Folia-536B9C" alt="Paper、Bukkit、Folia 服务端">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0--only-536B9C" alt="AGPL-3.0-only"></a>
+  <a href="https://github.com/xWtree/CloudVideo/releases/tag/v2.0.56"><img src="https://img.shields.io/badge/推荐版本-2.0.56-2563EB?style=flat-square" alt="推荐版本 2.0.56"></a>
+  <img src="https://img.shields.io/badge/Minecraft-1.21.11%20~%2026.4.1-047857?style=flat-square" alt="Minecraft 1.21.11 至 26.4.1">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0--only-475569?style=flat-square" alt="AGPL-3.0-only"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/xWtree/CloudVideo/releases"><strong>下载发行版</strong></a> ·
-  <a href="#下载与安装">按版本下载</a> ·
+  <a href="#下载与安装"><strong>按版本下载</strong></a> ·
   <a href="#界面预览">界面预览</a> ·
   <a href="#音乐屏幕与光影">音乐屏幕与光影</a> ·
   <a href="#服务端管理">服务端管理</a> ·
   <a href="#服务端带宽实测">带宽实测</a>
 </p>
-<p align="center">
-  由 <a href="https://github.com/xWtree">xWtree</a> 维护，分叉自 squi2rel 的 <a href="https://github.com/squi2rel/VideoPlayer">VideoPlayer</a>。
-</p>
+
+> [!IMPORTANT]
+> **请使用 CloudVideo 2.0.56。** 新装或升级时，请按 Minecraft 版本和加载器选择客户端。开服时也请安装对应的 **2.0.56** 服务端插件。已下载同版本旧客户端补充包的玩家，请重新下载并替换同名 JAR。[下载 2.0.56](https://github.com/xWtree/CloudVideo/releases/tag/v2.0.56)
 
 ![CloudVideo 播放队列，左侧按观影区列出屏幕，右侧显示当前视频和待播列表](docs/images/playback-queue.png)
 
@@ -30,9 +27,9 @@
 
 ## 下载与安装
 
-**2.0.56 同版本更新** · 1.21.11、26.1、26.1.1、26.1.2 和 26.2 的 Fabric、Forge、NeoForge 客户端已移植 26.3 的音乐屏幕，包含唱片动画、歌词、歌名、歌手、进度和字体。已下载旧包的玩家请重新下载对应文件并替换旧包。
+### 选择下载包
 
-在 [CloudVideo 2.0.56 发行版](https://github.com/xWtree/CloudVideo/releases/tag/v2.0.56) 中，按 Minecraft 版本找到对应行，再点击加载器名称下载客户端。每位观看者都要安装客户端模组。1.21.11 使用 Java 21，26.x 使用 Java 25。
+按 Minecraft 版本和加载器选包。每位观看者都需要安装客户端模组。Minecraft **1.21.11** 使用 **Java 21**，**26.x** 使用 **Java 25**。
 
 | Minecraft | Fabric 客户端 | Forge 客户端 | NeoForge 客户端 | 服务端插件 |
 |---|---|---|---|---|
@@ -41,15 +38,27 @@
 | 26.1.1 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Fabric-26.1.1-2.0.56.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.1.1-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.1.1-2.0.56.jar) | [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
 | 26.1.2 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Fabric-26.1.2-2.0.56.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.1.2-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.1.2-2.0.56.jar) | [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
 | 26.2 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Fabric-26.2-2.0.56.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.2-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.2-2.0.56.jar) | [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
-| 26.3 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-2.0.56-26.3.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.3-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.3-2.0.56.jar) | [Paper / Folia 原版](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Paper-2.0.56-26.3.jar) · [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
+| 26.3 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-2.0.56-26.3.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.3-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.3-2.0.56.jar) | [Paper / Folia 26.3](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Paper-2.0.56-26.3.jar) · [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
 | 26.4 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Fabric-26.4-2.0.56.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.4-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.4-2.0.56.jar) | [通用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-2.0.56.jar) |
 | 26.4.1 | [Fabric](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Fabric-26.4.1-2.0.56.jar) | [Forge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Forge-26.4.1-2.0.56.jar) | [NeoForge](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-NeoForge-26.4.1-2.0.56.jar) | [26.4.1 专用包](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/CloudVideo-Server-26.4.1-2.0.56.jar) |
 
-- **客户端** 将与加载器匹配的一个 JAR 放入 `mods/`。Fabric 1.21.11 至 26.3 需另装匹配游戏版本的 Fabric API。Fabric 26.3 详见[快速安装](#快速安装)。
-- **多人服务器** 将一个插件 JAR 放入 `plugins/`。26.3 的 Paper / Folia 服务器可继续使用原版，Bukkit 兼容核心选通用包。26.4.1 使用专用包。首次启动需要联网下载依赖。
-- **文件校验** [SHA256SUMS.txt](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/SHA256SUMS.txt) 覆盖发行页全部 27 个 JAR。文件名和模组版本保持不变，请按校验值确认下载到新版。
+### 放入对应目录
 
-**实测范围** · 上述五个 Fabric 版本已在游戏中验证中文测试歌词切换和绘制指令生成。Fabric 26.4.1 与 Paper 26.4.1 已完成本机进服和握手，通用插件已在 Paper 1.21.11 启动。Forge、NeoForge、独立 Bukkit 核心和 Folia 26.4.1 尚未完成实机验证。补充包的播放、光影及多人同步效果待测。[查看兼容性和测试记录](docs/compatibility.md)
+| 安装位置 | 操作 |
+| --- | --- |
+| **客户端** · `mods/` | 放入与 Minecraft 版本和加载器匹配的一个 JAR。Fabric 1.21.11 至 26.3 还需安装匹配游戏版本的 Fabric API。 |
+| **多人服务端** · `plugins/` | 每台服务器只装一个插件 JAR。26.3 的 Paper / Folia 可用原版插件，26.3 的 Bukkit 兼容核心选通用包，26.4.1 选专用包。首次启动需要联网下载依赖。 |
+
+### 更新已下载的 2.0.56 客户端
+
+Minecraft **1.21.11、26.1、26.1.1、26.1.2 和 26.2** 的 Fabric、Forge、NeoForge 客户端补充包已移植 26.3 的音乐屏幕，包含唱片动画、歌词、歌名、歌手、进度和字体。新版沿用原文件名和版本号，请重新下载对应文件并替换旧包，可用发行页的校验清单核对全部 27 个 JAR。[SHA256SUMS.txt](https://github.com/xWtree/CloudVideo/releases/download/v2.0.56/SHA256SUMS.txt)
+
+<details>
+<summary>兼容性与实测范围</summary>
+
+上述五个 Fabric 版本已在游戏中验证中文测试歌词切换和绘制指令生成。Fabric 26.4.1 与 Paper 26.4.1 已完成本机进服和握手，通用插件已在 Paper 1.21.11 启动。Forge、NeoForge、独立 Bukkit 核心和 Folia 26.4.1 尚未完成实机验证。补充包的播放、光影及多人同步效果待测。[查看兼容性和测试记录](docs/compatibility.md)
+
+</details>
 
 ## 快速安装
 
@@ -57,8 +66,8 @@
 
 | 安装位置 | 平台 | 放入目录 |
 | --- | --- | --- |
-| 客户端 | Fabric Loader **0.20.1** 或更新版本，另装适配 26.3 的 Fabric API（构建基线为 `0.166.2+26.3`） | 将 `CloudVideo-<版本>-26.3.jar` 放入 `mods/` |
-| 多人服务端 | Paper / Folia 26.3 | 将 `CloudVideo-Paper-<版本>-26.3.jar` 放入 `plugins/`，随后启动服务器 |
+| 客户端 | Fabric Loader **0.20.1** 或更新版本，另装适配 26.3 的 Fabric API（构建基线为 `0.166.2+26.3`） | 将 `CloudVideo-2.0.56-26.3.jar` 放入 `mods/` |
+| 多人服务端 | Paper / Folia 26.3 | 将 `CloudVideo-Paper-2.0.56-26.3.jar` 放入 `plugins/`，随后启动服务器 |
 
 1. 按 **`V`** 打开 CloudVideo。Fabric 26.3 首次打开时会检查并下载缺少的播放依赖，可在「设置 → 播放与依赖」查看进度或自动修复。
 2. 从左侧「可用观影区」选择屏幕，再到「视频播放」或「音乐播放」开始点播。
@@ -115,12 +124,25 @@
 
 ## 服务端管理
 
-首次启动会从 Maven Central 下载 Java 依赖，并生成 `plugins/CloudVideo/config.yml`。配置内包含播放后端、代理和更新检查等选项。[中文配置模板](paper-plugin-26.3/src/main/resources/config.yml)
+> [!TIP]
+> 开服或升级时，请使用与 Minecraft 版本匹配的 **CloudVideo 2.0.56** 插件。每台服务器只保留一个 CloudVideo 插件 JAR。[查看服务端下载](#选择下载包)
 
-- **权限与 Residence** · 支持 Bukkit 权限节点。安装 Residence 后会注册「云视频点播」「云视频创建观影区」等中文旗帜。已有的英文旗帜值继续有效，设置了中文旗帜时以中文值为准。[服务端权限](paper-plugin-26.3/src/main/resources/plugin.yml)
-- **更新提醒** · 启动后及约每 6 小时检查 GitHub 发行版，有更新时在控制台提示。设置 `updates.enabled: false` 可关闭。[发行页](https://github.com/xWtree/CloudVideo/releases)
-- **服务端统计** · bStats 项目 ID 为 `36127`。在 `plugins/bStats/config.yml` 将 `enabled` 改为 `false` 后重启即可关闭。[bStats 统计页](https://bstats.org/plugin/bukkit/CloudVideo/36127)
-- **常用指令** · 客户端用 `/cloudvideo help` 查看帮助，`/cloudvideo boot` 打开设置。服务端用 `/vlcversion` 查看客户端版本。
+### 配置与权限
+
+| 管理项目 | 设置方法 |
+| --- | --- |
+| **首次启动** | 从 Maven Central 下载 Java 依赖并生成 `plugins/CloudVideo/config.yml`，可配置播放后端、代理和更新检查。[中文配置模板](paper-plugin-26.3/src/main/resources/config.yml) |
+| **权限与 Residence** | 支持 Bukkit 权限节点。安装 Residence 后会注册「云视频点播」「云视频创建观影区」等旗帜。已有的英文旗帜值继续有效，设置了中文旗帜时以中文值为准。[服务端权限](paper-plugin-26.3/src/main/resources/plugin.yml) |
+| **更新提醒** | 启动后及约每 6 小时检查 GitHub 发行版，有更新时在控制台提示。设置 `updates.enabled: false` 可关闭。[发行页](https://github.com/xWtree/CloudVideo/releases) |
+| **服务端统计** | bStats 项目 ID 为 `36127`。在 `plugins/bStats/config.yml` 将 `enabled` 改为 `false` 后重启即可关闭。[bStats 统计页](https://bstats.org/plugin/bukkit/CloudVideo/36127) |
+
+### 常用指令
+
+| 指令 | 使用位置 | 用途 |
+| --- | --- | --- |
+| `/vlcversion` | 服务端 | 查看客户端版本 |
+| `/cloudvideo help` | 客户端 | 查看帮助 |
+| `/cloudvideo boot` | 客户端 | 打开设置 |
 
 <details>
 <summary>升级到 CloudVideo 并迁移观影区和屏幕</summary>
@@ -169,7 +191,7 @@ Windows 上将 `./gradlew` 换成 `.\gradlew.bat`。构建产物位于 `fabric-2
 
 ## 开源与致谢
 
-感谢 **squi2rel** 创建 VideoPlayer，以及 **cloudfl4re** 等贡献者。CloudVideo 保留上游署名和提交历史。[上游项目](https://github.com/squi2rel/VideoPlayer)
+CloudVideo 由 **xWtree** 维护，分叉自 **squi2rel** 创建的 VideoPlayer。感谢 **cloudfl4re** 等贡献者。CloudVideo 保留上游署名和提交历史。[维护者](https://github.com/xWtree) · [上游项目](https://github.com/squi2rel/VideoPlayer)
 
 CloudVideo 自 **2.0.27** 起采用 GNU AGPLv3（`AGPL-3.0-only`）。如果你修改了 CloudVideo，并允许用户通过网络与修改版交互，须按第 13 条向这些用户提供免费获取对应源码的入口。[许可证全文](LICENSE)
 
