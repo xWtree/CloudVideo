@@ -24,6 +24,7 @@ public final class CloudVideoCovers {
     private static final AtomicInteger IDS = new AtomicInteger();
     private final Map<URI, Cover> visible = new HashMap<>();
     private final int musicImageSize;
+    private final boolean musicBackgrounds;
     private URI featured;
 
     public CloudVideoCovers() {
@@ -31,7 +32,12 @@ public final class CloudVideoCovers {
     }
 
     public CloudVideoCovers(int musicImageSize) {
+        this(musicImageSize, false);
+    }
+
+    public CloudVideoCovers(int musicImageSize, boolean musicBackgrounds) {
         this.musicImageSize = musicImageSize;
+        this.musicBackgrounds = musicBackgrounds;
     }
 
     Identifier texture(BiliCatalogClient.Video video, boolean large) {
@@ -43,6 +49,16 @@ public final class CloudVideoCovers {
     public Identifier texture(URI uri) {
         Cover cover = visible.get(uri);
         return cover != null && cover.loaded ? cover.id : null;
+    }
+
+    public Identifier background(URI uri) {
+        Cover cover = visible.get(uri);
+        return cover != null && cover.backgroundLoaded ? cover.background : null;
+    }
+
+    public boolean loading(URI uri) {
+        Cover cover = visible.get(uri);
+        return cover != null && !cover.finished;
     }
 
     public CoverPalette palette(URI uri) {
@@ -88,33 +104,44 @@ public final class CloudVideoCovers {
         call.result().thenApplyAsync(data -> {
             boolean music = CloudMusicCatalog.isMusicCover(address);
             NativeImage image = decode(data, music, musicImageSize);
-            return image == null ? null : new Artwork(image, music ? CoverPalette.extract(image) : null);
-        }).whenComplete((artwork, error) ->
-                Minecraft.getInstance().execute(() -> {
-                    if (artwork == null) return;
-                    NativeImage image = artwork.image();
-                    if (visible.get(address) != cover) {
-                        image.close();
-                        return;
-                    }
-                    DynamicTexture texture;
-                    try {
-                        texture = new CoverTexture(image);
-                    } catch (RuntimeException ex) {
-                        image.close();
-                        return;
-                    }
-                    try {
-                        Minecraft.getInstance().getTextureManager().register(cover.id, texture);
-                        cover.palette = artwork.palette();
-                        cover.loaded = true;
-                    } catch (RuntimeException failed) {
-                        texture.close();
-                    }
-                }));
+            if (image == null) return null;
+            try {
+                return new Artwork(image, music ? CoverPalette.extract(image) : null,
+                        music && musicBackgrounds ? MusicBackdrop.fromCover(image) : null);
+            } catch (RuntimeException failure) {
+                image.close();
+                throw failure;
+            }
+        }).whenComplete((artwork, error) -> Minecraft.getInstance().execute(() -> {
+            cover.finished = true;
+            if (artwork == null) return;
+            if (visible.get(address) != cover) {
+                artwork.image().close();
+                if (artwork.background() != null) artwork.background().close();
+                return;
+            }
+            cover.loaded = register(cover.id, artwork.image());
+            cover.palette = artwork.palette();
+            if (artwork.background() != null) {
+                cover.backgroundLoaded = register(cover.background, artwork.background());
+            }
+        }));
     }
 
-    private record Artwork(NativeImage image, CoverPalette palette) {}
+    private static boolean register(Identifier id, NativeImage image) {
+        DynamicTexture texture = null;
+        try {
+            texture = new CoverTexture(image);
+            Minecraft.getInstance().getTextureManager().register(id, texture);
+            return true;
+        } catch (RuntimeException failed) {
+            if (texture == null) image.close();
+            else texture.close();
+            return false;
+        }
+    }
+
+    private record Artwork(NativeImage image, CoverPalette palette, NativeImage background) {}
 
     private static NativeImage decode(byte[] data, boolean allowJpeg, int musicImageSize) {
         if (allowJpeg && data.length >= 2 && data[0] == (byte) 0xff && data[1] == (byte) 0xd8) return decodeJpeg(data, musicImageSize);
@@ -123,7 +150,7 @@ public final class CloudVideoCovers {
         var header = java.nio.ByteBuffer.wrap(data);
         int width = header.getInt(16);
         int height = header.getInt(20);
-        if (width < 1 || height < 1 || width > 1280 || height > 720) return null;
+        if (width < 1 || height < 1 || width > 1280 || height > (allowJpeg ? 1280 : 720)) return null;
         try {
             return NativeImage.read(data);
         } catch (IOException invalid) {
@@ -170,7 +197,10 @@ public final class CloudVideoCovers {
     private static final class Cover {
         final Identifier id = CloudVideoSkin.id("covers/" + IDS.incrementAndGet());
         final BiliCatalogClient.Call<byte[]> request;
+        final Identifier background = id.withPath(id.getPath() + "_background");
         boolean loaded;
+        boolean backgroundLoaded;
+        boolean finished;
         CoverPalette palette;
 
         Cover(URI address) {
@@ -179,10 +209,13 @@ public final class CloudVideoCovers {
 
         void close() {
             request.cancel();
-            if (loaded) {
-                com.github.squi2rel.vp.ScreenRenderer.forgetTextureLayer(id);
-                Minecraft.getInstance().getTextureManager().release(id);
-            }
+            if (loaded) release(id);
+            if (backgroundLoaded) release(background);
+        }
+
+        private void release(Identifier texture) {
+            com.github.squi2rel.vp.ScreenRenderer.forgetTextureLayer(texture);
+            Minecraft.getInstance().getTextureManager().release(texture);
         }
     }
 

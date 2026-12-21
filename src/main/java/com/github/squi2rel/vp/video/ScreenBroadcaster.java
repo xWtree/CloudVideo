@@ -38,7 +38,17 @@ public class ScreenBroadcaster {
     }
 
     public void syncPlaylist() {
-        send(VideoPackets.updatePlaylist(List.of(screen)));
+        byte[] withRevision = null;
+        byte[] legacy = null;
+        for (var uuid : screen.area.playerSnapshot()) {
+            if (com.github.squi2rel.vp.network.VideoProtocol.requestsQueueRevisions(DataHolder.handshakeToken(uuid))) {
+                if (withRevision == null) withRevision = VideoPackets.updatePlaylist(List.of(screen), true);
+                sendTo(uuid, withRevision);
+            } else {
+                if (legacy == null) legacy = VideoPackets.updatePlaylist(List.of(screen));
+                sendTo(uuid, legacy);
+            }
+        }
     }
 
     public void syncIdlePlay() {

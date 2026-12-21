@@ -120,6 +120,7 @@ public final class CloudVideoScreen extends Screen {
     private boolean hasNext;
     private boolean sending;
     private boolean skipping;
+    private boolean editingQueue;
     private int page = 1;
     private int requestedPage = 1;
     private int offset;
@@ -787,6 +788,22 @@ public final class CloudVideoScreen extends Screen {
         skipButton.setMessage(nextEpisodeLabel());
     }
 
+    private boolean canEditQueue() {
+        return destination != null && destination.visibleQueueRevision != 0
+                && ClientPermissionCache.allowedOrUnknown(VideoPermissionAction.FORCE_SKIP, destination);
+    }
+
+    private void editQueue(CloudVideoQueueView.Action action) {
+        var screen = destination;
+        editingQueue = true;
+        ClientPacketHandler.editQueue(screen, action.index(), action.pin(), result -> {
+            editingQueue = false;
+            if (destination != screen || tab != Tab.QUEUE) return;
+            feedback = ClientPacketHandler.failed(result) ? VpTexts.text(result.message())
+                    : action.pin() ? tr("queue_pinned", "Moved to the top") : tr("queue_removed", "Removed from queue");
+        });
+    }
+
     private void skipEpisode() {
         if (!skipButton.active) return;
         skipping = true;
@@ -1066,6 +1083,12 @@ public final class CloudVideoScreen extends Screen {
 
     ClientVideoScreen playbackDestination() {
         return destination;
+    }
+
+    void openPlaybackSettings() {
+        tab = Tab.SETTINGS;
+        feedback = Component.empty();
+        playbackSettings.openPlayback(this);
     }
 
     private void openSettings() {
@@ -1357,8 +1380,11 @@ public final class CloudVideoScreen extends Screen {
         pose.translate(0, QUEUE_HEADER_Y - HEADING_CENTER_Y);
         heading(graphics, tr("queue", "Queue"), destination == null ? bodyW : queueModeX() - bodyX - 132);
         pose.popMatrix();
+        Component unavailable = destination == null || canEditQueue() ? null
+                : destination.visibleQueueRevision == 0 ? tr("queue_edit_unsupported", "This server does not support queue editing")
+                : VpTexts.tr("error.videoplayer.permission_denied", "Permission denied");
         var hoveredLabel = CloudVideoQueueView.draw(graphics, font, destination, bodyX, bodyW, footerY, queueOffset,
-                mouseX, modeMenuOpen ? -1 : mouseY);
+                mouseX, modeMenuOpen ? -1 : mouseY, unavailable, unavailable == null && !editingQueue);
         if (modeMenuButton != null) {
             CloudVideoSkin.field(graphics, modeMenuButton.getX(), modeMenuButton.getY(), modeMenuButton.getWidth(), CONTROL, CARD, LINE);
             CloudVideoSkin.field(graphics, skipButton.getX(), skipButton.getY(), skipButton.getWidth(), CONTROL, SIDEBAR, LINE);
@@ -1540,6 +1566,15 @@ public final class CloudVideoScreen extends Screen {
                 && (local.x() < queueModeX() || local.x() >= queueModeX() + QUEUE_MODE_WIDTH
                 || local.y() < queueMenuTop() || local.y() >= queueMenuTop() + queueMenuHeight())) {
             setModeMenuOpen(false);
+        }
+        if (tab == Tab.QUEUE && !modeMenuOpen && canEditQueue()
+                && local.buttonInfo().button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            var action = CloudVideoQueueView.actionAt(destination, bodyX, bodyW, footerY, queueOffset,
+                    (int) local.x(), (int) local.y());
+            if (action != null) {
+                if (!editingQueue) editQueue(action);
+                return true;
+            }
         }
         if (tab == Tab.ADVANCED && local.y() >= ADVANCED_TOP) {
             return advancedContent().mouseClicked(advancedEvent(local), doubleClick);

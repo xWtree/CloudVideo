@@ -14,12 +14,15 @@ import static com.github.squi2rel.vp.creation.CloudVideoPanelGrid.*;
 final class CloudVideoPlaybackAdjustments {
     private CloudVideoPlaybackAdjustments() {}
 
-    static boolean layout(int x, int y, int width, ClientVideoScreen screen, Consumer<VpSliderWidget> add) {
+    static boolean layout(int x, int y, int width, ClientVideoScreen screen, Consumer<VpSliderWidget> add, Runnable save) {
         var theme = CloudVideoSkin.panelTheme();
         var config = VideoPlayerClient.config;
         add.accept(new VpSliderWidget(x, y, columnWidth(width, 2, 0), CONTROL_HEIGHT,
                 VpTexts.tr("label.videoplayer.brightness", "Brightness"), config.brightness,
-                value -> config.brightness = value, ignored -> VideoPlayerClient.saveConfig(), theme));
+                value -> {
+                    config.brightness = value;
+                    save.run();
+                }, ignored -> {}, theme));
         boolean perScreen = screen != null && usesMpv(screen);
         var volume = new VpSliderWidget(columnX(x, width, 2, 1), y, columnWidth(width, 2, 1), CONTROL_HEIGHT,
                 VpTexts.tr("label.videoplayer.volume", "Volume"), perScreen ? screen.volume : config.volume, value -> {
@@ -31,7 +34,8 @@ final class CloudVideoPlaybackAdjustments {
                         config.volume = value;
                         VideoPlayerClient.applyConfiguredVolume();
                     }
-                }, ignored -> VideoPlayerClient.saveVolumeSettings(), theme);
+                    save.run();
+                }, ignored -> {}, theme);
         add.accept(volume);
         return perScreen;
     }

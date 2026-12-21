@@ -337,6 +337,16 @@ public class VideoScreen {
         if (idlePlayOrder.size() != idlePlayEntries.size()) resetIdlePlayOrder();
     }
 
+    public long queueRevision() {
+        return queue == null ? 0L : queue.revision();
+    }
+
+    public boolean editUpcoming(long revision, int index, boolean moveToFront) {
+        if (queue == null || !queue.editUpcoming(revision, index, moveToFront)) return false;
+        syncInfo();
+        return true;
+    }
+
     public void syncInfo() {
         broadcaster.syncPlaylist();
     }

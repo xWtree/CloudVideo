@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 
 class VideoScreenPlaylistPersistenceTest {
@@ -30,6 +32,23 @@ class VideoScreenPlaylistPersistenceTest {
         restored.prepareForPersistence();
         assertEquals(List.of(first.name(), second.name()), restored.playlist.stream().map(VideoInfo::name).toList());
         assertEquals(12_345L, restored.playbackResumeProgress);
+    }
+
+    @Test
+    void editsOnlyTheSelectedUpcomingItemAtTheObservedRevision() {
+        VideoInfo current = info("current", "https://example.com/current.mp4");
+        VideoInfo first = info("duplicate", "https://example.com/first.mp4");
+        VideoInfo second = info("duplicate", "https://example.com/second.mp4");
+        var queue = new PlaybackQueue(screen(new VideoArea(new Vector3f(), new Vector3f(2), "area", "world")));
+        queue.addAll(List.of(current, first, second));
+        long revision = queue.revision();
+
+        assertFalse(queue.editUpcoming(revision, 0, false));
+        assertTrue(queue.editUpcoming(revision, 2, true));
+        assertEquals(List.of(current, second, first), queue.snapshot());
+        assertFalse(queue.editUpcoming(revision, 2, false));
+        assertTrue(queue.editUpcoming(queue.revision(), 2, false));
+        assertEquals(List.of(current, second), queue.snapshot());
     }
 
     private static VideoScreen screen(VideoArea area) {

@@ -34,7 +34,8 @@ public enum VideoPacketType {
     CLIENT_PLAYBACK_REPORTER(27),
     DIAGNOSTICS_REQUEST(28),
     DIAGNOSTICS(29),
-    PLAYBACK_NOTICE(30);
+    PLAYBACK_NOTICE(30),
+    EDIT_QUEUE(31);
 
     private static final Map<Integer, VideoPacketType> BY_ID = new HashMap<>();
 

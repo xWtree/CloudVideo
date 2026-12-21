@@ -11,7 +11,9 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class PlaybackQueue {
     public static final int MAX_ITEMS = 32;
+    private static final java.util.concurrent.atomic.AtomicLong NEXT_REVISION = new java.util.concurrent.atomic.AtomicLong();
     private final VideoScreen screen;
+    private long revision = NEXT_REVISION.incrementAndGet();
     private final ArrayDeque<VideoInfo> infos = new ArrayDeque<>();
     private final HashSet<UUID> skipped = new HashSet<>();
 
@@ -22,7 +24,7 @@ public class PlaybackQueue {
     public boolean add(VideoInfo info) {
         if (info == null || infos.size() >= MAX_ITEMS) return false;
         boolean added = infos.offer(info);
-        if (added) screen.queueChanged();
+        if (added) changed();
         return added;
     }
 
@@ -33,8 +35,29 @@ public class PlaybackQueue {
             if (value == null || infos.size() >= MAX_ITEMS) continue;
             if (infos.offer(value)) added++;
         }
-        if (added > 0) screen.queueChanged();
+        if (added > 0) changed();
         return added;
+    }
+
+    public long revision() {
+        return revision;
+    }
+
+    boolean editUpcoming(long expectedRevision, int index, boolean moveToFront) {
+        if (expectedRevision != revision || index < 1 || index >= infos.size()) return false;
+        if (moveToFront && index == 1) return true;
+        var updated = snapshot();
+        VideoInfo item = updated.remove(index);
+        if (moveToFront) updated.add(1, item);
+        infos.clear();
+        infos.addAll(updated);
+        changed();
+        return true;
+    }
+
+    private void changed() {
+        revision = NEXT_REVISION.incrementAndGet();
+        screen.queueChanged();
     }
 
     public VideoInfo peek() {
@@ -43,7 +66,7 @@ public class PlaybackQueue {
 
     public VideoInfo poll() {
         VideoInfo info = infos.poll();
-        if (info != null) screen.queueChanged();
+        if (info != null) changed();
         return info;
     }
 
@@ -60,14 +83,14 @@ public class PlaybackQueue {
             iterator.remove();
             infos.addFirst(selected);
         }
-        screen.queueChanged();
+        changed();
     }
 
     public void clear() {
         boolean changed = !infos.isEmpty();
         infos.clear();
         skipped.clear();
-        if (changed) screen.queueChanged();
+        if (changed) changed();
     }
 
     public int size() {

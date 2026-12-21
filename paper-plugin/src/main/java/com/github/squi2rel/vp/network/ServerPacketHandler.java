@@ -6,6 +6,7 @@ import com.github.squi2rel.vp.ClientVersionTracker;
 import com.github.squi2rel.vp.PaperNativeRuntime;
 import com.github.squi2rel.vp.VideoPlayerMain;
 import com.github.squi2rel.vp.i18n.TranslatableIllegalArgumentException;
+import com.github.squi2rel.vp.i18n.PaperTexts;
 import com.github.squi2rel.vp.i18n.VpTranslation;
 import com.github.squi2rel.vp.i18n.VpTranslations;
 import com.github.squi2rel.vp.provider.PlayerProviderSource;
@@ -449,6 +450,30 @@ public class ServerPacketHandler {
                 }
                 reply.ok();
             });
+            case EDIT_QUEUE -> handleRequest(player, buf, reply -> {
+                String areaName = VideoPackets.readName(buf);
+                String screenName = VideoPackets.readName(buf);
+                long revision = buf.readLong();
+                int index = buf.readUnsignedByte();
+                boolean pin = buf.readBoolean();
+                reply.decoded();
+                VideoArea area = getArea(player, areaName);
+                if (area == null) {
+                    reply.error(VpTranslation.of("error.videoplayer.area_not_found_or_not_inside", "Video area was not found, or you are not inside it"));
+                    return;
+                }
+                VideoScreen screen = area.getScreen(screenName);
+                if (screen == null) {
+                    reply.error(VpTranslation.of("error.videoplayer.screen_not_found", "Screen not found"));
+                    return;
+                }
+                if (!requirePermission(player, reply, VideoPermissionAction.FORCE_SKIP, VideoPermissionContext.screen(screen))) return;
+                if (!screen.editUpcoming(revision, index, pin)) {
+                    reply.error(VpTranslation.of("cloudvideo.queue_stale", "Queue changed. Try again."));
+                    return;
+                }
+                reply.ok();
+            });
             case SKIP_PERCENT -> handleRequest(player, buf, reply -> {
                 String areaName = VideoPackets.readName(buf);
                 String screenName = VideoPackets.readName(buf);
@@ -631,7 +656,7 @@ public class ServerPacketHandler {
                 }
                 long progress = listener.getProgress();
                 if (progress <= 0) {
-                    reply.error(VpTranslation.of("error.videoplayer.progress_unavailable", "Playback progress is unavailable"));
+                    reply.error(VpTranslation.EMPTY);
                     return;
                 }
                 long serverDelay = System.currentTimeMillis() - receivedAt;
@@ -772,7 +797,7 @@ public class ServerPacketHandler {
     private static void handleRequest(Player player, ByteBuf buf, RequestHandler handler) {
         int requestId = buf.readInt();
         RequestReply reply = new RequestReply((status, message) ->
-                sendTo(player, VideoPackets.requestResult(requestId, status, message)));
+                sendTo(player, VideoPackets.requestResult(requestId, status, PaperTexts.forClient(message))));
         try {
             handler.handle(reply);
         } catch (RuntimeException error) {

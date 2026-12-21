@@ -137,7 +137,7 @@ public class ClientPacketHandler {
                 if (screen == null) return;
                 if (!screen.acceptServerPlaybackGeneration(generation)) return;
                 IVideoPlayer player = screen.player;
-                screen.clearPlaybackState();
+                screen.preparePlaybackChange();
                 if (player != null) Minecraft.getInstance().execute(player::stop);
             }
             case EXECUTE -> handleExecute(buf);
@@ -465,7 +465,8 @@ public class ClientPacketHandler {
                 ? YouTubeQuality.AUTO
                 : screen.metadata.getInt(ScreenMetadata.KEY_YOUTUBE_QUALITY, YouTubeQuality.AUTO);
         int youtubeQuality = YouTubeQuality.effective(localYoutube, youtubeLimit);
-        return VideoProviders.from(info.rawPath(), new NamedProviderSource(info.playerName(), bilibiliQuality, youtubeQuality));
+        return VideoProviders.from(info.rawPath(), new NamedProviderSource(info.playerName(), bilibiliQuality, youtubeQuality,
+                VideoPlayerClient.config == null ? 320 : VideoPlayerClient.config.neteaseAudioKbps));
     }
 
     public static void reloadQualityPlayback(ClientVideoScreen screen) {
@@ -473,7 +474,8 @@ public class ClientPacketHandler {
         VideoInfo current = screen.currentPlaybackInfo();
         if (current == null || current.rawPath() == null || current.rawPath().isBlank()) return;
         if (!BiliBiliVideoProvider.isBiliVideoRawPath(current.rawPath())
-                && !YouTubeProvider.isYouTubeRawPath(current.rawPath())) return;
+                && !YouTubeProvider.isYouTubeRawPath(current.rawPath())
+                && !com.github.squi2rel.vp.provider.CloudMusicProvider.REGEX.matcher(current.rawPath()).find()) return;
         long progress = Math.max(0L, screen.player.getProgress());
         boolean idle = screen.isIdlePlaying();
         boolean paused = screen.player.isPaused();
@@ -575,6 +577,7 @@ public class ClientPacketHandler {
         ClientVideoArea area = areaOrNull(VideoPackets.readName(buf));
         short size = buf.readUnsignedByte();
         if (size > VideoArea.MAX_SCREENS) throw new IllegalStateException("Playlist screen count exceeds " + VideoArea.MAX_SCREENS);
+        ClientVideoScreen[] screens = new ClientVideoScreen[size];
         for (int i = 0; i < size; i++) {
             String screenName = VideoPackets.readName(buf);
             short len = buf.readUnsignedByte();
@@ -590,7 +593,15 @@ public class ClientPacketHandler {
             }
             if (area == null) continue;
             ClientVideoScreen screen = area.getScreen(screenName);
-            if (screen != null) screen.updatePlaylist(infos);
+            if (screen != null) {
+                screens[i] = screen;
+                screen.updatePlaylist(infos);
+            }
+        }
+        boolean hasRevisions = buf.readableBytes() == size * Long.BYTES;
+        for (ClientVideoScreen screen : screens) {
+            long revision = hasRevisions ? buf.readLong() : 0L;
+            if (screen != null) screen.visibleQueueRevision = revision;
         }
     }
 
@@ -758,7 +769,7 @@ public class ClientPacketHandler {
     }
 
     public static void config(String version) {
-        send(VideoPackets.clientConfig(version));
+        send(VideoPackets.clientConfig(version, true));
     }
 
     private static void handshakeAck(long nonce) {
@@ -859,6 +870,18 @@ public class ClientPacketHandler {
         if (buf == null) return;
         writeString(buf, screen.area.name);
         writeString(buf, screen.name);
+        send(VideoPackets.toByteArray(buf));
+    }
+
+    public static void editQueue(ClientVideoScreen screen, int index, boolean pin, Consumer<RequestResult> callback) {
+        if (screen.visibleQueueRevision == 0) return;
+        ByteBuf buf = controlled(VideoPacketType.EDIT_QUEUE, VideoPermissionAction.FORCE_SKIP,
+                screen.area.name, screen.name, callback);
+        writeString(buf, screen.area.name);
+        writeString(buf, screen.name);
+        buf.writeLong(screen.visibleQueueRevision);
+        buf.writeByte(index);
+        buf.writeBoolean(pin);
         send(VideoPackets.toByteArray(buf));
     }
 

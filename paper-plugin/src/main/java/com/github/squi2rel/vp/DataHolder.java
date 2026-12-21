@@ -1083,7 +1083,7 @@ public final class DataHolder {
     public static void message(Player player, VpTranslation message) {
         if (player == null || message == null || message.isEmpty()) return;
         runForPlayer(player, () -> {
-            if (player.isOnline()) player.sendMessage(PaperTexts.text(message));
+            if (player.isOnline()) player.sendMessage(PaperTexts.prefixed(message));
         });
     }
 
@@ -1107,7 +1107,7 @@ public final class DataHolder {
     public static void message(UUID uuid, VpTranslation message) {
         if (uuid == null || message == null || message.isEmpty() || !isOnlineTracked(uuid)) return;
         runForPlayer(uuid, player -> {
-            if (player.isOnline()) player.sendMessage(PaperTexts.text(message));
+            if (player.isOnline()) player.sendMessage(PaperTexts.prefixed(message));
         });
     }
 
@@ -1364,7 +1364,7 @@ public final class DataHolder {
             sendToCurrentThread(player, VideoPackets.loadArea(area, null));
         }
         for (VideoScreen screen : area.screens) {
-            sendToCurrentThread(player, VideoPackets.updatePlaylist(java.util.List.of(screen)));
+            sendToCurrentThread(player, VideoPackets.updatePlaylist(java.util.List.of(screen), com.github.squi2rel.vp.network.VideoProtocol.requestsQueueRevisions(handshakeToken(player.getUniqueId()))));
         }
     }
 

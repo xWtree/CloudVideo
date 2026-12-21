@@ -398,8 +398,12 @@ public final class VideoPackets {
     }
 
     public static byte[] clientConfig(String version) {
+        return clientConfig(version, false);
+    }
+
+    public static byte[] clientConfig(String version, boolean queueRevisions) {
         ByteBuf buf = create(VideoPacketType.CONFIG);
-        writeString(buf, VideoProtocol.handshakeToken(version));
+        writeString(buf, queueRevisions ? VideoProtocol.queueClientToken(version) : VideoProtocol.handshakeToken(version));
         return toByteArray(buf);
     }
 
@@ -675,6 +679,10 @@ public final class VideoPackets {
     }
 
     public static byte[] updatePlaylist(List<VideoScreen> screens) {
+        return updatePlaylist(screens, false);
+    }
+
+    public static byte[] updatePlaylist(List<VideoScreen> screens, boolean queueRevisions) {
         if (screens == null || screens.isEmpty() || screens.size() > VideoArea.MAX_SCREENS) {
             throw new IllegalArgumentException("Invalid playlist snapshot size");
         }
@@ -692,6 +700,9 @@ public final class VideoPackets {
                 writeString(buf, info.name());
                 buf.writeBoolean(info.seekable());
             }
+        }
+        if (queueRevisions) {
+            for (VideoScreen screen : screens) buf.writeLong(screen.queueRevision());
         }
         return toByteArray(buf);
     }

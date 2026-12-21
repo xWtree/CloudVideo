@@ -1,5 +1,8 @@
 package com.github.squi2rel.vp.creation;
 
+import com.github.squi2rel.vp.ClientPacketHandler;
+import com.github.squi2rel.vp.provider.bilibili.BiliBiliVideoProvider;
+import com.github.squi2rel.vp.provider.bilibili.BiliQuality;
 import com.github.squi2rel.vp.NativeDownloadConfig;
 import com.github.squi2rel.vp.NativePackageManager;
 import com.github.squi2rel.vp.VideoPlayerClient;
@@ -33,9 +36,8 @@ final class CloudVideoPlaybackSettings {
     private static final int DETAILS_Y = 246;
     private static final int TOOL_Y = 494;
     private static final int TOOL_HEIGHT = 112;
-    private static final int HUD_Y = TOOL_Y + TOOL_HEIGHT + 12;
-    private static final int HUD_HEIGHT = 50;
     private static final int HUD_BUTTON_WIDTH = 120;
+    private static final int PLAYBACK_HUD_Y = 368;
     private static final int PROXY_Y = DETAILS_Y + 177;
     private static final int PROXY_INSET = 219;
     private static final int BOTTOM = 638;
@@ -66,6 +68,7 @@ final class CloudVideoPlaybackSettings {
     private String proxyDraft;
     private String ytDlpDraft;
     private int saveDelay;
+    private boolean sliderDirty;
     private int soundOffset = -1;
     private Page page = Page.PLAYBACK;
     private Component volumeScope = Component.empty();
@@ -78,11 +81,11 @@ final class CloudVideoPlaybackSettings {
         addPageButton(menu, x, 197, width, Page.PLAYBACK, Icon.SETTINGS);
         addPageButton(menu, x, 232, width, Page.AUDIO, Icon.MUSIC);
         addPageButton(menu, x, 267, width, Page.DANMAKU, Icon.SETTINGS);
-        addPageButton(menu, x, 302, width, Page.ADJUSTMENTS, Icon.SCREEN);
+        addPageButton(menu, x, 302, width, Page.DEPENDENCIES, Icon.SETTINGS);
     }
 
     boolean adjustmentsOpen() {
-        return page == Page.ADJUSTMENTS;
+        return page == Page.PLAYBACK;
     }
 
     private void addPageButton(CloudVideoScreen menu, int x, int y, int width, Page target, Icon icon) {
@@ -90,6 +93,10 @@ final class CloudVideoPlaybackSettings {
             if (page == target) return;
             show(menu, target);
         }).leadingIcon(icon);
+    }
+
+    void openPlayback(CloudVideoScreen menu) {
+        show(menu, Page.PLAYBACK);
     }
 
     private void show(CloudVideoScreen menu, Page target) {
@@ -108,20 +115,45 @@ final class CloudVideoPlaybackSettings {
         switch (page) {
             case PLAYBACK -> layoutPlayback(menu, x, width);
             case AUDIO -> layoutAudio(menu, x, width);
-            case DANMAKU -> danmaku.layout(menu, x, width);
-            case ADJUSTMENTS -> layoutAdjustments(menu, x, width);
+            case DANMAKU -> danmaku.layout(menu, x, width, this::scheduleSliderSave);
+            case DEPENDENCIES -> layoutDependencies(menu, x, width);
         }
         updateControls();
     }
 
-    private void layoutAdjustments(CloudVideoScreen menu, int x, int width) {
+    private void layoutPlayback(CloudVideoScreen menu, int x, int width) {
         var destination = menu.playbackDestination();
         boolean perScreen = CloudVideoPlaybackAdjustments.layout(x + INSET, OPTIONS_Y + 22, width - 2 * INSET,
-                destination, menu::addPanelWidget);
+                destination, menu::addPanelWidget, this::scheduleSliderSave);
         volumeScope = perScreen ? tr("volume_scope_screen", "Volume for %s", destination.name) : tr("volume_scope_global", "Global playback volume");
+        int right = x + width - INSET;
+        var config = VideoPlayerClient.config;
+        int[] qualities = BiliQuality.options();
+        for (int i = 0; i < qualities.length; i++) {
+            int quality = qualities[i];
+            int row = i / 5;
+            int col = i % 5;
+            var label = VpTexts.tr(BiliQuality.translationKey(quality), BiliQuality.fallbackLabel(quality));
+            menu.button(right - 380 + col * 76, 272 + row * 39, 70, CONTROL, label, false,
+                    BiliQuality.normalizeClient(config.bilibiliQuality) == quality, () -> {
+                        config.bilibiliQuality = quality;
+                        VideoPlayerClient.saveConfig();
+                        var current = destination == null ? null : destination.currentPlaybackInfo();
+                        if (current != null && BiliBiliVideoProvider.isBiliVideoRawPath(current.rawPath())) {
+                            ClientPacketHandler.reloadQualityPlayback(destination);
+                        }
+                        menu.layout();
+                    });
+        }
+        var hide = bossBarLabel(config.hideVideoBossBar);
+        menu.button(right - HUD_BUTTON_WIDTH, PLAYBACK_HUD_Y + 11, HUD_BUTTON_WIDTH, CONTROL, hide, false, config.hideVideoBossBar, () -> {
+            config.hideVideoBossBar = !config.hideVideoBossBar;
+            VideoPlayerClient.saveConfig();
+            menu.layout();
+        });
     }
 
-    private void layoutPlayback(CloudVideoScreen menu, int x, int width) {
+    private void layoutDependencies(CloudVideoScreen menu, int x, int width) {
         var config = VideoPlayerClient.config;
         if (proxyDraft == null) proxyDraft = Objects.toString(config.nativeDownloadProxy, "");
         if (ytDlpDraft == null) ytDlpDraft = Objects.toString(config.mpvYtdlPath, "");
@@ -174,14 +206,6 @@ final class CloudVideoPlaybackSettings {
                         saveDelay = SAVE_DELAY_TICKS;
                     });
         }
-        int hudY = hudY();
-        var hideBossBar = bossBarLabel(config.hideVideoBossBar);
-        menu.button(right - HUD_BUTTON_WIDTH, hudY + (HUD_HEIGHT - CONTROL) / 2,
-                HUD_BUTTON_WIDTH, CONTROL, hideBossBar, false, config.hideVideoBossBar, () -> {
-                    config.hideVideoBossBar = !config.hideVideoBossBar;
-                    VideoPlayerClient.saveConfig();
-                    menu.layout();
-                });
     }
 
     private void addDownloadControls(CloudVideoScreen menu, int right, String backend) {
@@ -285,6 +309,11 @@ final class CloudVideoPlaybackSettings {
         return true;
     }
 
+    private void scheduleSliderSave() {
+        sliderDirty = true;
+        saveDelay = SAVE_DELAY_TICKS;
+    }
+
     void tick() {
         if (saveDelay > 0 && --saveDelay == 0) flush();
         updateControls();
@@ -317,11 +346,11 @@ final class CloudVideoPlaybackSettings {
             case PLAYBACK -> drawPlayback(graphics, font, x, width);
             case AUDIO -> drawAudio(graphics, font, x, width);
             case DANMAKU -> danmaku.draw(graphics, font, x, width);
-            case ADJUSTMENTS -> drawAdjustments(graphics, font, x, width);
+            case DEPENDENCIES -> drawDependencies(graphics, font, x, width);
         }
     }
 
-    private void drawAdjustments(GuiGraphicsExtractor graphics, Font font, int x, int width) {
+    private void drawPlayback(GuiGraphicsExtractor graphics, Font font, int x, int width) {
         int contentWidth = width - 2 * INSET;
         int left = x + INSET;
         card(graphics, x, OPTIONS_Y, width, 104, SIDEBAR);
@@ -329,9 +358,15 @@ final class CloudVideoPlaybackSettings {
                 CloudVideoPanelGrid.columnWidth(contentWidth, 2, 0), MUTED);
         label(graphics, font, volumeScope, CloudVideoPanelGrid.columnX(left, contentWidth, 2, 1), OPTIONS_Y + 76,
                 CloudVideoPanelGrid.columnWidth(contentWidth, 2, 1), MUTED);
+        card(graphics, x, 262, width, 93, SIDEBAR);
+        label(graphics, font, semibold(tr("video_quality_settings", "Video quality")), left, 288, contentWidth - 394, TEXT);
+        label(graphics, font, tr("video_quality_hint", "Preferred quality for this client"), left, 322, contentWidth - 394, MUTED);
+        card(graphics, x, PLAYBACK_HUD_Y, width, 54, SIDEBAR);
+        label(graphics, font, tr("hide_video_boss_bar", "Hide video boss bar"), left, PLAYBACK_HUD_Y + 27,
+                contentWidth - HUD_BUTTON_WIDTH - 16, TEXT);
     }
 
-    private void drawPlayback(GuiGraphicsExtractor graphics, Font font, int x, int width) {
+    private void drawDependencies(GuiGraphicsExtractor graphics, Font font, int x, int width) {
         int left = x + INSET;
         int innerWidth = width - 2 * INSET;
         card(graphics, x, OPTIONS_Y, width, OPTIONS_HEIGHT, SIDEBAR);
@@ -349,14 +384,6 @@ final class CloudVideoPlaybackSettings {
             card(graphics, x, TOOL_Y, width, TOOL_HEIGHT, SIDEBAR);
             label(graphics, font, semibold(tr("ytdlp_executable", "yt-dlp executable")), left, TOOL_Y + 26, innerWidth, TEXT);
         }
-        int hudY = hudY();
-        card(graphics, x, hudY, width, HUD_HEIGHT, SIDEBAR);
-        label(graphics, font, tr("hide_video_boss_bar", "Hide video boss bar"), left,
-                hudY + HUD_HEIGHT / 2, innerWidth - HUD_BUTTON_WIDTH - 16, TEXT);
-    }
-
-    private static int hudY() {
-        return VideoPlayerMain.android ? TOOL_Y : HUD_Y;
     }
 
     private static Component bossBarLabel(boolean hidden) {
@@ -456,19 +483,21 @@ final class CloudVideoPlaybackSettings {
     }
 
     void flush() {
-        if (proxyDraft == null) return;
         saveDelay = 0;
         var config = VideoPlayerClient.config;
-        String proxy = proxyDraft.strip();
-        String ytdlp = ytDlpDraft.strip();
-        if (YtDlpManager.isCurrentManagedExecutable(ytdlp)) ytdlp = "";
-        if (Objects.equals(proxy, config.nativeDownloadProxy) && Objects.equals(ytdlp, config.mpvYtdlPath)) return;
         String previousProxy = config.nativeDownloadProxy;
         String previousPath = config.mpvYtdlPath;
+        String proxy = proxyDraft == null ? previousProxy : proxyDraft.strip();
+        String ytdlp = ytDlpDraft == null ? previousPath : ytDlpDraft.strip();
+        if (ytdlp != null && YtDlpManager.isCurrentManagedExecutable(ytdlp)) ytdlp = "";
+        boolean changed = !Objects.equals(proxy, previousProxy) || !Objects.equals(ytdlp, previousPath);
+        if (!changed && !sliderDirty) return;
         config.nativeDownloadProxy = proxy;
         config.mpvYtdlPath = ytdlp;
         try {
+            if (sliderDirty) com.github.squi2rel.vp.video.ScreenVolumeCache.flush();
             VideoPlayerClient.saveConfig();
+            sliderDirty = false;
         } catch (RuntimeException error) {
             config.nativeDownloadProxy = previousProxy;
             config.mpvYtdlPath = previousPath;
@@ -540,10 +569,10 @@ final class CloudVideoPlaybackSettings {
     }
 
     private enum Page {
-        PLAYBACK("settings_playback", "Playback & setup"),
+        PLAYBACK("settings_playback", "Playback"),
         AUDIO("settings_audio", "Sound"),
         DANMAKU("settings_danmaku", "Danmaku settings"),
-        ADJUSTMENTS("settings_adjustments", "Picture & volume");
+        DEPENDENCIES("settings_dependencies_repair", "Dependencies & repair");
 
         private final String key;
         private final String fallback;

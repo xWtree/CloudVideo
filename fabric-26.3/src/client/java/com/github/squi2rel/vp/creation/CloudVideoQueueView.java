@@ -21,6 +21,32 @@ final class CloudVideoQueueView {
     private static final int PAD = 16;
     private static final int INDEX_WIDTH = 46;
     private static final int REQUESTER_WIDTH = 158;
+    private static final int ACTION_WIDTH = 58;
+    private static final int ACTION_GAP = 6;
+    private static final int ACTIONS_WIDTH = 2 * ACTION_WIDTH + ACTION_GAP + PAD;
+
+    record Action(int index, boolean pin) {}
+
+    static Action actionAt(ClientVideoScreen screen, int x, int width, int footerY, int offset, int mouseX, int mouseY) {
+        int first = UPCOMING_Y + HEADER_HEIGHT;
+        if (mouseY < first || mouseY >= first + rows(footerY) * ROW_HEIGHT) return null;
+        int row = (mouseY - first) / ROW_HEIGHT;
+        int inRow = (mouseY - first) % ROW_HEIGHT;
+        if (inRow < 7 || inRow >= 34) return null;
+        int index = 1 + row + Math.clamp(offset, 0, maxOffset(screen, footerY));
+        if (index > upcomingCount(screen)) return null;
+        int actionsX = x + width - PAD - 2 * ACTION_WIDTH - ACTION_GAP;
+        if (index > 1 && mouseX >= actionsX && mouseX < actionsX + ACTION_WIDTH) return new Action(index, true);
+        int removeX = actionsX + ACTION_WIDTH + ACTION_GAP;
+        if (mouseX >= removeX && mouseX < removeX + ACTION_WIDTH) return new Action(index, false);
+        return null;
+    }
+
+    private static void action(GuiGraphicsExtractor graphics, Font font, int x, int y, Component text, boolean hovered, boolean active) {
+        rounded(graphics, x, y + 7, ACTION_WIDTH, 27, hovered && active ? HOVER : CARD);
+        Component title = text(text);
+        graphics.text(font, title, x + (ACTION_WIDTH - font.width(title)) / 2, y + ROW_HEIGHT / 2, active ? TEXT : MUTED, false);
+    }
     private static final int PREVIEW_WIDTH = 250;
     private static final int PREVIEW_HEIGHT = 140;
     private static final float CURRENT_TITLE_SCALE = 1.38f;
@@ -40,7 +66,7 @@ final class CloudVideoQueueView {
     }
 
     static Component draw(GuiGraphicsExtractor graphics, Font font, ClientVideoScreen screen,
-                          int x, int width, int footerY, int offset, int mouseX, int mouseY) {
+                          int x, int width, int footerY, int offset, int mouseX, int mouseY, Component unavailable, boolean enabled) {
         VideoInfo current = screen == null ? null : screen.infos.peek();
         if (current == null) {
             card(graphics, x, CURRENT_Y, width, 70, SIDEBAR);
@@ -72,7 +98,7 @@ final class CloudVideoQueueView {
         int drawnRows = Math.min(waiting, visible);
         int firstRowY = UPCOMING_Y + HEADER_HEIGHT;
         int titleX = x + PAD + INDEX_WIDTH;
-        int requesterX = x + width - PAD - REQUESTER_WIDTH;
+        int requesterX = x + width - PAD - REQUESTER_WIDTH - ACTIONS_WIDTH;
         int titleWidth = requesterX - titleX - PAD;
         card(graphics, x, UPCOMING_Y, width, HEADER_HEIGHT + drawnRows * ROW_HEIGHT + 2, SIDEBAR);
         rounded(graphics, x + 6, UPCOMING_Y + 5, width - 12, HEADER_HEIGHT - 10, CARD);
@@ -101,6 +127,14 @@ final class CloudVideoQueueView {
                 graphics.text(font, number, x + PAD + 12 - font.width(number) / 2, centerY, index == 1 ? ACCENT : MUTED, false);
                 label(graphics, font, title, titleX, centerY, titleWidth, TEXT);
                 label(graphics, font, requester, requesterX, centerY, REQUESTER_WIDTH - 8, MUTED);
+                int pinX = x + width - PAD - 2 * ACTION_WIDTH - ACTION_GAP;
+                int deleteX = pinX + ACTION_WIDTH + ACTION_GAP;
+                boolean mouseRow = mouseY >= y + 7 && mouseY < y + 34;
+                boolean overPin = mouseRow && mouseX >= pinX && mouseX < pinX + ACTION_WIDTH;
+                boolean overDelete = mouseRow && mouseX >= deleteX && mouseX < deleteX + ACTION_WIDTH;
+                action(graphics, font, pinX, y, VpTexts.tr("cloudvideo.queue_pin", "Top"), overPin, enabled && index > 1);
+                action(graphics, font, deleteX, y, VpTexts.tr("cloudvideo.queue_remove", "Remove"), overDelete, enabled);
+                if ((overPin || overDelete) && unavailable != null) hoveredLabel = unavailable;
             }
             index++;
         }
@@ -113,7 +147,7 @@ final class CloudVideoQueueView {
         var player = screen.player;
         // 队列更新只携带标题和点播者，视频源由播放消息单独同步。
         VideoInfo playback = screen.currentPlaybackInfo();
-        boolean sameVideo = player != null && !screen.isIdlePlaying() && playback.name().equals(current.name())
+        boolean sameVideo = player != null && playback != null && !screen.isIdlePlaying() && playback.name().equals(current.name())
                 && playback.playerName().equals(current.playerName());
         var texture = sameVideo && player.hasVideoFrame() ? ScreenRenderer.textureIdentifier(player.getTextureId()) : null;
         boolean audioPlaying = sameVideo && !playback.path().isBlank() && VideoParams.isAudioOnly(playback.params())

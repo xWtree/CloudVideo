@@ -22,8 +22,12 @@ import static com.github.squi2rel.vp.VideoPlayerMain.LOGGER;
 public class CloudMusicProvider implements IVideoProvider {
     public static final Pattern REGEX = Pattern.compile("^https?://music\\.163\\.com/(?:#/)?song.*?[?&]id=(\\d+)");
     private static final String DETAIL_URL = "https://music.163.com/api/song/detail?ids=%%5B%s%%5D";
-    private static final String PLAY_URL = "https://music.163.com/api/song/enhance/player/url?id=%s&ids=%%5B%s%%5D&br=320000";
+    private static final String PLAY_URL = "https://music.163.com/api/song/enhance/player/url?id=%s&ids=%%5B%s%%5D&br=%d";
     private static final String UA = "Mozilla/5.0";
+
+    public static int normalizeAudioKbps(int kbps) {
+        return kbps == 128 || kbps == 192 ? kbps : 320;
+    }
 
     @Override
     public @Nullable CompletableFuture<VideoInfo> from(String str, IProviderSource source) {
@@ -56,7 +60,7 @@ public class CloudMusicProvider implements IVideoProvider {
 
     private VideoInfo fetchPlayableUrl(String rawPath, String id, SongMeta meta, IProviderSource source) {
         try (HttpClient client = httpClient()) {
-            HttpResponse<InputStream> response = client.send(request(String.format(PLAY_URL, id, id)), HttpResponse.BodyHandlers.ofInputStream());
+            HttpResponse<InputStream> response = client.send(request(String.format(PLAY_URL, id, id, normalizeAudioKbps(source.neteaseAudioKbps()) * 1000)), HttpResponse.BodyHandlers.ofInputStream());
             JsonObject root = JsonParser.parseString(HttpResponseBody.read(response)).getAsJsonObject();
             if (root.get("code").getAsLong() != 200) {
                 source.reply(VpTranslation.of("message.videoplayer.cloud_music_status_error", "Cloud Music returned status code %s", root.get("code")));

@@ -347,6 +347,24 @@ public class ServerPacketHandler {
                 }
                 requestOk(player, requestId);
             }
+            case EDIT_QUEUE -> {
+                int requestId = buf.readInt();
+                String areaName = VideoPackets.readName(buf);
+                String screenName = VideoPackets.readName(buf);
+                long revision = buf.readLong();
+                int index = buf.readUnsignedByte();
+                boolean pin = buf.readBoolean();
+                VideoArea area = requireArea(player, requestId, areaName);
+                if (area == null) return;
+                VideoScreen screen = requireScreen(player, requestId, area, screenName);
+                if (screen == null || !requirePermission(player, requestId, VideoPermissionAction.FORCE_SKIP,
+                        VideoPermissionContext.screen(screen))) return;
+                if (!screen.editUpcoming(revision, index, pin)) {
+                    requestError(player, requestId, VpTranslation.of("cloudvideo.queue_stale", "Queue changed. Try again."));
+                    return;
+                }
+                requestOk(player, requestId);
+            }
             case SKIP_PERCENT -> {
                 int requestId = buf.readInt();
                 VideoArea area = requireArea(player, requestId, VideoPackets.readName(buf));
@@ -533,7 +551,7 @@ public class ServerPacketHandler {
                 }
                 long progress = listener.getProgress();
                 if (progress <= 0) {
-                    requestError(player, requestId, VpTranslation.of("error.videoplayer.progress_unavailable", "Playback progress is unavailable"));
+                    requestError(player, requestId, VpTranslation.EMPTY);
                     return;
                 }
                 long serverDelay = System.currentTimeMillis() - receivedAt;

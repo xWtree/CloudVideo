@@ -1364,7 +1364,7 @@ public final class DataHolder {
             sendToCurrentThread(player, VideoPackets.loadArea(area, null));
         }
         for (VideoScreen screen : area.screens) {
-            sendToCurrentThread(player, VideoPackets.updatePlaylist(java.util.List.of(screen)));
+            sendToCurrentThread(player, VideoPackets.updatePlaylist(java.util.List.of(screen), com.github.squi2rel.vp.network.VideoProtocol.requestsQueueRevisions(handshakeToken(player.getUniqueId()))));
         }
     }
 

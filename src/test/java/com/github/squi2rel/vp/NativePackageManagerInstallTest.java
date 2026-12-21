@@ -174,7 +174,7 @@ class NativePackageManagerInstallTest {
         Path manifest = root.resolve(".videoplayer-package.json");
         String original = System.getProperty("videoplayer.version");
         try {
-            System.setProperty("videoplayer.version", "2.0.55");
+            System.setProperty("videoplayer.version", "2.0.62");
             NativePackageManager.writePackageManifest(root, NativePackageManager.BACKEND_MPV, platform);
             String current = Files.readString(manifest);
             assertTrue(current.contains("\"installerVersion\":\"2.0.12\""));

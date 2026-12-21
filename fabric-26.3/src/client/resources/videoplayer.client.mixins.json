@@ -16,6 +16,7 @@
     "MinecraftClientMixin",
     "MusicGlyphStitcherMixin",
     "MusicGlyphUploadMixin",
+    "SubmitNodeCollectionMixin",
     "VoxyThreadUtilsMixin",
     "WindowMixin",
     "WorldRendererMixin"

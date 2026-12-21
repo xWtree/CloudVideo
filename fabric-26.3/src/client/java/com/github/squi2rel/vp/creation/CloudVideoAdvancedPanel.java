@@ -11,7 +11,6 @@ import com.github.squi2rel.vp.i18n.VpTexts;
 import com.github.squi2rel.vp.network.RequestResultStatus;
 import com.github.squi2rel.vp.permission.VideoPermissionAction;
 import com.github.squi2rel.vp.provider.VideoInfo;
-import com.github.squi2rel.vp.provider.bilibili.BiliBiliVideoProvider;
 import com.github.squi2rel.vp.provider.bilibili.BiliQuality;
 import com.github.squi2rel.vp.video.ClientVideoArea;
 import com.github.squi2rel.vp.video.ClientVideoScreen;
@@ -135,7 +134,6 @@ final class CloudVideoAdvancedPanel extends Screen {
     private EditBox sphereRotZField;
     private boolean playbackProgressPreview;
     private boolean playbackPreviewPinned;
-    private boolean biliLocalQualityOverlayOpen;
     private boolean biliScreenQualityOverlayOpen;
     private boolean ccSubtitleOverlayOpen;
     private int overlayX;
@@ -158,11 +156,10 @@ final class CloudVideoAdvancedPanel extends Screen {
     private String ccSubtitleOverlaySignature = "";
 
     CloudVideoAdvancedPanel(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab) {
-        this(editor, focusedScreen, tab, false, false, false, false);
+        this(editor, focusedScreen, tab, false, false, false);
     }
 
     private CloudVideoAdvancedPanel(VideoCreationEditor editor, ClientVideoScreen focusedScreen, Tab tab,
-                                  boolean biliLocalQualityOverlayOpen,
                                   boolean biliScreenQualityOverlayOpen,
                                   boolean ccSubtitleOverlayOpen,
                                   boolean playbackPreviewPinned) {
@@ -170,7 +167,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         this.editor = editor;
         this.tab = tab;
         this.playbackPreviewPinned = playbackPreviewPinned && tab == Tab.PLAYBACK;
-        this.biliLocalQualityOverlayOpen = biliLocalQualityOverlayOpen && tab == Tab.PLAYBACK;
         this.biliScreenQualityOverlayOpen = biliScreenQualityOverlayOpen && tab == Tab.SCREEN_SETTINGS;
         this.ccSubtitleOverlayOpen = ccSubtitleOverlayOpen && tab == Tab.PLAYBACK;
         VideoCreationEditor.Draft draft = editor.draft();
@@ -192,7 +188,6 @@ final class CloudVideoAdvancedPanel extends Screen {
     private CloudVideoAdvancedPanel(VideoCreationEditor editor, Tab tab, String selectedAreaName, String selectedScreenName,
                                   int areaScroll, int screenScroll, int contentScroll,
                                   MetaType customMetaType, boolean preserveDraftDisplay,
-                                  boolean biliLocalQualityOverlayOpen,
                                   boolean biliScreenQualityOverlayOpen,
                                   boolean ccSubtitleOverlayOpen,
                                   boolean playbackPreviewPinned) {
@@ -200,7 +195,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         this.editor = editor;
         this.tab = tab;
         this.playbackPreviewPinned = playbackPreviewPinned && tab == Tab.PLAYBACK;
-        this.biliLocalQualityOverlayOpen = biliLocalQualityOverlayOpen && tab == Tab.PLAYBACK;
         this.biliScreenQualityOverlayOpen = biliScreenQualityOverlayOpen && tab == Tab.SCREEN_SETTINGS;
         this.ccSubtitleOverlayOpen = ccSubtitleOverlayOpen && tab == Tab.PLAYBACK;
         this.selectedAreaName = selectedAreaName;
@@ -902,7 +896,6 @@ final class CloudVideoAdvancedPanel extends Screen {
             boolean open = !ccSubtitleOverlayOpen;
             ccSubtitleOverlayOpen = open;
             if (open) biliQualityOverlayScroll = 0;
-            biliLocalQualityOverlayOpen = false;
             biliScreenQualityOverlayOpen = false;
             rebuildWidgets();
         }).selected(ccSubtitleOverlayOpen || (playbackScreen != null && playbackScreen.subtitles().hasSelectedTrack()));
@@ -912,20 +905,7 @@ final class CloudVideoAdvancedPanel extends Screen {
         } else if (ccSubtitleOverlayOpen) {
             ccSubtitleOverlayOpen = false;
         }
-        VpButtonWidget quality = button(localBiliQualityButtonText(), qualityX, row, qualityW, () -> {
-            boolean open = !biliLocalQualityOverlayOpen;
-            biliLocalQualityOverlayOpen = open;
-            if (open) biliQualityOverlayScroll = 0;
-            ccSubtitleOverlayOpen = false;
-            biliScreenQualityOverlayOpen = false;
-            rebuildWidgets();
-        }).selected(biliLocalQualityOverlayOpen);
-        quality.active = currentBiliInfo(playbackScreen) != null;
-        if (biliLocalQualityOverlayOpen && quality.active) {
-            initBiliLocalQualityOverlay(quality.getRight(), row - 144, x, x + contentW);
-        } else if (biliLocalQualityOverlayOpen) {
-            biliLocalQualityOverlayOpen = false;
-        }
+        button(CloudVideoScreen.tr("playback_preferences", "Playback settings"), qualityX, row, qualityW, menu::openPlaybackSettings);
         VpButtonWidget pin = button(CloudVideoScreen.tr("playback_preview", "Preview"), pinX, row, pinW, () -> {
             playbackPreviewPinned = !playbackPreviewPinned;
             rebuildWidgets();
@@ -987,7 +967,6 @@ final class CloudVideoAdvancedPanel extends Screen {
             boolean open = !biliScreenQualityOverlayOpen;
             biliScreenQualityOverlayOpen = open;
             if (open) biliQualityOverlayScroll = 0;
-            biliLocalQualityOverlayOpen = false;
             rebuildWidgets();
         }).selected(biliScreenQualityOverlayOpen);
         biliQuality.active = screen != null && canScreen(VideoPermissionAction.SET_METADATA, screen);
@@ -1110,13 +1089,11 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private void renderBiliQualityOverlay(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        if (!biliLocalQualityOverlayOpen && !biliScreenQualityOverlayOpen) {
+        if (!biliScreenQualityOverlayOpen) {
             return;
         }
         CloudVideoSkin.card(context, overlayX, overlayY, overlayW, overlayH, CloudVideoSkin.CARD);
-        Component title = biliLocalQualityOverlayOpen
-                ? VpTexts.tr("label.videoplayer.bili_quality.local", "Bili Quality")
-                : VpTexts.tr("label.videoplayer.bili_quality.screen_limit", "Bili Limit");
+        Component title = CloudVideoScreen.tr("screen_quality_limit", "Bilibili limit for this screen");
         drawLabel(context, title, overlayX + 10, overlayY + 8, THEME.primaryTextColor());
         int left = overlayX + BILI_QUALITY_OVERLAY_PADDING;
         int right = overlayX + overlayW - BILI_QUALITY_OVERLAY_PADDING;
@@ -1148,12 +1125,12 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private boolean overlayOpen() {
-        return tab == Tab.PLAYBACK && (biliLocalQualityOverlayOpen || ccSubtitleOverlayOpen)
+        return tab == Tab.PLAYBACK && ccSubtitleOverlayOpen
                 || tab == Tab.SCREEN_SETTINGS && biliScreenQualityOverlayOpen;
     }
 
     private boolean biliQualityOverlayOpen() {
-        return biliLocalQualityOverlayOpen || biliScreenQualityOverlayOpen;
+        return biliScreenQualityOverlayOpen;
     }
 
     private boolean scrollableOverlayOpen() {
@@ -1161,7 +1138,6 @@ final class CloudVideoAdvancedPanel extends Screen {
     }
 
     private void closeOverlays() {
-        biliLocalQualityOverlayOpen = false;
         biliScreenQualityOverlayOpen = false;
         ccSubtitleOverlayOpen = false;
     }
@@ -1186,9 +1162,7 @@ final class CloudVideoAdvancedPanel extends Screen {
         overlayDrawables.clear();
         overlayWidgets.clear();
         activeOverlayWidget = null;
-        if (biliLocalQualityOverlayOpen) {
-            initBiliLocalQualityOverlay(anchorRight, anchorY, mainX(), mainX() + mainW());
-        } else if (biliScreenQualityOverlayOpen) {
+        if (biliScreenQualityOverlayOpen) {
             initBiliScreenQualityOverlay(anchorRight, anchorY, mainX(), mainX() + mainW());
         } else if (ccSubtitleOverlayOpen) {
             initCcSubtitleOverlay(anchorRight, anchorY, mainX(), mainX() + mainW());
@@ -1494,7 +1468,7 @@ final class CloudVideoAdvancedPanel extends Screen {
         int scaleRow = mappingRow + SETTING_ROW_STEP;
         drawLabel(context, VpTexts.tr("label.videoplayer.show_idle_image", "Show Default Image When Idle"), x, idleImageRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
         drawLabel(context, VpTexts.tr("label.videoplayer.danmaku", "Danmaku"), x, danmakuRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
-        drawLabel(context, VpTexts.tr("label.videoplayer.bili_quality.screen_limit", "Bili Limit"), x, biliQualityRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
+        drawLabel(context, CloudVideoScreen.tr("screen_quality_limit", "Bilibili limit for this screen"), x, biliQualityRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
         drawLabel(context, VpTexts.tr("label.videoplayer.vertex_mapping", "Vertex Mapping"), x, mappingRow + CONTROL_HEIGHT / 2, THEME.secondaryTextColor());
         CloudVideoPanelGrid.settingLabel(context, font, CloudVideoScreen.tr("screen_scale", "Picture scale"), x, scaleRow, contentW - CloudVideoPanelGrid.OPTIONS_WIDTH - GAP);
         trackContentBottom(scaleRow + CONTROL_HEIGHT + 4);
@@ -1583,14 +1557,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         overlayDrawables.add(button);
         overlayWidgets.add(button);
         return button;
-    }
-
-    private void initBiliLocalQualityOverlay(int anchorRight, int anchorY, int minX, int maxX) {
-        List<Integer> options = currentAvailableBiliQualities();
-        int displayQuality = displayedLocalBiliQuality(options);
-        int selected = options.contains(displayQuality) ? displayQuality : Integer.MIN_VALUE;
-        initQualityOverlay(anchorRight, anchorY, minX, maxX, options, selected,
-                this::selectLocalBiliQuality, this::biliQualityText);
     }
 
     private void initBiliScreenQualityOverlay(int anchorRight, int anchorY, int minX, int maxX) {
@@ -1698,14 +1664,6 @@ final class CloudVideoAdvancedPanel extends Screen {
         }
     }
 
-    private Component localBiliQualityButtonText() {
-        if (currentBiliInfo(selectedPlaybackScreen()) == null) {
-            return VpTexts.tr("label.videoplayer.quality", "Quality");
-        }
-        int quality = displayedLocalBiliQuality(currentAvailableBiliQualities());
-        return VpTexts.tr("label.videoplayer.bili_quality.local_value", "Bili: %s", biliQualityText(quality).getString());
-    }
-
     private Component ccSubtitleButtonText(ClientVideoScreen screen) {
         if (screen == null || !screen.subtitles().hasSelectedTrack()) {
             return VpTexts.tr("label.videoplayer.cc_subtitle.off_value", "CC: Off");
@@ -1739,37 +1697,6 @@ final class CloudVideoAdvancedPanel extends Screen {
 
     private Component biliQualityText(int quality) {
         return VpTexts.tr(BiliQuality.translationKey(quality), BiliQuality.fallbackLabel(quality));
-    }
-
-    private List<Integer> currentAvailableBiliQualities() {
-        VideoInfo info = currentBiliInfo(selectedPlaybackScreen());
-        if (info == null) return List.of();
-        return BiliBiliVideoProvider.availableQualities(info.rawPath());
-    }
-
-    private int displayedLocalBiliQuality(List<Integer> available) {
-        int configured = VideoPlayerClient.config == null ? BiliQuality.DEFAULT_QN : BiliQuality.normalizeClient(VideoPlayerClient.config.bilibiliQuality);
-        if (available == null || available.isEmpty() || available.contains(configured)) return configured;
-        return BiliQuality.bestAtOrBelow(available, configured);
-    }
-
-    private VideoInfo currentBiliInfo(ClientVideoScreen screen) {
-        if (screen == null) return null;
-        VideoInfo info = screen.currentPlaybackInfo();
-        if (info == null || info.rawPath() == null || info.rawPath().isBlank()) return null;
-        return BiliBiliVideoProvider.isBiliVideoRawPath(info.rawPath()) ? info : null;
-    }
-
-    private void selectLocalBiliQuality(int quality) {
-        if (!currentAvailableBiliQualities().contains(quality)) return;
-        ClientVideoScreen screen = selectedPlaybackScreen();
-        VideoInfo info = currentBiliInfo(screen);
-        if (screen == null || info == null) return;
-        VideoPlayerClient.config.bilibiliQuality = BiliQuality.normalizeClient(quality);
-        VideoPlayerClient.saveConfig();
-        biliLocalQualityOverlayOpen = false;
-        rebuildWidgets();
-        ClientPacketHandler.reloadQualityPlayback(screen);
     }
 
     private void selectScreenBiliQuality(int quality) {
@@ -2409,7 +2336,7 @@ final class CloudVideoAdvancedPanel extends Screen {
     private void reopen(ClientVideoScreen focusedScreen, boolean preserveDraftDisplay) {
         if (focusedScreen != null) {
             replace(new CloudVideoAdvancedPanel(editor, focusedScreen, tab,
-                    biliLocalQualityOverlayOpen, biliScreenQualityOverlayOpen,
+                    biliScreenQualityOverlayOpen,
                     ccSubtitleOverlayOpen,
                     playbackPreviewPinned));
             return;
@@ -2424,7 +2351,6 @@ final class CloudVideoAdvancedPanel extends Screen {
                 contentScroll,
                 customMetaType,
                 preserveDraftDisplay,
-                biliLocalQualityOverlayOpen,
                 biliScreenQualityOverlayOpen,
                 ccSubtitleOverlayOpen,
                 playbackPreviewPinned

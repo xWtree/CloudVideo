@@ -24,7 +24,7 @@ final class CloudVideoDanmakuSettings {
     private static final String[] DENSITY = {"normal", "more", "overlap"};
     private static final String[] DENSITY_LABELS = {"Normal", "More", "Overlap"};
 
-    void layout(CloudVideoScreen menu, int x, int width) {
+    void layout(CloudVideoScreen menu, int x, int width, Runnable save) {
         var config = VideoPlayerClient.config;
         int left = x + INSET;
         int inner = width - 2 * INSET;
@@ -62,12 +62,12 @@ final class CloudVideoDanmakuSettings {
         int opacity = Math.clamp(config.danmakuOpacity, 20, 100);
         slider(menu, right, row, Math.round((opacity - 20) * 1.25f), value ->
                 config.danmakuOpacity = 20 + Math.round(value * 0.8f),
-                value -> VpTexts.tr("label.videoplayer.opacity_percent", "Opacity: %s%%", 20 + Math.round(value * 0.8f)));
+                value -> VpTexts.tr("label.videoplayer.opacity_percent", "Opacity: %s%%", 20 + Math.round(value * 0.8f)), save);
         row += ROW_STEP;
         int scale = Math.clamp(config.danmakuScalePercent, 50, 170);
         slider(menu, right, row, Math.round((scale - 50) * 100f / 120f), value ->
                 config.danmakuScalePercent = 50 + Math.round(value * 1.2f),
-                value -> VpTexts.tr("label.videoplayer.font_size_percent", "Font size: %s%%", 50 + Math.round(value * 1.2f)));
+                value -> VpTexts.tr("label.videoplayer.font_size_percent", "Font size: %s%%", 50 + Math.round(value * 1.2f)), save);
         toggle(menu, right, row + ROW_STEP, columnWidth(OPTIONS_WIDTH, 3, 0), null,
                 () -> config.danmakuBottomGuard, value -> config.danmakuBottomGuard = value);
     }
@@ -133,8 +133,11 @@ final class CloudVideoDanmakuSettings {
     }
 
     private static void slider(CloudVideoScreen menu, int x, int y, int value, IntConsumer preview,
-                               VpSliderWidget.TextFormatter formatter) {
+                               VpSliderWidget.TextFormatter formatter, Runnable save) {
         menu.addPanelWidget(new VpSliderWidget(x, y, OPTIONS_WIDTH, CONTROL_HEIGHT, "", value,
-                preview, ignored -> VideoPlayerClient.saveConfig(), formatter, CloudVideoSkin.panelTheme()));
+                next -> {
+                    preview.accept(next);
+                    save.run();
+                }, ignored -> {}, formatter, CloudVideoSkin.panelTheme()));
     }
 }

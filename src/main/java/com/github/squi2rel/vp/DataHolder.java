@@ -583,7 +583,7 @@ public class DataHolder {
             ServerPacketHandler.sendTo(player, VideoPackets.loadArea(area, null));
         }
         for (VideoScreen screen : area.screens) {
-            ServerPacketHandler.sendTo(player, VideoPackets.updatePlaylist(List.of(screen)));
+            ServerPacketHandler.sendTo(player, VideoPackets.updatePlaylist(List.of(screen), com.github.squi2rel.vp.network.VideoProtocol.requestsQueueRevisions(handshakeToken(player.getUUID()))));
         }
     }
 

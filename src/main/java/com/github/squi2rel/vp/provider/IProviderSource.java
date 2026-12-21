@@ -15,6 +15,10 @@ public interface IProviderSource {
         return BiliQuality.SERVER_LISTENER_QN;
     }
 
+    default int neteaseAudioKbps() {
+        return 320;
+    }
+
     default int youtubeHeightLimit() {
         return YouTubeQuality.AUTO;
     }

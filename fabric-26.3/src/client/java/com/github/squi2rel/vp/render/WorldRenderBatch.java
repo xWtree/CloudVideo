@@ -14,12 +14,18 @@ public final class WorldRenderBatch {
         return consumers.computeIfAbsent(renderType, ignored -> new CapturingVertexConsumer());
     }
 
+    public VertexConsumer getOccludingBuffer(RenderType type) {
+        var consumer = consumers.computeIfAbsent(type, ignored -> new CapturingVertexConsumer());
+        consumer.occluding = true;
+        return consumer;
+    }
+
     public FrameRenderSnapshot snapshot() {
         ArrayList<FrameRenderSnapshot.Command> commands = new ArrayList<>(consumers.size());
         for (Map.Entry<RenderType, CapturingVertexConsumer> entry : consumers.entrySet()) {
             FrameRenderGeometry geometry = entry.getValue().geometry();
             if (geometry.vertexCount() > 0) {
-                commands.add(new FrameRenderSnapshot.Command(entry.getKey(), geometry));
+                commands.add(new FrameRenderSnapshot.Command(entry.getKey(), geometry, entry.getValue().occluding));
             }
         }
         return new FrameRenderSnapshot(commands);
@@ -28,6 +34,7 @@ public final class WorldRenderBatch {
     private static final class CapturingVertexConsumer implements VertexConsumer {
         private final List<MutableVertex> vertices = new ArrayList<>();
         private MutableVertex current;
+        private boolean occluding;
 
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {

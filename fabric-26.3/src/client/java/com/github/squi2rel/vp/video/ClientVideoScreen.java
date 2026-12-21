@@ -26,6 +26,7 @@ public class ClientVideoScreen extends VideoScreen {
     private VideoInfo playingInfo;
     private boolean playingAudioOnly;
     private MusicScreenOverlay musicOverlay;
+    private long musicTransitionUntil;
     private long toSeek = -1;
     private long startTime = System.currentTimeMillis();
     public boolean interactable = true;
@@ -53,6 +54,7 @@ public class ClientVideoScreen extends VideoScreen {
     private double rttvar = -1;
     private static final double ALPHA = 0.125;
     private static final double BETA = 0.25;
+    private static final long MUSIC_TRANSITION_WAIT_NANOS = 5_000_000_000L;
     private static final long AUTO_SYNC_INTERVAL_MS = 1_000L;
     private static final long AUTO_SYNC_TOLERANCE_MS = 1_000L;
 
@@ -63,6 +65,8 @@ public class ClientVideoScreen extends VideoScreen {
     public ClientVideoScreen(VideoArea area, String name, List<Vector3f> vertices, String source) {
         super(area, name, vertices, source);
     }
+
+    public long visibleQueueRevision;
 
     public void updatePlaylist(VideoInfo[] target) {
         infos.clear();
@@ -160,11 +164,9 @@ public class ClientVideoScreen extends VideoScreen {
                         ScreenTextureRegion.RECORD_HEIGHT, frame, matrices, consumers, this);
                 Degree360Player.drawTexture(ScreenTextureRegion.RECORD_TEXTURE, frame, matrices, consumers, this, stereo3d);
             } else {
-                VideoPlayerRenderer.drawMusicTexture(MusicScreenOverlay.BACKGROUND, music.musicOverlay.frameTime(progress),
-                        matrices, consumers, this);
                 long duration = music.player.getTotalProgress();
-                if (duration <= 0) duration = music.playingInfo.durationMs();
-                music.musicOverlay.draw(consumers, this, progress, duration);
+                if (duration <= 0 && music.playingInfo != null) duration = music.playingInfo.durationMs();
+                music.musicOverlay.draw(matrices, consumers, this, progress, duration);
             }
             return;
         }
@@ -172,11 +174,14 @@ public class ClientVideoScreen extends VideoScreen {
             boolean showIdleImage = metadata == null || metadata.getBool(ScreenMetadata.KEY_SHOW_IDLE_IMAGE, true);
             if (!shouldKeepFallbackFrame(hasDisplayPlaybackContent(), showIdleImage)) return;
             if (surface == ScreenSurface.SPHERE_360 && spherePreset) {
-                VideoPlayerRenderer.drawTexture(ScreenRenderer.placeholderTextureId(), 960, 540, matrices, consumers, this);
-                Degree360Player.drawTexture(ScreenRenderer.placeholderTextureId(), matrices, consumers, this);
+                VideoPlayerRenderer.drawTexture(ScreenRenderer.PLACEHOLDER_TEXTURE, 3840, 2160,
+                        ScreenTextureRegion.FULL, matrices, consumers, this);
+                Degree360Player.drawTexture(ScreenRenderer.PLACEHOLDER_TEXTURE, ScreenTextureRegion.FULL,
+                        matrices, consumers, this, stereo3d);
                 return;
             }
-            VideoPlayerRenderer.drawTexture(ScreenRenderer.placeholderTextureId(), 960, 540, matrices, consumers, this);
+            VideoPlayerRenderer.drawTexture(ScreenRenderer.PLACEHOLDER_TEXTURE, 3840, 2160,
+                        ScreenTextureRegion.FULL, matrices, consumers, this);
             return;
         }
         player.draw(matrices, consumers, this);
@@ -186,10 +191,11 @@ public class ClientVideoScreen extends VideoScreen {
 
     private ClientVideoScreen activeMusicScreen() {
         ClientVideoScreen playbackScreen = getScreen();
-        if (playbackScreen == null || playbackScreen.player == null || playbackScreen.musicOverlay == null
-                || !playbackScreen.hasPlaybackContent()
-                || !playbackScreen.player.hasActiveMedia()) return null;
-        return playbackScreen;
+        if (playbackScreen == null || playbackScreen.player == null || playbackScreen.musicOverlay == null) return null;
+        boolean active = playbackScreen.hasPlaybackContent() && playbackScreen.player.hasActiveMedia();
+        boolean transitioning = playbackScreen.musicTransitionUntil != 0
+                && System.nanoTime() - playbackScreen.musicTransitionUntil < 0;
+        return active || transitioning ? playbackScreen : null;
     }
 
     public int displayTextureId() {
@@ -210,6 +216,10 @@ public class ClientVideoScreen extends VideoScreen {
 
     public void update() {
         if (player != null) player.updateTexture();
+        if (musicTransitionUntil != 0 && System.nanoTime() - musicTransitionUntil >= 0) {
+            musicTransitionUntil = 0;
+            if (playingInfo == null) clearMusicOverlay();
+        }
         danmaku.update();
         subtitles.update();
 
@@ -262,7 +272,11 @@ public class ClientVideoScreen extends VideoScreen {
                     || VideoParams.looksAudioOnlyPath(info.path())
                     || VideoParams.looksAudioOnlyPath(info.rawPath());
             if (playingAudioOnly) {
-                if (musicOverlay == null) musicOverlay = new MusicScreenOverlay();
+                if (musicOverlay == null) {
+                    musicOverlay = new MusicScreenOverlay();
+                } else {
+                    musicTransitionUntil = System.nanoTime() + MUSIC_TRANSITION_WAIT_NANOS;
+                }
                 musicOverlay.open(info);
             } else {
                 clearMusicOverlay();
@@ -423,7 +437,16 @@ public class ClientVideoScreen extends VideoScreen {
         clearServerPlaybackReportState();
     }
 
+    public void preparePlaybackChange() {
+        cancelPendingPlayback(musicOverlay != null);
+        clearServerPlaybackReportState();
+    }
+
     private void cancelPendingPlayback() {
+        cancelPendingPlayback(false);
+    }
+
+    private void cancelPendingPlayback(boolean retainMusicBackdrop) {
         cancelPlaybackFuture();
         playbackToken++;
         toPlay = null;
@@ -431,7 +454,8 @@ public class ClientVideoScreen extends VideoScreen {
         toSeek = -1;
         autoSyncInFlight = false;
         playingInfo = null;
-        clearMusicOverlay();
+        if (retainMusicBackdrop) musicTransitionUntil = System.nanoTime() + MUSIC_TRANSITION_WAIT_NANOS;
+        else clearMusicOverlay();
         danmaku.stop();
         subtitles.stop();
         clearIdlePlayback();
@@ -443,6 +467,7 @@ public class ClientVideoScreen extends VideoScreen {
     }
 
     private void clearMusicOverlay() {
+        musicTransitionUntil = 0;
         if (musicOverlay == null) return;
         musicOverlay.close();
         musicOverlay = null;

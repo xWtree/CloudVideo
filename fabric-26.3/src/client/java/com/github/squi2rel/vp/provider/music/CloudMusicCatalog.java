@@ -147,7 +147,7 @@ public final class CloudMusicCatalog {
         if (uri == null || !isMusicCover(uri)) return uri;
         if (isNetEaseCover(uri) && "param=160y160".equals(uri.getRawQuery())) {
             String address = uri.toString();
-            return URI.create(address.substring(0, address.indexOf('?')) + "?param=640y640");
+            return URI.create(address.substring(0, address.indexOf('?')) + "?param=1280y1280");
         }
         return uri;
     }
@@ -162,7 +162,7 @@ public final class CloudMusicCatalog {
         var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(8)).header("User-Agent", "Mozilla/5.0")
                 .header("Referer", isNetEaseCover(uri) ? "https://music.163.com/" : "https://www.kugou.com/").build();
         var response = HTTP.sendAsync(request, ignored -> HttpResponse.BodySubscribers.limiting(
-                HttpResponse.BodySubscribers.ofByteArray(), 1024 * 1024));
+                HttpResponse.BodySubscribers.ofByteArray(), 3 * 1024 * 1024));
         return new Call<>(response, response.thenApply(reply -> {
             if (reply.statusCode() != 200) throw new IllegalStateException("Music cover HTTP " + reply.statusCode());
             return reply.body();

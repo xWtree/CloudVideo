@@ -32,6 +32,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -51,7 +52,7 @@ import static com.github.squi2rel.vp.VideoPlayerClient.screens;
 public final class ScreenRenderer {
     private static final String SAMPLER = "Sampler0";
     private static final boolean IRIS_LOADED = FabricLoader.getInstance().isModLoaded("iris");
-    private static final Identifier PLACEHOLDER_TEXTURE = Identifier.fromNamespaceAndPath("videoplayer", "placeholder.png");
+    public static final Identifier PLACEHOLDER_TEXTURE = Identifier.fromNamespaceAndPath("videoplayer", "placeholder.png");
     private static final ExternalTextureRegistry EXTERNAL_TEXTURES = new ExternalTextureRegistry();
     private static final RenderPipeline VIDEO_WORLD_PIPELINE = createVideoPipeline("video_world");
     private static final RenderPipeline VIDEO_TRANSLUCENT_PIPELINE = createVideoPipeline("video_translucent");
@@ -60,6 +61,7 @@ public final class ScreenRenderer {
     private static final Map<LayerKey, RenderType> VIDEO_LAYERS = new ConcurrentHashMap<>();
     private static final Quaternionf rotation = new Quaternionf();
     private static volatile FrameRenderSnapshot frameSnapshot = FrameRenderSnapshot.EMPTY;
+    private static volatile FrameRenderSnapshot screenSnapshot = FrameRenderSnapshot.EMPTY;
 
     static {
         if (IRIS_LOADED) {
@@ -85,6 +87,7 @@ public final class ScreenRenderer {
     public static void extract(LevelExtractionContext context) {
         if (CameraRenderer.isRendering()) {
             frameSnapshot = FrameRenderSnapshot.EMPTY;
+            screenSnapshot = FrameRenderSnapshot.EMPTY;
             return;
         }
         Camera cameraObject = context.camera();
@@ -103,23 +106,42 @@ public final class ScreenRenderer {
         }
 
         WorldRenderBatch batch = new WorldRenderBatch();
+        WorldRenderBatch screenLayers = new WorldRenderBatch();
         PoseStack matrices = new PoseStack();
         List<ClientVideoScreen> currentScreens = new ArrayList<>(screens);
         ClientDanmakuRenderer.beginFrame(currentScreens);
         for (ClientVideoScreen screen : currentScreens) {
             try {
-                screen.draw(matrices, batch);
+                screen.draw(matrices, screenLayers);
             } catch (RuntimeException error) {
                 VideoPlayerMain.LOGGER.error("Exception while extracting video screen render state", error);
             }
         }
         SelectionPreviewRenderer.extractWorld(batch, cameraObject);
         frameSnapshot = batch.snapshot();
+        screenSnapshot = screenLayers.snapshot();
     }
 
     public static void submit(LevelRenderContext context) {
         if (CameraRenderer.isRendering()) return;
         frameSnapshot.submit(context.submitNodeCollector());
+    }
+
+    public static boolean occludesNameTag(Vector3f anchor) {
+        return !CameraRenderer.isRendering() && screenSnapshot.occludes(anchor);
+    }
+
+    public static void drawScreensAfterWorld(GameRenderer renderer) {
+        FrameRenderSnapshot frame = screenSnapshot;
+        if (CameraRenderer.isRendering() || frame.isEmpty()) return;
+        var view = RenderSystem.getModelViewStack();
+        view.pushMatrix();
+        try {
+            view.mul(renderer.gameRenderState().levelRenderState.cameraRenderState.viewRotationMatrix);
+            frame.draw(renderer.mainRenderTarget(), renderer.renderBuffers().stagedVertexBuffer());
+        } finally {
+            view.popMatrix();
+        }
     }
 
     public static RenderType getLayer(int textureId) {
@@ -134,13 +156,8 @@ public final class ScreenRenderer {
         return getVideoLayer(texture, LayerKind.MUSIC);
     }
 
-    public static boolean useMusicShaders() {
-        if (!IRIS_LOADED) return true;
-        try {
-            return !IrisCompat.isShaderPackInUse();
-        } catch (LinkageError | RuntimeException ignored) {
-            return false;
-        }
+    public static RenderType getMusicFadeLayer(Identifier texture) {
+        return getVideoLayer(texture, LayerKind.MUSIC_FADE);
     }
 
     public static RenderType getMusicGlyphLayer(Identifier texture) {
@@ -366,6 +383,7 @@ public final class ScreenRenderer {
     private enum LayerKind {
         WORLD(false),
         MUSIC(false),
+        MUSIC_FADE(false),
         MUSIC_GLYPH(false),
         TRANSLUCENT(true),
         BACKING(false);

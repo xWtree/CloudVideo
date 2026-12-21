@@ -30,6 +30,7 @@ public class Config {
     public int danmakuOpacity = 80;
     public int danmakuScalePercent = 100;
     public boolean danmakuBottomGuard = false;
+    public int neteaseAudioKbps = 320;
     public int bilibiliQuality = BiliQuality.DEFAULT_QN;
     public int youtubeQuality = YouTubeQuality.AUTO;
 }

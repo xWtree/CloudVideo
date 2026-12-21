@@ -1,6 +1,9 @@
 package com.github.squi2rel.vp;
 
+import com.github.squi2rel.vp.command.CloudVideoCommand;
+import com.github.squi2rel.vp.command.CloudVideoTabCompleter;
 import com.github.squi2rel.vp.command.VlcCommand;
+import com.github.squi2rel.vp.i18n.PaperLanguage;
 import com.github.squi2rel.vp.command.VlcVersionCommand;
 import com.github.squi2rel.vp.config.ReleaseUpdateConfig;
 import com.github.squi2rel.vp.lib.bstats.CloudVideoMetrics;
@@ -45,6 +48,7 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
     private FoliaScheduler.TaskHandle ytDlpTask;
     private FoliaScheduler.TaskHandle commandRepairTask;
     private PaperNativeRuntime nativeRuntime;
+    private PaperLanguage language;
     private CloudVideoMetrics metrics;
     private ReleaseUpdateChecker updateChecker;
     private final AtomicLong lifecycleEpoch = new AtomicLong();
@@ -123,12 +127,17 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
         saveDefaultConfig();
         reloadConfig();
         ClientVersionTracker.initialize(this);
-        VlcCommand vlcCommand = new VlcCommand();
+        language = new PaperLanguage(this);
+        var tabCompleter = new CloudVideoTabCompleter();
+        PluginCommand mainCommand = Objects.requireNonNull(getCommand("cloudvideo"));
+        mainCommand.setExecutor(new CloudVideoCommand(this, language));
+        mainCommand.setTabCompleter(tabCompleter);
         PluginCommand vlcPluginCommand = Objects.requireNonNull(getCommand("vlc"));
-        vlcPluginCommand.setExecutor(vlcCommand);
-        vlcPluginCommand.setTabCompleter(vlcCommand);
+        vlcPluginCommand.setExecutor(new VlcCommand());
+        vlcPluginCommand.setTabCompleter(tabCompleter);
         PluginCommand versionPluginCommand = Objects.requireNonNull(getCommand("vlcversion"));
         versionPluginCommand.setExecutor(new VlcVersionCommand());
+        versionPluginCommand.setTabCompleter(tabCompleter);
         PaperNativeConfig nativeConfig = PaperNativeConfig.load(this);
         nativeConfig.apply();
         VideoProviders.register();
@@ -186,6 +195,10 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
             commandRepairTask = null;
         }
         DataHolder.stop();
+        if (language != null) {
+            language.close();
+            language = null;
+        }
         if (nativeRuntime != null) {
             nativeRuntime.stop();
             nativeRuntime = null;
