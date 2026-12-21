@@ -6,6 +6,17 @@ exports.include=(file,legacy)=>{
 }
 exports.adapt=(file,a,mc)=>{
  const old=mc==='1.21.11'
+ // 早期版本由世界提交队列绘制屏幕，保留独立快照用于名称牌遮挡。
+ if(file.endsWith('/FrameRenderSnapshot.java'))a=a
+  .replace(/^import .*\.(StagedVertexBuffer|PreparedRenderType);$/gm,'')
+  .replace(/    public void draw\(RenderTarget[^]*?\n    \}\n/,'')
+ if(file.endsWith('/ScreenRenderer.java'))a=a
+  .replace(/    public static void drawScreensAfterWorld\([^]*?\n    \}\n/,'')
+  .replace('frameSnapshot.submit(context.submitNodeCollector());','screenSnapshot.submit(context.submitNodeCollector());\n        frameSnapshot.submit(context.submitNodeCollector());')
+ if(file.endsWith('/SubmitNodeCollectionMixin.java') && mc!=='26.2'){
+  a=a.replace('int light, CameraRenderState','int light, double distance, CameraRenderState')
+  if(old)a=a.replace('state.level.CameraRenderState','state.CameraRenderState')
+ }
  a=a.replaceAll('com.mojang.renderpearl.api.commands.CommandEncoder','com.mojang.blaze3d.systems.CommandEncoder')
  .replaceAll('com.mojang.renderpearl.api.pipeline.PrimitiveTopology','com.mojang.blaze3d.PrimitiveTopology')
  .replaceAll('com.mojang.renderpearl.api.','com.mojang.blaze3d.')
@@ -41,6 +52,10 @@ exports.adapt=(file,a,mc)=>{
  if(file.endsWith('/MpvVideoBackend.java')){
   const mpv=require('fs').readFileSync('fabric-26.3/src/client/java/com/github/squi2rel/vp/video/MpvVideoBackend.java','utf8').replaceAll('\r','')
   const method=mpv.match(/    void setScreenAudioFilter\([^]*?\n    \}/)[0]
+  // 纯音频没有视频帧，音乐界面须使用 MPV 的媒体加载和释放状态。
+  const active=mpv.match(/    @Override\n    public boolean hasActiveMedia\(\) \{[^]*?\n    \}/)[0]
+  if(!a.includes('boolean hasActiveMedia()'))a=a.replace('    @Override\n    public boolean hasVideoFrame()',active+'\n\n    @Override\n    public boolean hasVideoFrame()')
+  if(!a.includes('boolean hasActiveMedia()'))throw Error('MPV 媒体状态适配失败 '+mc)
   a=a.replace(/    @Override\n    public void setVolume/, method+'\n\n    @Override\n    public void setVolume')
  }
  return a

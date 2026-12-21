@@ -16,6 +16,10 @@ final class FoliaTasks {
         Bukkit.getAsyncScheduler().cancelTasks(plugin);
     }
 
+    static org.bukkit.World world(org.bukkit.NamespacedKey key) {
+        return Bukkit.getWorld(key);
+    }
+
     static boolean owns(Entity entity) {
         return Bukkit.isOwnedByCurrentRegion(entity);
     }

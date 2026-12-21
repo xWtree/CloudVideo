@@ -169,7 +169,7 @@ public final class ClientVersionTracker {
             session.timeout = FoliaScheduler.TaskHandle.NONE;
             notify = true;
         }
-        if (notify) broadcast(PaperTexts.text(VpTranslation.of(
+        if (notify) broadcast(PaperTexts.prefixed(VpTranslation.of(
                 "message.videoplayer.join_client_missing",
                 "No CloudVideo client version was detected for %s",
                 session.playerName
@@ -178,14 +178,14 @@ public final class ClientVersionTracker {
 
     private static Component detectedMessage(String playerName, String version, boolean compatible) {
         if (compatible) {
-            return PaperTexts.text(VpTranslation.of(
+            return PaperTexts.prefixed(VpTranslation.of(
                     "message.videoplayer.join_client_detected",
                     "%s joined with CloudVideo client %s",
                     playerName,
                     version
             )).color(NamedTextColor.GREEN);
         }
-        return PaperTexts.text(VpTranslation.of(
+        return PaperTexts.prefixed(VpTranslation.of(
                 "message.videoplayer.join_client_incompatible",
                 "%s joined with incompatible CloudVideo client %s; server version is %s",
                 playerName,

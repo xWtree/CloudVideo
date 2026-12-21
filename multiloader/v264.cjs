@@ -1,5 +1,8 @@
 // 26.4 将鼠标与帧进度收进 GuiGraphicsExtractor，纹理注册改由提供器负责。
 module.exports=function adapt(file,a){
+ // 26.4 的世界渲染方法移除了雾色和一个开关，绘制通道需显式声明颜色与深度附件。
+ if(file.endsWith('/GameRendererMixin.java'))a=a.replace('GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V','GpuBufferSlice;Z)V')
+ if(file.endsWith('/FrameRenderSnapshot.java'))a=a.replace('target.getColorTextureView(),','net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH, target.getColorTextureView(),')
  const api='com.github.squi2rel.vp.platform.'
  if(file.endsWith('/ScreenRenderer.java')){
   // 26.3 的 Iris 接口绑定旧版 RenderPipeline。检测到 Iris 时走作者的普通文字路径。

@@ -1,64 +1,55 @@
-# 2.0.56 补充适配记录
+# CloudVideo 2.0.62 多加载器兼容性
 
-基线为 xWtree/CloudVideo 的 ecc5793。保留作者已有的 Fabric 1.21.11、26.2、26.3，NeoForge 1.21.1 和所有原有服务端模块。补充构建单独生成多加载器客户端和 Bukkit 兼容插件，原模块源码保持不变。
+适配基线为 [xWtree/CloudVideo v2.0.62](https://github.com/xWtree/CloudVideo/releases/tag/v2.0.62) 的 `be3ec91ac6f9227b4fca4ab86d4f382de82c70bb`。发行页保留两个原件，并提供 25 个补充包及 [SHA256SUMS.txt](https://github.com/xWtree/CloudVideo/releases/download/v2.0.62/SHA256SUMS.txt)。补充包源码位于主分支，原发行标签保持不变。[安装选包表](../README.md#选择下载包) · [本次审查](review-2.0.62.md)
 
+## 包和加载器
 
-## 26.3 音乐屏幕移植测试
+| 类别 | 游戏版本 | 文件数 | 备注 |
+| --- | --- | ---: | --- |
+| 作者原件 | 26.3 | 2 | Fabric 客户端、Paper / Folia 插件各一份，未重编 |
+| Fabric 补充 | 1.21.11、26.1、26.1.1、26.1.2、26.2、26.4、26.4.1 | 7 | Loader 最低声明 0.17.3，推荐 0.20.1 配套 Fabric API |
+| Forge / NeoForge 补充 | 上述七版及 26.3 | 16 | 两种加载器各八份，按游戏版本单独打包 |
+| Bukkit / Paper / Folia 补充 | 上述八版 | 2 | 通用版覆盖至 26.4，26.4.1 使用专用包。一次只安装一个 |
 
-本次音乐屏幕更新基于 CloudVideo 2.0.56，覆盖 Minecraft 1.21.11、26.1、26.1.1、26.1.2 和 26.2 的 Fabric、Forge 与 NeoForge。每个游戏版本各有三个包。原有 Fabric 和服务端模块仍使用原有构建方式。
+补充客户端沿用作者 26.3 的音乐界面、字体、唱片贴图、着色器和队列编辑协议。1.21.11 至 26.2 通过世界提交队列绘制屏幕和预览，按各版本调整名称牌遮挡和字形上传。26.4 系列调整世界绘制和颜色深度布局。旧版渲染时序、Iris 光影及最终像素一致性仍需验证。README 中的 2.0.56 光影和 2.0.44 带宽数据是历史记录。
 
-- 使用 26.3 的界面和音乐屏幕代码，包含封面取色、唱片动画、标题、歌手、滚动歌词、进度和时长。旧版使用各自的窗口、相机及播放后端。着色器使用游戏内置的动态变换参数布局，1.21.11 和 26.1 系列适配旧字形图集及上传签名。
-- 在 Fabric 1.21.11、26.1、26.1.1、26.1.2、26.2 的隔离客户端中加载匹配的 Fabric API，使用独立测试模组向音乐屏幕提供本地中文标题、歌手和带时间戳的歌词。在 1000 ms 和 3100 ms 分别选中第 1 行和第 2 行，两次均生成 4 组绘制指令。打开设置界面后复查日志，未再发现动态变换参数布局导致的链接错误。日志位于 `work/music-check/<游戏版本>/run.log`。
-- 离线实例无法连接账号、Realms 和外部播放依赖服务。26.1 系列测试实例缺少原版资源索引 30，启动时报告游戏图标加载错误。测试确认模组字体、唱片贴图和着色器可以读取，未验证真实曲目播放、最终画面与 26.3 逐帧一致、Iris 光影或多人同步。检测到 Iris 时使用普通文字路径。Forge、NeoForge 仅完成构建和静态检查。NeoForge 编译仍有 Dist 枚举元数据警告。
+## 之前反馈的回归结果
 
-本地构建使用 JDK 25 和现有依赖缓存。设置 `CLOUDVIDEO_OUTPUT` 可以将产物与原发行包隔离。以下命令构建整套补充包，并校验全部组合。
+| 问题 | 自动化复测 | 结论 |
+| --- | --- | --- |
+| 26.1.2 只能在 Loader 0.18 及以下运行 | 0.17.3、0.18.4、0.19.4、0.20.1 分别不装 Fabric API 进游戏，检查指令、协议、配置、编辑器、设置、两轮资源重载、退出。另测 0.20.1 加 API 0.155.5 | 各轮 63 项通过。0.20.1 加 API 已进 Paper 和 Folia 26.1.2。未复现旧崩溃，未覆盖所有第三方整合包 |
+| 纯音乐播放时只显示占位图 | 实例化屏幕和音乐覆盖层，用 MPV 加载本地 WAV，检查播放、暂停、停止和清理。七个补充 Fabric 客户端均测试 0.20.1 加 API。26.1.2 另测 0.18.4、0.19.4 加 API 和上述四个 Loader 无 API | 13 组通过。无视频帧时仍识别有效媒体，绘制指令由 2 组增至 7 组，暂停时保留，停止后恢复。测试以静音输出运行，没有核对真实扬声器、最终屏幕像素或在线歌曲 |
+| 文件大小及版本混用 | 对照清单的 JAR 文件名、包内版本、入口、资源和原件哈希 | 成品均为 2.0.62。服务端不内嵌客户端美术资源和第三方库，下载后可按文件名核对 SHA-256 |
+| 升级后重复下载 MPV | 运行 NativePackageManagerInstallTest 的旧版本安装记录复用和文件完整性用例 | 用例通过，未执行联网升级全流程 |
+
+Fabric 补充包用兼容的 Mixin 注解签名编译两个字形注入点，避免旧版 MixinExtras 解析 Redirect 时失败。无资源加载模块才自行注册资源，避免字体和贴图重复。音乐界面使用 MPV 的媒体状态，纯音频无需等待视频帧。原版 Fabric 26.3 仍遵循作者的依赖要求。
+
+## 26.4 和 26.4.1 的资源重载风险
+
+Windows、JDK 25、NVIDIA 616.92 环境中出现过退出码 `0xC0000005`（3221225477）。异常发生在初始资源加载或再次加载期间。以下是本机重复测试，尚无法确定底层原因。
+
+- `standard` 至 `standard3` 使用 Vulkan、4 GB 堆、Loader 0.20.1 和对应 API，两个版本各连续通过三轮，每轮两次重载。API 分别为 0.169.4 和 0.170.0。
+- `deep` 和 `standalone` 限制 4 个处理器、分层编译级别 1 和 2200 MB 堆时两版均出现异常。4 GB 堆下，Vulkan 使用 0.17.3 无 API 或 OpenGL 使用 0.20.1 加 API 也发生过退出。
+- `glNoMod` 和 `glNoMod2` 移除 CloudVideo，仅保留 API 和重载探针。OpenGL 下两个版本各出现一次相同退出码和一次正常结束。该异常在没有 CloudVideo 时也可出现，仍不能排除模组影响。
+- `singleGL` 和 `singleGLsolo` 在 OpenGL 下加 `-Dmax.bg.threads=1`，两个版本的 0.20.1 加 API、0.17.3 无 API 均通过。Vulkan 限制后台线程并加 `-XX:ActiveProcessorCount=2` 的两种组合也通过。可将限线程参数用于临时排查，未在模组中强制更改游戏设置。
+
+## 自动化覆盖
+
+- 25 个补充包通过 1,303 项静态检查，两种服务端包另测清理任务交错顺序。24 个客户端逐包运行相同的 231 项 Java 测试，共 5,544 项通过。三份插件各 213 项通过、5 项因缺少 B 站、B23、抖音的外部样本中止，共 639 项通过、15 项中止、0 项失败。服务端 MPV 使用本地音视频样本。测试次数包含不同 JAR 重复运行的同一用例。
+- Paper 1.21.11-132、26.1.2-74、26.4.1-74，Folia 1.21.11-14、26.1.2-8、26.3-31 在本机离线环境中验证插件启用、调度模式、帮助和版本指令、修改并恢复语言文件、保存和正常关闭。26.4.1 使用专用包，其余用通用包。除 Folia 26.3 外，其余五组同时验证 Fabric 0.20.1 登录握手和断开。
+- 旧端协商时日志中的 `remote_version=2.0.21` 是 [VideoProtocol](../src/main/java/com/github/squi2rel/vp/network/VideoProtocol.java) 的能力标记，安装版本以模组和插件元数据为准。
+- Forge 和 NeoForge 完成编译、静态检查及对 JAR 执行 Java 测试，未在实际加载器启动。NeoForge 仍有 Dist 枚举元数据编译警告。Bukkit 普通分支以 Spigot API 编译，未在独立核心运行。未取得 Folia 26.4.1 实服核心。两份作者原包只核对完整性并运行 Java 测试。没有验证 VLC、第三方光影、跨区多人播放或公网媒体服务。
+
+## 构建与复核
+
+Windows 环境使用 Node.js 24、PowerShell、JDK 25，1.21.11 和通用服务端目标为 Java 21。构建前准备本地 `work/env.json` 中的 common、versions 和 mappings 路径。需要本机游戏及编译缓存，迁移后需重新配置。另需 `work/` 下的 core.jar、dec.jar、bs.jar、fml.jar、forge2641.jar、neo13.jar、iris.jar、paper2641.jar、adventure5.jar 以及 `work/lib/sponge-mixin-0.17.0+mixin.0.8.7.jar`，最后一项由构建脚本校验 SHA-256。构建工具、游戏本体和运行库不会放入插件。
 
 ```powershell
-$env:CLOUDVIDEO_OUTPUT = 'build/music-review'
+$env:CLOUDVIDEO_OUTPUT = 'build/rebuild'
 node multiloader/build.cjs
 ./multiloader/verify.ps1
 ```
 
-整套构建通过 1,047 项静态检查。15 个更新包的两套字体和两张唱片贴图均与 26.3 源文件逐一核对 SHA-256。发行版校验清单包含 23 个补充客户端、2 个补充插件和 2 个 26.3 原版文件。构建时使用的测试模组和样例歌词不随 JAR 分发。下文的原版构建、包数量和验证记录均指先前发布的版本。
+在新目录复建可避免覆盖实测包，脚本仅生成 25 个补充文件。若需 27 个文件的清单，在校验前将两份作者原件复制到输出目录。构建时间戳会影响重建 JAR 的哈希。仅构建补充 Fabric 客户端时使用 `node multiloader/build.cjs --fabric-only` 和 `./multiloader/verify.ps1 -FabricOnly`。
 
-## 同步前检查
-
-|分类|入口及路径|上下文和所有者|跨界数据及释放|规则|
-|---|---|---|---|---|
-|must_fix|新组合构建 → sources.cjs → ScreenRenderer、MusicGlyphPipeline → 渲染提交|构建进程及游戏渲染线程|源文件副本与帧快照，按帧替换，退出释放|适配新管线，仅处理新增组合|
-|must_fix|Bukkit 包 → onEnable → FoliaScheduler → FoliaTasks → shutdown|启动及对应全局、区域、实体、异步任务|复用旧适配的句柄与退出清理，保留最少一刻延迟|1、3、7、8|
-|defer|命令和插件消息 → ServerPacketHandler → VideoPermissions → 权限检查|玩家实体 → 实体所有者|本次沿用作者最新权限判断及生命周期，无新增共享表|2、6、8|
-|defer|展示清理 → 区域检查 → 实体任务 → 移除|全局、区域、实体交接|键与 UUID，停用取消任务，复用已有 Bukkit 适配|6、7、8|
-|uncertain|加载器补丁、不同 Folia 核心及 Residence → 运行时回调|实际核心与第三方实现|需对应实服确认|4、5、6、8|
-
-## 初次发布时的验证结果
-
-本次基线为 [xWtree/CloudVideo 的 ecc5793](https://github.com/xWtree/CloudVideo/commit/ecc5793bb224912fd30c33e2b4c2527137d8082a)。CloudXmc 仓库本次读取到的主分支为 c05f070（2.0.44）。所有补充包的版本均取自作者的 `gradle.properties`。具体选包见 [README](../README.md#下载与安装)。
-
-| 环境 | 已确认的结果 | 证据与限制 |
-|---|---|---|
-| Minecraft 26.4.1、Fabric Loader 0.20.1、Paper 26.4.1 build 74、Java 25 | 本机回环连接成功，玩家 VideoTest 进服，首次握手 180 ms，控制台执行 vlcversion 得到响应 | `work/live/26.4.1-join/run.log`、`work/live/paper2641/run.log`。首次缺少游戏资源，补齐并校验后复测通过 |
-| Paper 1.21.11 build 132、Java 21 | 通用包加载、启用、控制台命令及停服 | `work/live/paper/run.log` |
-| 服务端 Java 21 单元测试 | 218 项中 212 通过、0 失败、5 中止、1 跳过 | `work/tests21.log`。最初用 Java 25 运行时旧版 Byte Buddy 不支持该字节码，改用通用包对应的 Java 21 复测 |
-| 全部 21 个客户端补充包和 2 个插件包 | 715 项静态检查通过 | `work/verified.log`。检查加载器元数据、游戏版本、部分 Mixin 目标、字节码和插件包内容，无法覆盖全部运行时注入 |
-| Bukkit | 普通分支以 Spigot API 编译，Paper 与 Folia 专有类单独编译 | `work/spigot.log`。未在独立 Bukkit 核心运行 |
-| Forge 和 NeoForge | 两类入口和客户端代码已编译 | 26.4.1 Forge 使用 68.0.1，NeoForge 使用 FML 13.0.2，编译器提示缺少 Dist 枚举元数据。尚未用这两个加载器启动 |
-| Folia 26.4.1 | 专用包以 Paper 26.4.1 API 编译，保留 Folia 调度路径 | 本次 Folia 官方构建查询返回 HTTP 404，API 版本列表未找到目标版本。核心行为为 uncertain，需在目标核心复核 |
-
-两个端的启动日志均为 **2.0.56**。[VideoProtocol](../src/main/java/com/github/squi2rel/vp/network/VideoProtocol.java) 会向旧端声明支持观影区显示名的 2.0.21 协议能力，因此连接日志的 `remote_version` 和 `/vlcversion` 可以显示 `2.0.21`。安装版本以加载器及插件启动日志为准。
-
-测试实例采用离线模式并限制外网，本次没有验证账号服务、MPV / VLC 原生播放依赖下载、视频播放、歌词画面或多人同步。26.4 和 26.4.1 适配了文字管线和 NativeImage 字形上传。检测到 Iris 时使用普通文字路径，未沿用 26.3 的 Iris 管线注册接口。原版 Fabric 26.3 的光影实测结论仅适用于原版。
-
-## Folia 三轮复核
-
-以下为 Folia 26.3 基准及 26.4.1 目标的静态检查，实服线程行为仍需对应核心验证。
-
-1. **功能范围** 补充插件通过 `multiloader/server-sources.cjs` 选取兼容类，复用作者的权限实现、配置和插件描述。保留 CloudVideo 主类、命令、权限、频道和配置键。插件只包含自身类，公共库由核心按 Maven 坐标加载。
-2. **调度和并发** 启用时由 FoliaScheduler 一次检测并缓存结果，FoliaTasks 直接调用官方 API。普通 Bukkit 调度仅在封装的非 Folia 分支使用。区域和实体任务的延迟至少 1 tick。展示清理按世界键、坐标、UUID 转交区域，检查实体归属后处理。DataHolder 的复合状态使用 LOCK，展示清理任务集合使用并发集合。未发现同步传送、高频物品 getOwner() 或对 PlayerRespawnEvent、PlayerTeleportEvent、PlayerChangedWorldEvent、WorldLoadEvent、WorldUnloadEvent 的监听。
-3. **生命周期** 检查玩家退出、任务取消、世界保存队列和停用路径。停用时关闭更新检查、统计、提供器和原生运行时，清理跟踪与权限刷新，注销监听及插件消息频道，关闭执行器和调度封装。跨区域并发、重复重载及 Residence 第三方线程约定尚未在 Folia 26.4.1 验证。`folia-supported: true` 仅表示允许加载。
-
-## 构建与复核
-
-在仓库根目录执行 [README 中的构建命令](../README.md#多加载器补充包)。`work/env.json` 的 common 存放公共依赖路径，versions 为各游戏 JAR 和编译库。26.4.1 使用 Mojang 版本清单核对过的游戏 JAR。部分依赖指向上层工作区和本机缓存，迁移机器时需重新配置。保留这些缓存才能离线复现。
-
-`work/` 中另需 ZXing、Brotli、bStats、Forge、NeoForge FML 和 Iris 编译库，对应 core.jar、dec.jar、bs.jar、fml.jar、forge2641.jar、neo13.jar、iris.jar。26.4.1 专用插件另外使用 paper2641.jar 和 adventure5.jar（5.2.0）。服务端测试使用本机的 `node work/server.cjs paper`、`node work/server.cjs spigot`、`node work/server.cjs test`，测试运行时需将 Java 21 放在 PATH 首位。构建目录和测试日志均保留在本地。
+校验脚本在输出目录生成 SHA256SUMS.txt。官方发行页的清单覆盖全部 27 个文件。各平台的单元测试及实机检查范围见[审查报告](review-2.0.62.md)。

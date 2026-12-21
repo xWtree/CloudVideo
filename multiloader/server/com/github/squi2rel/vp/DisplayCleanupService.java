@@ -11,11 +11,7 @@ import org.bukkit.plugin.Plugin;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 
 public final class DisplayCleanupService {
@@ -183,8 +179,7 @@ public final class DisplayCleanupService {
 
     private static final class BukkitCleanupExecutor implements CleanupExecutor {
         private final Plugin plugin;
-        private final Set<FoliaScheduler.TaskHandle> tasks = ConcurrentHashMap.newKeySet();
-        private final AtomicBoolean closed = new AtomicBoolean();
+        private final CleanupTasks tasks = new CleanupTasks();
 
         private BukkitCleanupExecutor(Plugin plugin) {
             this.plugin = Objects.requireNonNull(plugin, "plugin");
@@ -192,35 +187,30 @@ public final class DisplayCleanupService {
 
         @Override
         public void dispatch(DisplayRecord record) {
-            if (closed.get() || !plugin.isEnabled()) return;
-            AtomicReference<FoliaScheduler.TaskHandle> reference = new AtomicReference<>(FoliaScheduler.TaskHandle.NONE);
-            FoliaScheduler.TaskHandle task = FoliaScheduler.runGlobal(plugin, () -> {
-                tasks.remove(reference.get());
-                scheduleRegion(record);
-            });
-            reference.set(task);
-            tasks.add(task);
+            if (tasks.closed() || !plugin.isEnabled()) return;
+            CleanupTasks.Ticket ticket = tasks.new Ticket();
+            ticket.register(FoliaScheduler.runGlobal(plugin, () -> {
+                if (ticket.finish()) scheduleRegion(record);
+            }));
         }
 
         private void scheduleRegion(DisplayRecord record) {
-            if (closed.get() || !plugin.isEnabled()) return;
+            if (tasks.closed() || !plugin.isEnabled()) return;
             NamespacedKey worldKey = NamespacedKey.fromString(record.worldKey());
             NamespacedKey markerKey = NamespacedKey.fromString(record.markerKey());
-            World world = worldKey == null ? null : Bukkit.getWorlds().stream()
+            World world = worldKey == null ? null : FoliaScheduler.isFolia()
+                    ? FoliaTasks.world(worldKey) : Bukkit.getWorlds().stream()
                     .filter(candidate -> worldKey.equals(candidate.getKey())).findFirst().orElse(null);
             if (world == null || markerKey == null) return;
             Location location = new Location(world, record.x(), record.y(), record.z());
-            AtomicReference<FoliaScheduler.TaskHandle> reference = new AtomicReference<>(FoliaScheduler.TaskHandle.NONE);
-            FoliaScheduler.TaskHandle task = FoliaScheduler.runAtRegionDelayed(plugin, location, () -> {
-                tasks.remove(reference.get());
-                cleanupAtRegion(record, location, markerKey);
-            }, 1L);
-            reference.set(task);
-            if (task != FoliaScheduler.TaskHandle.NONE) tasks.add(task);
+            CleanupTasks.Ticket ticket = tasks.new Ticket();
+            ticket.register(FoliaScheduler.runAtRegionDelayed(plugin, location, () -> {
+                if (ticket.finish()) cleanupAtRegion(record, location, markerKey);
+            }, 1L));
         }
 
         private void cleanupAtRegion(DisplayRecord record, Location location, NamespacedKey markerKey) {
-            if (closed.get() || !location.getWorld().isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) return;
+            if (tasks.closed() || !location.getWorld().isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) return;
             Entity entity = Bukkit.getEntity(record.entityId());
             if (entity == null) return;
             if (!FoliaScheduler.owns(entity)) {
@@ -231,32 +221,28 @@ public final class DisplayCleanupService {
         }
 
         private void scheduleEntity(DisplayRecord record, Entity entity, NamespacedKey markerKey) {
-            if (closed.get() || !plugin.isEnabled()) return;
-            AtomicReference<FoliaScheduler.TaskHandle> reference = new AtomicReference<>(FoliaScheduler.TaskHandle.NONE);
-            FoliaScheduler.TaskHandle task = FoliaScheduler.runAtEntityDelayed(
+            if (tasks.closed() || !plugin.isEnabled()) return;
+            CleanupTasks.Ticket ticket = tasks.new Ticket();
+            ticket.register(FoliaScheduler.runAtEntityDelayed(
                     plugin,
                     entity,
                     () -> {
-                        tasks.remove(reference.get());
-                        removeMarked(entity, record.entityId(), markerKey);
+                        if (ticket.finish()) removeMarked(entity, record.entityId(), markerKey);
                     },
-                    () -> tasks.remove(reference.get()),
+                    ticket::finish,
                     1L
-            );
-            reference.set(task);
-            if (task != FoliaScheduler.TaskHandle.NONE) tasks.add(task);
+            ));
         }
 
         private void removeMarked(Entity entity, UUID entityId, NamespacedKey markerKey) {
+            if (tasks.closed() || !plugin.isEnabled() || !FoliaScheduler.owns(entity)) return;
             if (!entity.getUniqueId().equals(entityId)) return;
             if (entity.getPersistentDataContainer().has(markerKey, PersistentDataType.BYTE)) entity.remove();
         }
 
         @Override
         public void close() {
-            if (!closed.compareAndSet(false, true)) return;
-            for (FoliaScheduler.TaskHandle task : List.copyOf(tasks)) task.cancel();
-            tasks.clear();
+            tasks.close();
         }
     }
 }

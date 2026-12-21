@@ -1083,7 +1083,7 @@ public final class DataHolder {
     public static void message(Player player, VpTranslation message) {
         if (player == null || message == null || message.isEmpty()) return;
         runForPlayer(player, () -> {
-            if (player.isOnline()) PaperTexts.send(player, PaperTexts.text(message));
+            if (player.isOnline()) PaperTexts.send(player, PaperTexts.prefixed(message));
         });
     }
 
@@ -1107,7 +1107,7 @@ public final class DataHolder {
     public static void message(UUID uuid, VpTranslation message) {
         if (uuid == null || message == null || message.isEmpty() || !isOnlineTracked(uuid)) return;
         runForPlayer(uuid, player -> {
-            if (player.isOnline()) PaperTexts.send(player, PaperTexts.text(message));
+            if (player.isOnline()) PaperTexts.send(player, PaperTexts.prefixed(message));
         });
     }
 
