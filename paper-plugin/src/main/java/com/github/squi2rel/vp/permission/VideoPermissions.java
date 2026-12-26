@@ -82,6 +82,11 @@ public final class VideoPermissions {
         return new BukkitPermissionPlayer(player);
     }
 
+    /** 只在玩家所属线程的本次权限检查中访问，避免按 UUID 重复查询玩家。 */
+    public static Player bukkitPlayer(VideoPermissionPlayer player) {
+        return player instanceof BukkitPermissionPlayer wrapped ? wrapped.player() : null;
+    }
+
     private record BukkitPermissionPlayer(Player player) implements VideoPermissionPlayer {
         @Override
         public java.util.UUID uuid() {

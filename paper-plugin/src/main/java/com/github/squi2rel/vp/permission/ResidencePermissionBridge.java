@@ -451,7 +451,8 @@ public final class ResidencePermissionBridge {
         unregister(listener);
     }
 
-    private static void schedulePermissionCacheRefresh() {
+    // 两个领地插件共用已合并的玩家权限刷新任务。
+    static void schedulePermissionCacheRefresh() {
         long expectedEpoch;
         synchronized (LOCK) {
             if (owner == null) return;

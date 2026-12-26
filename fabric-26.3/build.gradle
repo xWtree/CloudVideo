@@ -108,6 +108,8 @@ def clientUnitTestOutput = layout.buildDirectory.dir('classes/java/clientUnitTes
 
 tasks.register('compileClientUnitTest', JavaCompile) {
 	source file('src/main/java/com/github/squi2rel/vp/creation/TextInputFilter.java')
+	source file('src/client/java/com/github/squi2rel/vp/creation/CloudVideoScroll.java')
+	source file('src/client/java/com/github/squi2rel/vp/creation/CloudVideoPageWindow.java')
 	source file('src/main/java/com/github/squi2rel/vp/render/FrameRenderGeometry.java')
 	source file('src/main/java/com/github/squi2rel/vp/render/CameraRenderGuard.java')
 	source fileTree('src/test/java') { include '**/*.java' }

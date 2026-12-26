@@ -193,6 +193,10 @@ public class PlaybackController {
             failRequest(request, PlaybackFailureReason.RESOLUTION);
             return;
         }
+        startListener(request, resolved, generation);
+    }
+
+    private void startListener(PlaybackRequest request, VideoInfo resolved, long generation) {
         IVideoListener resolvedListener;
         try {
             resolvedListener = listenerFactory.apply(resolved);
@@ -228,9 +232,14 @@ public class PlaybackController {
             resolved.listener.timeout(() -> serverExecutor.execute(
                     () -> playbackFailed(request, resolved, generation, PlaybackFailureReason.PLAYBACK_TIMEOUT)
             ));
-            resolved.listener.stopped(() -> delayedExecutor.execute(
-                    () -> playbackStopped(request, resolved, generation), 2
-            ));
+            resolved.listener.stopped(() -> serverExecutor.execute(() -> {
+                if (!lifecycleCurrent() || generation != playbackGeneration || listener != resolved.listener) return;
+                if (canRepeat(request)) {
+                    playbackStopped(request, resolved, generation);
+                } else {
+                    delayedExecutor.execute(() -> playbackStopped(request, resolved, generation), 2);
+                }
+            }));
             resolved.listener.listen();
         } catch (Throwable error) {
             LOGGER.warn("Failed to start playback listener for screen {}", screen.name, error);
@@ -278,10 +287,20 @@ public class PlaybackController {
         pendingFailure = new PendingFailure(request, resolved.listener, generation, reason);
     }
 
+    private boolean canRepeat(PlaybackRequest request) {
+        if (request.idle || pendingFailure != null || currentInfo == null || !currentInfo.seekable()
+                || !matchesQueuedRequest(request)) return false;
+        PlaybackMode mode = PlaybackMode.read(screen.metadata);
+        return mode == PlaybackMode.REPEAT_ONE || mode == PlaybackMode.REPEAT_ALL && queue.size() == 1;
+    }
+
     private void playbackStopped(PlaybackRequest request, ResolvedPlayback resolved, long generation) {
         if (!lifecycleCurrent()) return;
         if (generation != playbackGeneration || listener != resolved.listener) return;
         boolean repeatable = currentInfo != null && currentInfo.seekable();
+        // 客户端解析的 B 站视频可能只有原始链接和时长。沿用本轮已校验的信息，避免每轮重新查询。
+        VideoInfo replay = canRepeat(request) && currentInfo.durationMs() > 0 && !expired(currentInfo)
+                && request.settings.equals(playbackSettings()) && screen.area.hasPlayer() ? currentInfo : null;
         PendingFailure failure = pendingFailure;
         boolean failed = failure != null && failure.generation == generation && failure.listener == resolved.listener;
         pendingFailure = null;
@@ -292,6 +311,15 @@ public class PlaybackController {
         clearClientPlaybackReporter();
         if (failed) {
             failRequest(request, failure.reason);
+            return;
+        }
+        if (replay != null) {
+            screen.clearPlaybackResumeProgress();
+            queue.clearVotes();
+            retryVersion++;
+            nextRetryAtMs = 0L;
+            // 新一轮使用新的监听器和代数。客户端继续使用原解码器，旧轮次的回调会被忽略。
+            startListener(request, replay, ++playbackGeneration);
             return;
         }
         if (!request.idle && matchesQueuedRequest(request)) {

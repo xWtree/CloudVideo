@@ -84,11 +84,10 @@ final class VideoPlayerRenderer {
     }
 
     static void drawMusicTexture(Identifier texture, PoseStack matrices, WorldRenderBatch consumers,
-                                 ClientVideoScreen target, int tint) {
-        drawTexture(texture, ScreenTextureRegion.RECORD_WIDTH, ScreenTextureRegion.RECORD_HEIGHT,
-                ScreenTextureRegion.FULL, matrices, consumers, target,
-                (tint >>> 24) == 255 ? ScreenRenderer.getLayer(texture) : ScreenRenderer.getMusicFadeLayer(texture), tint, false,
-                (tint >>> 24) == 255 && !texture.equals(MusicScreenOverlay.RECORD));
+                                 ClientVideoScreen target, MusicLayout layout, int tint) {
+        boolean fade = (tint >>> 24) != 255;
+        drawTexture(texture, layout.textureWidth(), layout.textureHeight(), ScreenTextureRegion.FULL,
+                matrices, consumers, target, ScreenRenderer.getMusicGradientLayer(texture, fade), tint, false, !fade);
     }
 
     private static void drawTexture(Identifier texture, int textureWidth, int textureHeight, ScreenTextureRegion region,

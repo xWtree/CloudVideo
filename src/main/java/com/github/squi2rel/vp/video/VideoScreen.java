@@ -6,7 +6,6 @@ import com.github.squi2rel.vp.network.ClientPlaybackResolution;
 import com.github.squi2rel.vp.network.IdlePlayMutation;
 import com.github.squi2rel.vp.network.VideoPackets;
 import com.github.squi2rel.vp.provider.VideoInfo;
-import com.github.squi2rel.vp.provider.VideoProviders;
 import io.netty.buffer.ByteBuf;
 import org.joml.Vector3f;
 
@@ -490,6 +489,7 @@ public class VideoScreen {
         serverActive = true;
         queue = new PlaybackQueue(this);
         queue.restore(playlist);
+        if (playlist != null && queue.size() != playlist.size()) playlist = new ArrayList<>(queue.snapshot());
         infos = queue.rawInfos();
         pendingResumeProgress = playbackResumeProgress;
         broadcaster = new ScreenBroadcaster(this);
@@ -507,13 +507,7 @@ public class VideoScreen {
 
     public void addResolvedInfos(List<VideoInfo> resolved) {
         if (!serverActive || resolved == null || resolved.isEmpty()) return;
-        ArrayList<VideoInfo> accepted = new ArrayList<>();
-        for (VideoInfo info : resolved) {
-            if (info == null || queue.size() + accepted.size() >= PlaybackQueue.MAX_ITEMS) continue;
-            LOGGER.info("added info: {} {} {}", info.playerName(), info.name(), VideoProviders.redactedSource(info.path()));
-            accepted.add(info);
-        }
-        if (queue.addAll(accepted) == 0) return;
+        if (queue.addAll(resolved) == 0) return;
         playNext();
         syncInfo();
     }
@@ -658,6 +652,20 @@ public class VideoScreen {
     void clearPlaybackResumeProgress() {
         playbackResumeProgress = -1L;
         pendingResumeProgress = -1L;
+    }
+
+    boolean hasQueuedMedia(String key) {
+        return queue != null && queue.hasMedia(key);
+    }
+
+    public boolean containsPlayRequest(String url) {
+        String key = QueueMedia.key(url);
+        return hasQueuedMedia(key) || admissions != null && admissions.contains(key);
+    }
+
+    public OrderedPlayAdmissions.Reservation reservePlayAdmission(String url,
+            java.util.function.Consumer<OrderedPlayAdmissions.Result> callback) {
+        return admissions == null ? null : admissions.reserve(url, callback);
     }
 
     public int pendingPlayAdmissions() {

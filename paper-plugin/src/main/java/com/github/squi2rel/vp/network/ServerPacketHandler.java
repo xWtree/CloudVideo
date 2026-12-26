@@ -180,7 +180,11 @@ public class ServerPacketHandler {
                     reply.error(VpTranslation.of("error.videoplayer.play_url_invalid_length", "Video URL is invalid"));
                     return;
                 }
-                OrderedPlayAdmissions.Reservation reservation = screen.reservePlayAdmission(result -> {
+                if (screen.containsPlayRequest(url)) {
+                    reply.error(OrderedPlayAdmissions.DUPLICATE);
+                    return;
+                }
+                OrderedPlayAdmissions.Reservation reservation = screen.reservePlayAdmission(url, result -> {
                     if (result.success()) {
                         reply.ok();
                     } else {
@@ -190,7 +194,7 @@ public class ServerPacketHandler {
                                  ? nativeBackendUnavailableMessage(PaperNativeRuntime.currentError())
                                  : VpTranslation.of("error.videoplayer.native_backend_initializing", "CloudVideo server playback backend is still initializing; try again later"));
                         } else {
-                            reply.error(VpTranslation.of("message.videoplayer.source_unresolved", "Unable to resolve video source"));
+                            reply.error(VpTranslations.from(result.error(), "message.videoplayer.source_unresolved", "Unable to resolve video source"));
                         }
                     }
                 });

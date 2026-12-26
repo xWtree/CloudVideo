@@ -5,6 +5,7 @@ import com.github.squi2rel.vp.i18n.VpTexts;
 import com.github.squi2rel.vp.provider.VideoInfo;
 import com.github.squi2rel.vp.video.ClientVideoScreen;
 import com.github.squi2rel.vp.video.VideoParams;
+import com.github.squi2rel.vp.video.PlaybackQueue;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -122,11 +123,18 @@ final class CloudVideoQueueView {
                     else if (mouseX >= titleX) hoveredLabel = clippedLabel(font, title, titleWidth);
                 }
                 int centerY = y + ROW_HEIGHT / 2;
-                if (index == 1) rounded(graphics, x + PAD - 2, centerY - 12, 28, 24, FOCUS);
+                boolean played = PlaybackQueue.wasPlayed(screen.visibleQueueRevision, index);
+                if (index == 1 && !played) rounded(graphics, x + PAD - 2, centerY - 12, 28, 24, FOCUS);
                 var number = text(Component.literal(Integer.toString(index)));
-                graphics.text(font, number, x + PAD + 12 - font.width(number) / 2, centerY, index == 1 ? ACCENT : MUTED, false);
-                label(graphics, font, title, titleX, centerY, titleWidth, TEXT);
-                label(graphics, font, requester, requesterX, centerY, REQUESTER_WIDTH - 8, MUTED);
+                graphics.text(font, number, x + PAD + 12 - font.width(number) / 2, centerY, played ? DISABLED : index == 1 ? ACCENT : MUTED, false);
+                int captionWidth = titleWidth;
+                if (played) {
+                    Component status = text(VpTexts.tr("cloudvideo.already_played", "Played"));
+                    captionWidth -= font.width(status) + 18;
+                    graphics.text(font, status, titleX + captionWidth + 14, centerY, DISABLED, false);
+                }
+                label(graphics, font, title, titleX, centerY, captionWidth, played ? DISABLED : TEXT);
+                label(graphics, font, requester, requesterX, centerY, REQUESTER_WIDTH - 8, played ? DISABLED : MUTED);
                 int pinX = x + width - PAD - 2 * ACTION_WIDTH - ACTION_GAP;
                 int deleteX = pinX + ACTION_WIDTH + ACTION_GAP;
                 boolean mouseRow = mouseY >= y + 7 && mouseY < y + 34;

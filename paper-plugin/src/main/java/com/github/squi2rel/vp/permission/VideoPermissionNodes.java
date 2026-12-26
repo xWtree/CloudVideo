@@ -4,7 +4,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 
-final class VideoPermissionNodes {
+public final class VideoPermissionNodes {
     private VideoPermissionNodes() {
     }
 
@@ -36,6 +36,10 @@ final class VideoPermissionNodes {
     }
 
     static String residenceFlag(VideoPermissionAction action) {
+        return displayName(action);
+    }
+
+    public static String displayName(VideoPermissionAction action) {
         return "云视频" + switch (action) {
             case PLAY -> "点播";
             case SEEK -> "调整进度";

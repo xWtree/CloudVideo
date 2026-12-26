@@ -101,6 +101,7 @@ public class VideoPlayerClient implements ClientModInitializer {
     public static final ArrayList<ClientVideoScreen> screens = new ArrayList<>();
     private static final TouchHandler touchHandler = new TouchHandler();
     private static ClientVideoScreen currentLooking, currentScreen;
+    private static Intersection.Result currentHit;
 
     public static ClientVideoScreen currentPlaybackScreen() {
         return currentScreen;
@@ -540,20 +541,20 @@ public class VideoPlayerClient implements ClientModInitializer {
                     .redirect(cloudVideoRoot));
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || client.level == null || client.gui.screen() != null || currentLooking == null) return;
             boolean pressed = client.options.keyUse.isDown();
+            if (!pressed) keyPressed = false;
+            if (client.player == null || client.level == null || client.gui.screen() != null || currentLooking == null) return;
             if (pressed && !keyPressed) {
                 keyPressed = true;
                 if (remoteControl || client.player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty() && client.player.getItemInHand(InteractionHand.OFF_HAND).isEmpty()) {
                     ClientVideoScreen selected = currentLooking;
+                    if (currentHit != null && currentHit.screen == selected && MusicControls.use(currentHit)) return;
                     ClientPacketHandler.openMenu(selected, result -> {
                         if (!ClientPacketHandler.failed(result) && client.gui.screen() == null) {
                             VideoCreationEditor.instance().openConfigScreen(selected);
                         }
                     });
                 }
-            } else if (!pressed) {
-                keyPressed = false;
             }
         });
     }
@@ -823,6 +824,7 @@ public class VideoPlayerClient implements ClientModInitializer {
 
         isInArea = false;
         currentLooking = null;
+        currentHit = null;
         currentScreen = null;
         if (client.player == null || screens.isEmpty()) {
             touchHandler.handle(null);
@@ -857,6 +859,7 @@ public class VideoPlayerClient implements ClientModInitializer {
         }
         Intersection.Result target = list.isEmpty() ? null : Collections.min(list, Comparator.comparingDouble(s -> s.preciseDistance));
         currentLooking = target == null || target.screen == null ? null : target.screen;
+        currentHit = target;
         touchHandler.handle(target);
 
         if (currentLooking != null) {
@@ -929,6 +932,7 @@ public class VideoPlayerClient implements ClientModInitializer {
         ClientPermissionCache.clear();
         isInArea = false;
         currentLooking = null;
+        currentHit = null;
         currentScreen = null;
         remoteControl = false;
         touchHandler.handle(null);

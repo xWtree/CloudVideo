@@ -75,6 +75,7 @@ public class ClientVideoScreen extends VideoScreen {
         }
         if (!infos.isEmpty()) clearIdlePlayback();
         if (infos.isEmpty()) toPlay = null;
+        updateRepeatMode();
     }
 
     public void metadataChanged() {
@@ -83,6 +84,7 @@ public class ClientVideoScreen extends VideoScreen {
         metadata.ensureValid();
         applyCachedOrDefaultVolume();
         interactable = metadata.getBool("interactable", true);
+        updateRepeatMode();
         if (player instanceof MetaListener m) m.onMetaChanged();
     }
 
@@ -189,13 +191,13 @@ public class ClientVideoScreen extends VideoScreen {
         ClientDanmakuRenderer.drawSubtitles(matrices, consumers, this);
     }
 
-    private ClientVideoScreen activeMusicScreen() {
+    ClientVideoScreen activeMusicScreen() {
         ClientVideoScreen playbackScreen = getScreen();
         if (playbackScreen == null || playbackScreen.player == null || playbackScreen.musicOverlay == null) return null;
         boolean active = playbackScreen.hasPlaybackContent() && playbackScreen.player.hasActiveMedia();
         boolean transitioning = playbackScreen.musicTransitionUntil != 0
                 && System.nanoTime() - playbackScreen.musicTransitionUntil < 0;
-        return active || transitioning ? playbackScreen : null;
+        return active || transitioning || playbackScreen.isRepeating() ? playbackScreen : null;
     }
 
     public int displayTextureId() {
@@ -264,7 +266,9 @@ public class ClientVideoScreen extends VideoScreen {
         if (source.isEmpty()) {
             applyCachedOrDefaultVolume();
             IVideoPlayer old = player;
-            IVideoPlayer replacement = VideoPlayers.from(info, this, old);
+            boolean replay = !idle && !idlePlaying && isRepeating() && sameMedia(playingInfo, info);
+            IVideoPlayer replacement = replay && old instanceof VideoPlayer
+                    ? old : VideoPlayers.from(info, this, old);
             if (replacement == null) return;
             player = replacement;
             playingInfo = info;
@@ -277,7 +281,7 @@ public class ClientVideoScreen extends VideoScreen {
                 } else {
                     musicTransitionUntil = System.nanoTime() + MUSIC_TRANSITION_WAIT_NANOS;
                 }
-                musicOverlay.open(info);
+                if (!replay || old != replacement) musicOverlay.open(info);
             } else {
                 clearMusicOverlay();
             }
@@ -297,8 +301,41 @@ public class ClientVideoScreen extends VideoScreen {
                 player.setTargetTime(-1);
                 startTime = System.currentTimeMillis();
             }
+            updateRepeatMode();
             player.play(info);
         }
+    }
+
+    private boolean isRepeating() {
+        if (idlePlaying || playingInfo == null || !playingInfo.seekable() || infos.isEmpty()) return false;
+        PlaybackMode mode = PlaybackMode.read(metadata);
+        return mode == PlaybackMode.REPEAT_ONE || mode == PlaybackMode.REPEAT_ALL && infos.size() == 1;
+    }
+
+    private void updateRepeatMode() {
+        if (player instanceof VideoPlayer playback) playback.setRepeatOne(isRepeating());
+    }
+
+    private static boolean sameMedia(VideoInfo previous, VideoInfo next) {
+        if (previous == null || next == null) return false;
+        String previousKey = QueueMedia.key(previous);
+        return !previousKey.isEmpty() && previousKey.equals(QueueMedia.key(next));
+    }
+
+    public VideoInfo continueRepeat(VideoInfo request, boolean idle, long target) {
+        if (idle || !isRepeating() || !sameMedia(playingInfo, request)
+                || !(player instanceof VideoPlayer current) || !current.loopingNatively()) return null;
+        // 暂停是本机选择。只确认服务端轮次，保留本机进度、弹幕位置和暂停状态。
+        if (current.isPaused()) return playingInfo;
+        // MPV 已在片尾自动回绕。新一轮服务端请求只对齐进度，避免再次解析、换纹理或重载歌词。
+        long progress = Math.max(0L, target);
+        long local = current.getProgress();
+        long duration = current.getTotalProgress();
+        boolean nearBoundary = duration > 0 && duration - local < 450L && progress < 450L;
+        if (!nearBoundary && Math.abs(local - progress) > 450L) current.setProgress(progress);
+        startTime = System.currentTimeMillis() - progress;
+        danmaku.seek(progress);
+        return playingInfo;
     }
 
     public void setToPlay(VideoInfo info) {
@@ -454,6 +491,7 @@ public class ClientVideoScreen extends VideoScreen {
         toSeek = -1;
         autoSyncInFlight = false;
         playingInfo = null;
+        updateRepeatMode();
         if (retainMusicBackdrop) musicTransitionUntil = System.nanoTime() + MUSIC_TRANSITION_WAIT_NANOS;
         else clearMusicOverlay();
         danmaku.stop();

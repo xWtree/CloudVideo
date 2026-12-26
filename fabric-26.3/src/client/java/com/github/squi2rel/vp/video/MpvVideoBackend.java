@@ -91,6 +91,7 @@ public class MpvVideoBackend implements VideoBackend {
     private int frameSyncTimeoutStreak;
 
     private volatile boolean loaded;
+    private volatile boolean repeatOne;
     private volatile boolean paused = true;
     private volatile boolean desiredPaused;
     private volatile boolean seekable = true;
@@ -227,6 +228,13 @@ public class MpvVideoBackend implements VideoBackend {
         if (released.get()) {
             stopNativePlayback(ctx);
         }
+    }
+
+    void setRepeatOne(boolean enabled) {
+        if (repeatOne == enabled) return;
+        repeatOne = enabled;
+        // 属性修改同加载、跳转共用 MPV 事件线程，避免在渲染线程访问原生播放器。
+        submit(ctx -> setString(ctx, "loop-file", enabled ? "inf" : "no"));
     }
 
     private static String configuredProxy() {

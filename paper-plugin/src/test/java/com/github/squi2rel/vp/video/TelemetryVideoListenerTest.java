@@ -82,6 +82,28 @@ class TelemetryVideoListenerTest {
     }
 
     @Test
+    void naturalEndDetachesProbeBeforeCallingTheNextTrack() {
+        FakeListener playback = new FakeListener();
+        FakeListener probe = new FakeListener();
+        TelemetryVideoListener listener = new TelemetryVideoListener(playback, probe);
+        AtomicInteger callbacks = new AtomicInteger();
+        listener.stopped(() -> {
+            assertTrue(probe.cancelled);
+            assertFalse(listener.detachTelemetry());
+            assertEquals(AudioLevelSnapshot.Status.UNSUPPORTED, listener.audioLevel().status());
+            callbacks.incrementAndGet();
+        });
+        listener.listen();
+        playback.fireStopped();
+        assertEquals(1, callbacks.get());
+        FakeListener late = new FakeListener();
+        assertFalse(listener.attachTelemetry(late));
+        assertEquals(0, late.listenCount);
+        listener.cancel();
+        assertTrue(playback.cancelled);
+    }
+
+    @Test
     void telemetryErrorImmediatelyBecomesUnsupported() {
         FakeListener playback = new FakeListener();
         FakeListener telemetry = new FakeListener();

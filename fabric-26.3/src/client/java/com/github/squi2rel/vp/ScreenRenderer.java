@@ -56,6 +56,8 @@ public final class ScreenRenderer {
     private static final ExternalTextureRegistry EXTERNAL_TEXTURES = new ExternalTextureRegistry();
     private static final RenderPipeline VIDEO_WORLD_PIPELINE = createVideoPipeline("video_world");
     private static final RenderPipeline VIDEO_TRANSLUCENT_PIPELINE = createVideoPipeline("video_translucent");
+    private static final RenderPipeline MUSIC_GRADIENT = createVideoPipeline("music_gradient",
+            Identifier.fromNamespaceAndPath("cloudvideo", "core/music_gradient"));
     private static final RenderPipeline MUSIC_PIPELINE = createVideoPipeline("music_screen",
             Identifier.fromNamespaceAndPath("cloudvideo", "core/music_screen"));
     private static final Map<LayerKey, RenderType> VIDEO_LAYERS = new ConcurrentHashMap<>();
@@ -156,8 +158,8 @@ public final class ScreenRenderer {
         return getVideoLayer(texture, LayerKind.MUSIC);
     }
 
-    public static RenderType getMusicFadeLayer(Identifier texture) {
-        return getVideoLayer(texture, LayerKind.MUSIC_FADE);
+    public static RenderType getMusicGradientLayer(Identifier texture, boolean fade) {
+        return getVideoLayer(texture, fade ? LayerKind.MUSIC_FADE : LayerKind.MUSIC_GRADIENT);
     }
 
     public static RenderType getMusicGlyphLayer(Identifier texture) {
@@ -348,6 +350,7 @@ public final class ScreenRenderer {
         RenderPipeline pipeline = switch (key.kind) {
             case TRANSLUCENT -> VIDEO_TRANSLUCENT_PIPELINE;
             case MUSIC -> MUSIC_PIPELINE;
+            case MUSIC_GRADIENT, MUSIC_FADE -> MUSIC_GRADIENT;
             case MUSIC_GLYPH -> MusicGlyphPipeline.INSTANCE;
             default -> VIDEO_WORLD_PIPELINE;
         };
@@ -383,6 +386,7 @@ public final class ScreenRenderer {
     private enum LayerKind {
         WORLD(false),
         MUSIC(false),
+        MUSIC_GRADIENT(false),
         MUSIC_FADE(false),
         MUSIC_GLYPH(false),
         TRANSLUCENT(true),

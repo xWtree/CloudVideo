@@ -257,10 +257,12 @@ public class ClientPacketHandler {
                 && (pending.action() == VideoPermissionAction.REMOVE_AREA || pending.action() == VideoPermissionAction.REMOVE_SCREEN);
         if (!removed && cacheRequestPermission(pending.action())) {
             boolean couldPlay = ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, pending.areaName(), pending.screenName());
-            if (status == RequestResultStatus.DENIED) {
-                ClientPermissionCache.setAllowed(pending.action(), pending.areaName(), pending.screenName(), false);
-            } else if (status == RequestResultStatus.OK) {
-                ClientPermissionCache.setAllowed(pending.action(), pending.areaName(), pending.screenName(), true);
+            // 解析期间可能收到新的屏幕权限。旧请求的结果不能覆盖这次更新。
+            boolean playChanged = pending.action() == VideoPermissionAction.PLAY
+                    && pending.playDeniedAtSend() != ClientPermissionCache.isDenied(pending.action(), pending.areaName(), pending.screenName());
+            if (!playChanged && (status == RequestResultStatus.DENIED || status == RequestResultStatus.OK)) {
+                ClientPermissionCache.setAllowed(pending.action(), pending.areaName(), pending.screenName(),
+                        status == RequestResultStatus.OK);
             }
             if (pending.action() == VideoPermissionAction.PLAY
                     && couldPlay != ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, pending.areaName(), pending.screenName())) {
@@ -382,6 +384,13 @@ public class ClientPacketHandler {
         if (playbackToken < 0) return;
         applyPendingReporterGrant(areaName, screenName, generation, screen);
         screen.setServerPlaybackRequestInfo(generation, info);
+        long repeatTime = Math.max(0L, progress) + Math.clamp(receivedAt - serverSentAt, 0L, 30_000L);
+        VideoInfo looping = screen.continueRepeat(info, idle, repeatTime);
+        if (looping != null) {
+            screen.setServerPlaybackResolution(generation, looping);
+            reportClientPlaybackResolution(screen, info, generation, looping);
+            return;
+        }
         CompletableFuture<VideoInfo> video = resolveForLocalPlayback(screen, info);
         screen.trackPlaybackFuture(playbackToken, video);
         video.whenComplete((v, error) -> {
@@ -659,7 +668,9 @@ public class ClientPacketHandler {
         ClientVideoArea area = areas.get(areaName);
         var level = Minecraft.getInstance().level;
         String dimension = area != null ? area.dim : level == null ? null : level.dimension().identifier().toString();
-        pendingRequests.put(requestId, new PendingRequest(action, dimension, normalize(areaName), normalize(screenName), callback, System.currentTimeMillis()));
+        pendingRequests.put(requestId, new PendingRequest(action, dimension, normalize(areaName), normalize(screenName),
+                callback, System.currentTimeMillis(), action == VideoPermissionAction.PLAY
+                        && ClientPermissionCache.isDenied(action, areaName, screenName)));
         return buf;
     }
 
@@ -1069,7 +1080,7 @@ public class ClientPacketHandler {
     }
 
     private record PendingRequest(VideoPermissionAction action, String dimension, String areaName, String screenName,
-                                  Consumer<RequestResult> callback, long createdAt) {
+                                  Consumer<RequestResult> callback, long createdAt, boolean playDeniedAtSend) {
     }
 
     private record ReporterGrantKey(String areaName, String screenName, long generation) {

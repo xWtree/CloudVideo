@@ -65,6 +65,12 @@ void main() {
     float triangle = max(-0.24 - trianglePoint.x, (abs(trianglePoint.y) + (trianglePoint.x - 0.28) * 0.55) * 0.87);
     float bar = segment(p, vec2(0.28, -0.24), vec2(0.28, 0.24)) - 0.047;
     float distance = min(triangle, bar);
+#elif ICON_KIND == 12
+    vec2 q = vec2(abs(p.x), p.y);
+    float top = segment(q, vec2(0., -.32), vec2(.22, -.32));
+    float side = segment(q, vec2(.22, -.32), vec2(.22, .32));
+    float edgeBottom = segment(q, vec2(.22, .32), vec2(0., .16));
+    float distance = min(top, min(side, edgeBottom)) - .041;
 #else
     float note = length((p - vec2(-0.12, 0.23)) * vec2(0.83, 1.0)) - 0.115;
     float stem = segment(p, vec2(0.02, 0.21), vec2(0.02, -0.34)) - 0.04;

@@ -12,6 +12,7 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.github.squi2rel.vp.video.ClientVideoScreen;
+import com.github.squi2rel.vp.video.MusicLayout;
 import com.github.squi2rel.vp.video.ScreenGeometry;
 import com.github.squi2rel.vp.video.ScreenMetadata;
 import com.github.squi2rel.vp.video.ScreenSurface;
@@ -99,17 +100,25 @@ public final class ClientDanmakuRenderer {
         drawSubtitleItems(consumers, context, target, items);
     }
 
-    public static void drawMusicOverlay(WorldRenderBatch consumers, ClientVideoScreen target, float width, float height,
-                                        Identifier trim, Identifier cover, List<MusicText> lines, float progress, float[] wave, long rotationTime,
-                                        boolean showLyricRail) {
-        ScreenGeometry geometry;
-        try {
-            geometry = target.geometry();
-        } catch (IllegalArgumentException ignored) {
-            return;
-        }
+    private static final Identifier DISC_SHADOW = musicTexture("disc-shadow");
+    private static final Identifier GROOVES = musicTexture("grooves");
+    private static final Identifier REFLECTION = musicTexture("reflection");
+    private static final Identifier ART_SHADOW = musicTexture("art-shadow");
+    private static final Identifier EMPTY_ART = musicTexture("empty");
+    private static final Identifier CONTROLS = musicTexture("controls");
+    private static final Identifier WHITE_PIXEL = Identifier.fromNamespaceAndPath("cloudvideo", "textures/gui/mask.png");
+
+    private static Identifier musicTexture(String name) {
+        return Identifier.fromNamespaceAndPath("cloudvideo", "textures/world/music-" + name + ".png");
+    }
+
+    public static void drawMusicOverlay(WorldRenderBatch consumers, ClientVideoScreen target, MusicLayout layout,
+                                        Identifier previousArt, Identifier art, float fade, List<MusicText> lines,
+                                        float progress, float rotation, boolean paused, int brightness) {
+        var geometry = target.geometry();
+        int width = layout.textureWidth(), height = layout.textureHeight();
         float[] bounds = geometry.contentBounds(target.u1, target.v1, target.u2, target.v2, target.fill,
-                target.scaleX, target.scaleY, Math.round(width), Math.round(height));
+                target.scaleX, target.scaleY, width, height);
         float[] unit = {0, 1, 0, 1};
         var source = new SourceMapping(unit, unit, 0, 0, 1, 1, false, false, width, height);
         var mapped = mappedUvs(target, geometry.localVertices().size());
@@ -117,142 +126,76 @@ public final class ClientDanmakuRenderer {
         var projection = new TargetProjection(surfaceTriangles(geometry, coordinates, mapped, false, false, target), mapped != null);
         var context = new RenderContext(geometry, projection, source, bounds, false, false, mapped == null ? directPlane(geometry) : null,
                 geometry.relativeOrigin(ScreenRenderer.preciseCameraX, ScreenRenderer.preciseCameraY, ScreenRenderer.preciseCameraZ));
+        var painter = new MusicPainter(consumers, context, target, brightness * 0x010101);
+        painter.drawArtwork(layout, previousArt, art, fade, rotation);
+        painter.drawControls(layout, progress, paused);
         var normal = cameraFacingOffset(geometry, BASE_SUBTITLE_SURFACE_GAP);
-        int brightness = Math.clamp(Math.round(VideoPlayerClient.config.brightness * 2.55f), 0, 255);
-        int trimTint = 0xFF000000 | brightness * 0x010101;
-        var trimDepth = cameraFacingOffset(geometry, BASE_SUBTITLE_SURFACE_GAP - .0003f);
-        drawMappedQuad(consumers.getBuffer(ScreenRenderer.getTranslucentLayer(trim)), context, trimDepth,
-                new ClipVertex[]{
-                        mapGlyphVertex(context, target, new GlyphVertex(0, 0, 0, 0, LIGHT)),
-                        mapGlyphVertex(context, target, new GlyphVertex(width, 0, 1, 0, LIGHT)),
-                        mapGlyphVertex(context, target, new GlyphVertex(width, height, 1, 1, LIGHT)),
-                        mapGlyphVertex(context, target, new GlyphVertex(0, height, 0, 1, LIGHT))
-                }, trimTint);
-        drawMusicDisc(consumers, context, target, normal, VINYL_DISC, rotationTime, 61.2f);
-        if (cover != null) {
-            var coverDepth = cameraFacingOffset(geometry, BASE_SUBTITLE_SURFACE_GAP + .0004f);
-            drawMusicDisc(consumers, context, target, coverDepth, cover, rotationTime, 35f);
-        }
-        var needleDepth = cameraFacingOffset(geometry, BASE_SUBTITLE_SURFACE_GAP + .0008f);
-        drawMappedQuad(consumers.getBuffer(ScreenRenderer.getTranslucentLayer(VINYL_NEEDLE)), context, needleDepth,
-                new ClipVertex[]{
-                        mapGlyphVertex(context, target, new GlyphVertex(138, 44, 0, 0, LIGHT)),
-                        mapGlyphVertex(context, target, new GlyphVertex(172, 44, 1, 0, LIGHT)),
-                        mapGlyphVertex(context, target, new GlyphVertex(172, 98, 1, 1, LIGHT)),
-                        mapGlyphVertex(context, target, new GlyphVertex(138, 98, 0, 1, LIGHT))
-                }, trimTint);
-        var shapes = consumers.getBuffer(ScreenRenderer.getTranslucentLayer(
-                Identifier.fromNamespaceAndPath("cloudvideo", "textures/gui/mask.png")));
-        if (showLyricRail) {
-            drawMusicRect(shapes, context, target, normal, 201, 110.8f, 202, 119.8f, 0xFFF47572);
-        }
-        drawMusicProgress(shapes, context, target, normal, progress);
-        for (int i = 0; i < wave.length; i++) {
-            float x = 208 + 3.18f * i;
-            drawMusicRect(shapes, context, target, normal, x, 102 - wave[i], x + .96f, 102 + wave[i],
-                    CoverPalette.mix(0xFFE36868, 0xFFF5BAA7, i / (float) (wave.length - 1)));
-        }
-        if (lines.isEmpty()) return;
         var batch = new WorldTextBatch();
-        var musicTextMode = Font.DisplayMode.POLYGON_OFFSET;
         for (var line : lines) {
             var matrix = new Matrix4f().translation(line.x(), line.y(), 0).scale(line.scale(), line.scale(), 1);
-            if (line.glow()) {
-                var shadow = cameraFacingOffset(geometry, BASE_SUBTITLE_SURFACE_GAP - .0008f);
-                int tint = 0x26000000 | (line.color() & 0xFFFFFF);
-                var halo = new Matrix4f(matrix).translate(.45f, .38f, 0);
-                line.text().visit(new MappedGlyphDrawer(batch, context, target, shadow, halo, musicTextMode,
-                        tint, tint, line.x(), line.width(), true));
-                halo = new Matrix4f(matrix).translate(-.4f, -.35f, 0);
-                line.text().visit(new MappedGlyphDrawer(batch, context, target, shadow, halo, musicTextMode,
-                        tint, tint, line.x(), line.width(), true));
-            }
-            line.text().visit(new MappedGlyphDrawer(batch, context, target, normal, matrix, musicTextMode,
-                    line.color(), line.endColor(), line.x(), line.width(), true));
+            int tint = line.color() & 0xFF000000 | painter.rgb();
+            line.text().visit(new MappedGlyphDrawer(batch, context, target, normal, matrix, Font.DisplayMode.POLYGON_OFFSET,
+                    tint, tint, line.x(), line.width(), true));
         }
         batch.submit(consumers);
     }
 
-    private static void drawMusicProgress(VertexConsumer consumer, RenderContext context, ClientVideoScreen target,
-                                          Vector3f normal, float progress) {
-        float left = 35.4f, right = 348.6f, y = 195.4f, radius = .60f;
-        int track = 0xFF50403D;
-        drawMusicRect(consumer, context, target, normal, left + radius, y - radius, right - radius, y + radius, track);
-        drawProgressCap(consumer, context, target, normal, left + radius, y, radius, false, track);
-        drawProgressCap(consumer, context, target, normal, right - radius, y, radius, true, track);
-        if (progress <= 0) return;
+    public record MusicText(Font.PreparedText text, float x, float y, float scale, int color, float width) {}
 
-        float end = lerp(left, right, progress);
-        radius = Math.min(radius, (end - left) * .5f);
-        if (radius < .01f) return;
-        var offset = cameraFacingOffset(context.geometry(), BASE_SUBTITLE_SURFACE_GAP + .001f);
-        int ink = 0xFFED6A68;
-        float bodyStart = left + radius, bodyEnd = end - radius;
-        drawProgressCap(consumer, context, target, offset, bodyStart, y, radius, false, ink);
-        if (bodyEnd > bodyStart) {
-            drawMusicRect(consumer, context, target, offset, bodyStart, y - radius, bodyEnd, y + radius, ink);
+    /** 贴图与文字共用几何裁剪。旋转黑胶的四个顶点，固定反光，避免逐帧生成圆扇。 */
+    private record MusicPainter(WorldRenderBatch batch, RenderContext context, ClientVideoScreen target, int rgb) {
+        void drawArtwork(MusicLayout layout, Identifier previous, Identifier current, float fade, float angle) {
+            float x = layout.coverLeft() + MusicLayout.COVER / 2, y = layout.coverTop() + MusicLayout.COVER / 2;
+            float discX = layout.coverLeft() + 41.66f + MusicLayout.DISC / 2;
+            float discY = layout.coverTop() + 5.12f + MusicLayout.DISC / 2;
+            square(DISC_SHADOW, discX, discY, MusicLayout.DISC * 1.4f, 0, 0, 255);
+            square(GROOVES, discX, discY, MusicLayout.DISC, 1, angle, 255);
+            square(REFLECTION, discX, discY, MusicLayout.DISC, 2, 0, 255);
+            square(ART_SHADOW, x, y, MusicLayout.COVER * 1.4f, 3, 0, 255);
+            if (fade < 1) square(previous == null ? EMPTY_ART : previous, x, y, MusicLayout.COVER, 4, 0, 255);
+            if (fade > 0) square(current == null ? EMPTY_ART : current, x, y, MusicLayout.COVER, 5, 0, Math.round(255 * fade));
         }
-        drawProgressCap(consumer, context, target, offset, bodyEnd, y, radius, true, ink);
-        var marker = cameraFacingOffset(context.geometry(), BASE_SUBTITLE_SURFACE_GAP + .002f);
-        drawProgressCap(consumer, context, target, marker, end, y, 1.2f, false, 0xFFFFD4CA);
-        drawProgressCap(consumer, context, target, marker, end, y, 1.2f, true, 0xFFFFD4CA);
-    }
 
-    private static void drawProgressCap(VertexConsumer consumer, RenderContext context, ClientVideoScreen target,
-                                        Vector3f normal, float x, float y, float radius, boolean right, int color) {
-        var center = musicShapeVertex(context, target, x, y);
-        var previous = musicShapeVertex(context, target, x, y - radius);
-        float direction = right ? 1 : -1;
-        for (int i = 1; i <= 6; i++) {
-            double angle = i * Math.PI / 6;
-            var next = musicShapeVertex(context, target, x + direction * radius * (float) Math.sin(angle),
-                    y - radius * (float) Math.cos(angle));
-            drawMappedQuad(consumer, context, normal, new ClipVertex[]{center, previous, next, next}, color);
-            previous = next;
+        void drawControls(MusicLayout layout, float fraction, boolean paused) {
+            float left = layout.trackLeft(), right = layout.trackRight(), y = layout.progressY();
+            float end = lerp(left, right, fraction);
+            float thickness = .8064f;
+            if (end < right) quad(WHITE_PIXEL, (end + right) * .5f, y, right - end, thickness, 6, 0, 56, .5f, .5f, .5f, .5f);
+            if (end > left) quad(WHITE_PIXEL, (left + end) * .5f, y, end - left, thickness, 6, 0, 240, .5f, .5f, .5f, .5f);
+            icon(5, end, y, 10f, 255);
+            float cx = layout.centerX(), cy = layout.controlsY();
+            icon(0, cx - MusicLayout.SKIP_OFFSET, cy, 6.76f, 229);
+            icon(paused ? 3 : 2, cx, cy, 15.94f, 255);
+            icon(1, cx + MusicLayout.SKIP_OFFSET, cy, 6.76f, 229);
         }
-    }
 
-    private static ClipVertex musicShapeVertex(RenderContext context, ClientVideoScreen target, float x, float y) {
-        return mapGlyphVertex(context, target, new GlyphVertex(x, y, .5f, .5f, LIGHT));
-    }
+        private void icon(int index, float x, float y, float size, int alpha) {
+            int column = index % 3, row = index / 3;
+            quad(CONTROLS, x, y, size, size, 7, 0, alpha,
+                    (column + .003f) / 3, (row + .003f) / 2, (column + .997f) / 3, (row + .997f) / 2);
+        }
 
-    private static void drawMusicRect(VertexConsumer consumer, RenderContext context, ClientVideoScreen target,
-                                      Vector3f normal, float left, float top, float right, float bottom, int color) {
-        var quad = new ClipVertex[]{
-                musicShapeVertex(context, target, left, top),
-                musicShapeVertex(context, target, right, top),
-                musicShapeVertex(context, target, right, bottom),
-                musicShapeVertex(context, target, left, bottom)};
-        drawMappedQuad(consumer, context, normal, quad, color);
-    }
+        private void square(Identifier texture, float x, float y, float size, int layer, float angle, int alpha) {
+            quad(texture, x, y, size, size, layer, angle, alpha, 0, 0, 1, 1);
+        }
 
-    private static final Identifier VINYL_NEEDLE = Identifier.fromNamespaceAndPath("cloudvideo", "textures/world/vinyl-needle.png");
-    private static final Identifier VINYL_DISC = Identifier.fromNamespaceAndPath("cloudvideo", "textures/world/vinyl-disc.png");
+        private void quad(Identifier texture, float x, float y, float width, float height, int layer,
+                          float angle, int alpha, float u, float v, float u2, float v2) {
+            if (alpha == 0) return;
+            float cos = angle == 0 ? .5f : .5f * (float) Math.cos(angle);
+            float sin = angle == 0 ? 0 : .5f * (float) Math.sin(angle);
+            float a = width * cos, b = width * sin, c = height * sin, d = height * cos;
+            var offset = cameraFacingOffset(context.geometry(), .002f + layer * .001f);
+            var vertices = new ClipVertex[]{
+                    point(x-a+c, y-b-d, u, v), point(x+a+c, y+b-d, u2, v),
+                    point(x+a-c, y+b+d, u2, v2), point(x-a-c, y-b+d, u, v2)};
+            drawMappedQuad(batch.getBuffer(ScreenRenderer.getTranslucentLayer(texture)), context, offset, vertices, alpha << 24 | rgb);
+        }
 
-    private static void drawMusicDisc(WorldRenderBatch consumers, RenderContext context, ClientVideoScreen target,
-                                      Vector3f normal, Identifier texture, long rotationTime, float radius) {
-        var consumer = consumers.getBuffer(ScreenRenderer.getTranslucentLayer(texture));
-        int gray = Math.clamp(Math.round(VideoPlayerClient.config.brightness * 2.55f), 0, 255);
-        int tint = 0xFF000000 | gray * 0x010101;
-        double rotation = rotationTime * (Math.PI * 2 / 1800);
-        var center = musicDiscVertex(context, target, radius, 0, 0, 0, 0);
-        var previous = musicDiscVertex(context, target, radius, 1, 0, (float) Math.cos(rotation), (float) -Math.sin(rotation));
-        for (int i = 1; i <= 64; i++) {
-            double angle = (i % 64) * (Math.PI * 2 / 64);
-            var next = musicDiscVertex(context, target, radius, (float) Math.cos(angle), (float) Math.sin(angle),
-                    (float) Math.cos(angle - rotation), (float) Math.sin(angle - rotation));
-            drawMappedQuad(consumer, context, normal, new ClipVertex[]{center, previous, next, next}, tint);
-            previous = next;
+        private ClipVertex point(float x, float y, float u, float v) {
+            return mapGlyphVertex(context, target, new GlyphVertex(x, y, u, v, LIGHT));
         }
     }
-
-    private static ClipVertex musicDiscVertex(RenderContext context, ClientVideoScreen target, float radius,
-                                              float x, float y, float u, float v) {
-        return mapGlyphVertex(context, target,
-                new GlyphVertex(103f + radius * x, 106.6f + radius * y, .5f + .5f * u, .5f + .5f * v, LIGHT));
-    }
-
-    public record MusicText(Font.PreparedText text, float x, float y, float scale, int color, int endColor, float width, boolean glow) {}
 
     public static void drawPreview(GuiGraphicsExtractor context, ClientVideoScreen target, int x, int y, int width, int height) {
         if (target == null || width <= 0 || height <= 0) return;

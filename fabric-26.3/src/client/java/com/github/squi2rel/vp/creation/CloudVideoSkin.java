@@ -63,12 +63,13 @@ final class CloudVideoSkin {
     private static final RenderPipeline EDIT_ICON = icon("edit", 9);
     private static final RenderPipeline SETTINGS_ICON = icon("settings", 10);
     private static final RenderPipeline SKIP_ICON = icon("skip", 11);
+    private static final RenderPipeline BOOKMARK_ICON = icon("bookmark", 12);
 
     enum Icon {
         CLOSE(CLOSE_ICON, false), PREVIOUS(ARROW_ICON, true), NEXT(ARROW_ICON, false),
         SCREEN(SCREEN_ICON, false), PLAY(PLAY_ICON, false), MUSIC(MUSIC_ICON, false),
         QUEUE(QUEUE_ICON, false), FOLDER(FOLDER_ICON, false), EDIT(EDIT_ICON, false),
-        SETTINGS(SETTINGS_ICON, false), SKIP(SKIP_ICON, false),
+        SETTINGS(SETTINGS_ICON, false), SKIP(SKIP_ICON, false), BOOKMARK(BOOKMARK_ICON, false),
         DOWN(DOWN_ICON, false), UP(DOWN_ICON, false, true);
 
         private final RenderPipeline pipeline;
@@ -195,6 +196,17 @@ final class CloudVideoSkin {
 
     static void poster(GuiGraphicsExtractor graphics, Identifier cover, int x, int y, int width, int height) {
         poster(graphics, POSTER, cover, x, y, width, height);
+    }
+
+    static void videoThumbnail(GuiGraphicsExtractor graphics, Identifier cover, int x, int y, int width, int height) {
+        if (cover == null) {
+            previewBackdrop(graphics, x, y, width, height);
+            return;
+        }
+        // 列表里等比居中裁剪，详情页使用完整宽屏封面。
+        int visible = Math.min(202, Math.round(360f * height / width));
+        graphics.blit(POSTER, cover, x, y, 0, (202 - visible) / 2f, width, height,
+                360, visible, 360, 202, 0xFFFFFFFF);
     }
 
     static void featuredPoster(GuiGraphicsExtractor graphics, Identifier cover, int x, int y, int width, int height) {

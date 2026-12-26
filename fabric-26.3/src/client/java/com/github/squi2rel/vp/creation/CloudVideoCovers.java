@@ -106,8 +106,11 @@ public final class CloudVideoCovers {
             NativeImage image = decode(data, music, musicImageSize);
             if (image == null) return null;
             try {
-                return new Artwork(image, music ? CoverPalette.extract(image) : null,
-                        music && musicBackgrounds ? MusicBackdrop.fromCover(image) : null);
+                if (!musicBackgrounds) return new Artwork(image, music ? CoverPalette.extract(image) : null, null);
+                NativeImage square = MusicBackdrop.squareArt(image);
+                if (square != image) image.close();
+                image = square;
+                return new Artwork(image, null, MusicBackdrop.fromCover(image));
             } catch (RuntimeException failure) {
                 image.close();
                 throw failure;

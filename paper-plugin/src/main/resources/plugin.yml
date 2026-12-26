@@ -11,7 +11,7 @@ api-version: '${apiVersion}'
 # 允许 Folia 加载插件。
 folia-supported: true
 # 可选前置插件列表。安装 Residence 时启用领地权限适配。
-softdepend: [Residence]
+softdepend: [Residence, Dominion]
 # 插件作者列表。
 authors: [squi2rel, cloudfl4re]
 description: 连接 CloudVideo 客户端，负责屏幕、播放队列和权限同步。

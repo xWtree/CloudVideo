@@ -41,6 +41,9 @@ def sharedMainSources = fileTree("${rootProject.projectDir}/src/main/java") {
 }
 
 dependencies {
+    // 可选领地插件提供运行时 API，CloudVideo 不打包 Dominion 及其依赖。
+    compileOnly('cn.lunadeer:DominionAPI:4.9.7') { transitive = false }
+    testImplementation('cn.lunadeer:DominionAPI:4.9.7') { transitive = false }
     compileOnly "io.papermc.paper:paper-api:${rootProject.paper_api_26_2_version}"
     compileOnly 'org.jetbrains:annotations:26.0.2'
     compileOnly 'org.slf4j:slf4j-api:2.0.16'

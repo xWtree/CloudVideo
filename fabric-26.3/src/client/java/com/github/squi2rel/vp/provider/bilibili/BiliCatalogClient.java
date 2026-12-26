@@ -1,6 +1,7 @@
 package com.github.squi2rel.vp.provider.bilibili;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.net.URI;
@@ -12,12 +13,18 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 
 public final class BiliCatalogClient {
     private static final String API = "https://api.bilibili.com";
-    private static final int PAGE_SIZE = 20;
+    public static final int PAGE_SIZE = 16;
     private static final Pattern BVID = Pattern.compile("BV[0-9A-Za-z]{10}");
     private static final Pattern VIDEO_PATH = Pattern.compile("/video/(BV[0-9A-Za-z]{10}|av[1-9][0-9]{0,15})/?");
     private static final Pattern SEASON_PATH = Pattern.compile("/bangumi/play/(ss|ep)([1-9][0-9]{0,11})/?");
@@ -41,7 +48,7 @@ public final class BiliCatalogClient {
         String path = popular
                 ? "/x/web-interface/popular?ps=" + PAGE_SIZE + "&pn=" + page
                 : "/x/web-interface/wbi/search/type?search_type=" + (bangumi ? "media_bangumi" : "video") + "&keyword="
-                        + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + "&page=" + page;
+                        + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + "&page=" + page + "&page_size=" + PAGE_SIZE;
         var response = HTTP.sendAsync(request(URI.create(API + path), popular ? "www" : "search"),
                 ignored -> BiliBiliResponseBody.create());
         return new Call<>(response, response.thenApply(reply -> parsePage(body(reply), popular, page, bangumi)));
@@ -59,7 +66,20 @@ public final class BiliCatalogClient {
             default -> throw new IllegalArgumentException("Unsupported feed");
         };
         var response = HTTP.sendAsync(request(URI.create(API + path), "www"), ignored -> BiliBiliResponseBody.create());
-        return new Call<>(response, response.thenApply(reply -> parseFeed(body(reply), feed, page)));
+        var primary = new Call<>(response, response.thenApply(reply -> parseFeed(body(reply), feed, page)));
+        if (feed == Feed.RECOMMENDED) return primary;
+        // 分区榜单不可用时使用公开搜索，并明确标记为相关视频。翻页沿用同一来源。
+        return primary.recover(() -> relatedFeed(feed, page));
+    }
+
+    public static Call<Page> relatedFeed(Feed feed, int page) {
+        String topic = switch (feed) {
+            case ANIMATION -> "动画";
+            case FILM -> "影视";
+            default -> throw new IllegalArgumentException("Unsupported category");
+        };
+        return fetch(topic, page, false).map(results -> new Page(results.videos(), List.of(),
+                results.hasNext(), PageSource.RELATED));
     }
 
     private static Page parseFeed(String payload, Feed feed, int page) {
@@ -74,7 +94,8 @@ public final class BiliCatalogClient {
             if (!BVID.matcher(bvid).matches() || title.isBlank()) continue;
             var owner = item.get("owner");
             String author = owner != null && owner.isJsonObject() ? text(owner.getAsJsonObject(), "name") : "";
-            all.add(new Video(bvid, title, author, duration(item, true), coverUri(text(item, "pic")), "", 1, ""));
+            String authorId = owner != null && owner.isJsonObject() ? text(owner.getAsJsonObject(), "mid") : "";
+            all.add(new Video(bvid, title, author, duration(item, true), coverUri(text(item, "pic")), "", 1, "", "", authorId));
         }
         int start = recommended ? 0 : Math.min((page - 1) * PAGE_SIZE, all.size());
         int end = Math.min(start + PAGE_SIZE, all.size());
@@ -83,7 +104,7 @@ public final class BiliCatalogClient {
 
     public static Call<Page> live(String keyword, int page) {
         String path = "/x/web-interface/wbi/search/type?search_type=live_room&keyword="
-                + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + "&page=" + page;
+                + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + "&page=" + page + "&page_size=" + PAGE_SIZE;
         var response = HTTP.sendAsync(request(URI.create(API + path), "search"), ignored -> BiliBiliResponseBody.create());
         return new Call<>(response, response.thenApply(reply -> {
             JsonObject data = data(body(reply), "data");
@@ -97,7 +118,8 @@ public final class BiliCatalogClient {
                 if (!id.matches("[1-9][0-9]{0,12}") || title.isBlank() || !"1".equals(text(room, "live_status"))) continue;
                 String cover = text(room, "cover");
                 if (cover.isBlank()) cover = text(room, "pic");
-                videos.add(new Video(id, title, text(room, "uname"), "", coverUri(cover), "", 1, "", "https://live.bilibili.com/" + id));
+                videos.add(new Video(id, title, text(room, "uname"), "", coverUri(cover), "", 1, "", "https://live.bilibili.com/" + id, text(room, "uid")));
+                if (videos.size() == PAGE_SIZE) break;
             }
             return new Page(List.copyOf(videos), data.has("numPages") && page < data.get("numPages").getAsInt());
         }));
@@ -109,9 +131,106 @@ public final class BiliCatalogClient {
 
     public static Call<Page> fetchAuthors(String keyword, int page) {
         String path = "/x/web-interface/wbi/search/type?search_type=bili_user&keyword="
-                + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + "&page=" + page;
+                + URLEncoder.encode(keyword, StandardCharsets.UTF_8) + "&page=" + page + "&page_size=" + PAGE_SIZE;
         var response = HTTP.sendAsync(request(URI.create(API + path), "search"), ignored -> BiliBiliResponseBody.create());
         return new Call<>(response, response.thenApply(reply -> parseAuthors(body(reply), page)));
+    }
+
+    public static Call<Page> authorVideos(Author author, int page) {
+        if (author == null || !author.id().matches("[1-9][0-9]{0,18}") || page < 1) {
+            var failed = CompletableFuture.<Page>failedFuture(new IllegalArgumentException("Invalid Bilibili author"));
+            return new Call<>(failed, failed);
+        }
+        var full = authorUploads(author, page);
+        // 后续页面失败时由菜单保留当前页，避免用首页的预览覆盖已加载的投稿。
+        if (page != 1 || author.name() == null || author.name().isBlank()) return full;
+        return full.recover(() -> authorSearchPreview(author));
+    }
+
+    private static Call<Page> authorSearchPreview(Author author) {
+        // 投稿页不可用时先查作者公开展示的作品。没有精确 UID 匹配时再按视频结果核对。
+        return fetchAuthors(author.name(), 1).map(page -> {
+            var posts = page.authors().stream().filter(match -> author.id().equals(match.id()))
+                    .flatMap(match -> match.posts().stream()).toList();
+            if (posts.isEmpty()) throw new IllegalStateException("No public author posts");
+            return authorPreview(author, posts);
+        }).recover(() -> fetch(author.name(), 1, false).map(results -> authorPreview(author, results.videos()))
+                .recover(() -> Call.completed(authorPreview(author, List.of()))));
+    }
+
+    static Page authorPreview(Author author, List<Video> matches) {
+        var verified = new LinkedHashMap<String, Video>();
+        for (var list : List.of(matches, author.posts())) {
+            for (var video : list) {
+                if (verified.size() == PAGE_SIZE) break;
+                // 同名作者不可混排。只取作者 UID 完全匹配的稿件。
+                if (author.id().equals(video.authorId()) && BVID.matcher(video.id()).matches()) {
+                    verified.putIfAbsent(video.id(), video);
+                }
+            }
+        }
+        return new Page(List.copyOf(verified.values()), List.of(), false, PageSource.AUTHOR_PREVIEW);
+    }
+
+    private static Call<Page> authorUploads(Author author, int page) {
+        var nav = HTTP.sendAsync(request(URI.create(API + "/x/web-interface/nav"), "www"),
+                ignored -> BiliBiliResponseBody.create());
+        var active = new java.util.concurrent.atomic.AtomicReference<CompletableFuture<?>>(nav);
+        var result = nav.thenCompose(reply -> {
+            JsonObject payload = JsonParser.parseString(body(reply)).getAsJsonObject();
+            JsonObject data = payload.getAsJsonObject("data");
+            JsonObject images = data == null ? null : data.getAsJsonObject("wbi_img");
+            if (images == null) throw new IllegalStateException("Bilibili author signature is unavailable");
+            String mixinKey = BiliWbiSignature.mixinKey(text(images, "img_url"), text(images, "sub_url"));
+            Map<String, String> parameters = Map.of(
+                    "mid", author.id(),
+                    "pn", Integer.toString(page),
+                    "ps", Integer.toString(PAGE_SIZE),
+                    "order", "pubdate",
+                    "tid", "0",
+                    "keyword", "",
+                    "platform", "web",
+                    "web_location", "1550101"
+            );
+            URI uri = BiliWbiSignature.signedUri(API + "/x/space/wbi/arc/search", parameters,
+                    mixinKey, System.currentTimeMillis() / 1000L);
+            var response = HTTP.sendAsync(request(uri, "space"), ignored -> BiliBiliResponseBody.create());
+            // 在查询作者信息和请求投稿列表之间切换页面时，一并取消后续请求。
+            if (!active.compareAndSet(nav, response)) response.cancel(true);
+            return response.thenApply(videoReply -> parseAuthorVideos(body(videoReply), author, page));
+        });
+        result.whenComplete((pageResult, error) -> {
+            var running = active.getAndSet(null);
+            if (result.isCancelled() && running != null) running.cancel(true);
+        });
+        return new Call<>(nav, result);
+    }
+
+    static Page parseAuthorVideos(String payload, Author author, int page) {
+        JsonObject data = data(payload, "data");
+        JsonObject list = data.getAsJsonObject("list");
+        JsonArray values = list == null ? null : list.getAsJsonArray("vlist");
+        var videos = new ArrayList<Video>();
+        if (values != null) for (JsonElement entry : values) {
+            if (videos.size() == PAGE_SIZE) break;
+            if (!entry.isJsonObject()) continue;
+            JsonObject item = entry.getAsJsonObject();
+            String id = text(item, "bvid");
+            String title = cleanTitle(text(item, "title"));
+            if (!BVID.matcher(id).matches() || title.isBlank()) continue;
+            videos.add(new Video(id, title, author.name(), duration(text(item, "length"), false),
+                    coverUri(text(item, "pic")), "", 1, "", "", author.id()));
+        }
+        JsonObject pagination = data.getAsJsonObject("page");
+        long count = 0L;
+        if (pagination != null && pagination.has("count") && !pagination.get("count").isJsonNull()) {
+            try {
+                count = pagination.get("count").getAsLong();
+            } catch (RuntimeException ignored) {
+                count = 0L;
+            }
+        }
+        return new Page(List.copyOf(videos), !videos.isEmpty() && (long) page * PAGE_SIZE < count);
     }
 
     static Page parseAuthors(String payload, int page) {
@@ -142,8 +261,9 @@ public final class BiliCatalogClient {
             String bvid = text(post, "bvid");
             String title = cleanTitle(text(post, "title"));
             if (!BVID.matcher(bvid).matches() || title.isBlank()) continue;
-            posts.add(new Video(bvid, title, author, duration(post, false), coverUri(text(post, "pic")), "", 1, ""));
-            if (posts.size() == 4) break;
+            posts.add(new Video(bvid, title, author, duration(post, false), coverUri(text(post, "pic")),
+                    "", 1, "", "", text(user, "mid")));
+            if (posts.size() == PAGE_SIZE) break;
         }
         return List.copyOf(posts);
     }
@@ -157,7 +277,7 @@ public final class BiliCatalogClient {
                 var title = text(room, "title");
                 if (title.isBlank() || !"1".equals(text(room, "live_status"))) return new Page(List.of(), false);
                 return new Page(List.of(new Video(lookup.id(), title, "", "", coverUri(text(room, "user_cover")), "", 1, "",
-                        "https://live.bilibili.com/" + lookup.id())), false);
+                        "https://live.bilibili.com/" + lookup.id(), text(room, "uid"))), false);
             }));
         }
         // 跳转只读取 B 站短链的 Location，解析成功后仍向固定的 B 站 API 发请求。
@@ -225,9 +345,10 @@ public final class BiliCatalogClient {
         }
         var owner = data.get("owner");
         String author = owner != null && owner.isJsonObject() ? text(owner.getAsJsonObject(), "name") : "";
+        String authorId = owner != null && owner.isJsonObject() ? text(owner.getAsJsonObject(), "mid") : "";
         return new Page(List.of(new Video(id, title, author, duration(data, true),
                 coverUri(text(data, season ? "cover" : "pic")), seasonId, lookup.part(),
-                lookup.kind().equals("ep") ? lookup.id() : "")), false);
+                lookup.kind().equals("ep") ? lookup.id() : "", "", authorId)), false);
     }
 
     public static Call<List<Episode>> episodes(Video video) {
@@ -268,7 +389,11 @@ public final class BiliCatalogClient {
             JsonElement owner = item.get("owner");
             String author = popular && owner != null && owner.isJsonObject()
                     ? text(owner.getAsJsonObject(), "name") : text(item, "author");
-            videos.add(new Video(id, title, author, duration(item, popular), coverUri(text(item, bangumi ? "cover" : "pic")), season, 1, ""));
+            String authorId = owner != null && owner.isJsonObject()
+                    ? text(owner.getAsJsonObject(), "mid") : text(item, "mid");
+            if (authorId.isBlank()) authorId = text(item, "author_mid");
+            videos.add(new Video(id, title, author, duration(item, popular), coverUri(text(item, bangumi ? "cover" : "pic")),
+                    season, 1, "", "", authorId));
             if (videos.size() == PAGE_SIZE) break;
         }
         boolean hasNext = popular ? data.has("no_more") && !data.get("no_more").getAsBoolean() && !videos.isEmpty()
@@ -333,7 +458,10 @@ public final class BiliCatalogClient {
     }
 
     private static String duration(JsonObject item, boolean popular) {
-        String value = text(item, "duration");
+        return duration(text(item, "duration"), popular);
+    }
+
+    private static String duration(String value, boolean popular) {
         try {
             long seconds;
             if (popular) {
@@ -358,12 +486,29 @@ public final class BiliCatalogClient {
 
     record Lookup(String kind, String id, int part) {}
 
-    public record Video(String id, String title, String author, String duration, URI cover, String season, int part, String episodeId, String source) {
-        public Video(String id, String title, String author, String duration, URI cover, String season, int part, String episodeId) {
-            this(id, title, author, duration, cover, season, part, episodeId, "");
+    public record Video(String id, String title, String author, String duration, URI cover, String season,
+                        int part, String episodeId, String source, String authorId, String album) {
+        public Video(String id, String title, String author, String duration, URI cover, String season,
+                     int part, String episodeId, String source, String authorId) {
+            this(id, title, author, duration, cover, season, part, episodeId, source, authorId, "");
         }
 
-        public boolean hasEpisodes() {
+        public Video {
+            album = album == null ? "" : album;
+            source = source == null ? "" : source;
+            authorId = authorId != null && authorId.matches("[1-9][0-9]{0,18}") ? authorId : "";
+        }
+
+        public Video(String id, String title, String author, String duration, URI cover, String season,
+                     int part, String episodeId, String source) {
+            this(id, title, author, duration, cover, season, part, episodeId, source, "");
+        }
+
+        public Video(String id, String title, String author, String duration, URI cover, String season, int part, String episodeId) {
+            this(id, title, author, duration, cover, season, part, episodeId, "", "");
+        }
+
+        public boolean supportsEpisodeLookup() {
             return source.isEmpty();
         }
 
@@ -381,13 +526,69 @@ public final class BiliCatalogClient {
 
     public record Author(String id, String name, URI avatar, List<Video> posts) {}
 
-    public record Page(List<Video> videos, List<Author> authors, boolean hasNext) {
+    public enum PageSource { STANDARD, RELATED, AUTHOR_PREVIEW }
+
+    public record Page(List<Video> videos, List<Author> authors, boolean hasNext, PageSource source) {
+        public Page(List<Video> videos, List<Author> authors, boolean hasNext) {
+            this(videos, authors, hasNext, PageSource.STANDARD);
+        }
+
         public Page(List<Video> videos, boolean hasNext) {
             this(videos, List.of(), hasNext);
         }
     }
 
     public record Call<T>(CompletableFuture<?> response, CompletableFuture<T> result) {
+        public static <T> Call<T> completed(T value) {
+            var done = CompletableFuture.completedFuture(value);
+            return new Call<>(done, done);
+        }
+
+        public <U> Call<U> map(Function<T, U> transform) {
+            return then(value -> completed(transform.apply(value)));
+        }
+
+        public <U> Call<U> then(Function<T, Call<U>> next) {
+            return chain((value, error) -> {
+                if (error != null) throw new java.util.concurrent.CompletionException(error);
+                return next.apply(value);
+            });
+        }
+
+        public Call<T> recover(Supplier<Call<T>> fallback) {
+            return chain((value, error) -> error == null ? completed(value) : fallback.get());
+        }
+
+        // 取消操作传播到正在运行的请求。切页后不再发起补图或备用目录请求。
+        private <U> Call<U> chain(BiFunction<T, Throwable, Call<U>> next) {
+            var active = new AtomicReference<Call<?>>(this);
+            var output = new CompletableFuture<U>();
+            output.whenComplete((value, error) -> {
+                var running = active.getAndSet(null);
+                if (output.isCancelled() && running != null) running.cancel();
+            });
+            result.whenComplete((value, error) -> {
+                if (output.isDone() || result.isCancelled()) {
+                    output.cancel(false);
+                    return;
+                }
+                try {
+                    Call<U> following = next.apply(value, error);
+                    if (!active.compareAndSet(this, following)) {
+                        following.cancel();
+                        return;
+                    }
+                    following.result().whenComplete((answer, failure) -> {
+                        if (failure != null) output.completeExceptionally(failure);
+                        else output.complete(answer);
+                    });
+                } catch (RuntimeException failure) {
+                    output.completeExceptionally(failure);
+                }
+            });
+            return new Call<>(response, output);
+        }
+
         public void cancel() {
             result.cancel(false);
             response.cancel(true);

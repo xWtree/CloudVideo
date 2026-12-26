@@ -23,6 +23,7 @@ final class CloudVideoMusicRecord {
     private String recordUrl;
     private String playingTitle;
     private boolean spinning;
+    private boolean playingPaused;
     private long phase;
     private long lastFrame;
 
@@ -31,12 +32,21 @@ final class CloudVideoMusicRecord {
         var info = screen == null ? null : screen.currentPlaybackInfo();
         boolean playing = player != null && info != null && !info.path().isBlank()
                 && VideoParams.isAudioOnly(info.params()) && (player.getProgress() > 0L || player.isPaused());
-        boolean moving = playing && !player.isPaused();
+        String url = selection != null ? selection.url() : playing ? info.rawPath() : null;
+        boolean selectedIsPlaying = playing && (selection == null
+                || CloudMusicCatalog.trackKey(info.rawPath()).equals(CloudMusicCatalog.trackKey(url)));
+        boolean moving = selectedIsPlaying && !player.isPaused();
         if (spinning != moving) lastFrame = 0L;
         spinning = moving;
         playingTitle = playing ? info.name() : null;
-        String url = playing ? info.rawPath() : selection == null ? null : selection.url();
-        if (Objects.equals(recordUrl, url)) return;
+        playingPaused = playing && player.isPaused();
+        if (Objects.equals(recordUrl, url)) {
+            if (selection != null && selection.cover() != null && !selection.cover().equals(cover)) {
+                cancelLookup();
+                setCover(selection.cover());
+            }
+            return;
+        }
 
         recordUrl = url;
         cancelLookup();
@@ -46,8 +56,7 @@ final class CloudVideoMusicRecord {
             setCover(null);
             return;
         }
-        if (selection != null && selection.cover() != null
-                && CloudMusicCatalog.trackKey(url).equals(CloudMusicCatalog.trackKey(selection.url()))) {
+        if (selection != null && selection.cover() != null) {
             setCover(selection.cover());
             return;
         }
@@ -64,7 +73,7 @@ final class CloudVideoMusicRecord {
 
     Component playingLabel() {
         if (playingTitle == null) return Component.empty();
-        return spinning ? CloudVideoScreen.tr("record_playing", "Now playing · %s", playingTitle)
+        return !playingPaused ? CloudVideoScreen.tr("record_playing", "Now playing · %s", playingTitle)
                 : CloudVideoScreen.tr("record_paused", "Paused · %s", playingTitle);
     }
 
@@ -87,6 +96,7 @@ final class CloudVideoMusicRecord {
         cover = null;
         playingTitle = null;
         spinning = false;
+        playingPaused = false;
         phase = 0L;
         lastFrame = 0L;
     }

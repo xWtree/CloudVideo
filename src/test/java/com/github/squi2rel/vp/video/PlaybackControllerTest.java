@@ -58,6 +58,73 @@ class PlaybackControllerTest {
     }
 
     @Test
+    void naturalRepeatSkipsTheIdleDelayWhileFailuresKeepTheRetryPath() {
+        for (var mode : List.of(PlaybackMode.REPEAT_ONE, PlaybackMode.REPEAT_ALL)) {
+            var delayed = new ArrayList<Runnable>();
+            var fixture = new Fixture((task, delay) -> delayed.add(task));
+            fixture.mode(mode);
+            var media = info("A", "https://example.com/a.mp4", "");
+            fixture.add(media);
+            long generation = fixture.controller.generation();
+            fixture.listener("A").finish();
+            assertTrue(delayed.isEmpty());
+            assertTrue(fixture.controller.generation() > generation);
+            assertSame(media, fixture.controller.currentInfo());
+            fixture.listener("A").fail();
+            assertEquals(1, delayed.size());
+            delayed.removeFirst().run();
+            assertEquals(1, fixture.controller.diagnostics("").retryAttempt());
+        }
+    }
+
+    @Test
+    void singleVideoRepeatsWithoutResolutionOrAnEmptyPlaylistAndRejectsLateStops() {
+        for (var mode : List.of(PlaybackMode.REPEAT_ONE, PlaybackMode.REPEAT_ALL)) {
+            var delayed = new ArrayList<Runnable>();
+            var fixture = new Fixture((task, delay) -> delayed.add(task));
+            fixture.mode(mode);
+            var video = info("Bili", "", "https://www.bilibili.com/video/BV1234567890");
+            fixture.add(video);
+            var firstStop = fixture.listener("Bili").stoppedListener;
+            long generation = fixture.controller.generation();
+            int syncs = fixture.broadcaster.syncs;
+            for (int round = 1; round <= 4; round++) {
+                fixture.listener("Bili").finish();
+                assertEquals(generation + round, fixture.controller.generation());
+                assertSame(video, fixture.controller.currentInfo());
+                assertEquals(List.of(video), fixture.queue.snapshot());
+                assertEquals(syncs + round, fixture.broadcaster.syncs);
+                assertEquals(1, fixture.resolutions);
+                assertTrue(delayed.isEmpty());
+            }
+            firstStop.run();
+            assertEquals(generation + 4, fixture.controller.generation());
+            fixture.mode(PlaybackMode.SEQUENTIAL);
+            fixture.listener("Bili").finish();
+            assertEquals(1, delayed.size());
+            delayed.removeFirst().run();
+            assertTrue(fixture.queue.snapshot().isEmpty());
+        }
+    }
+
+    @Test
+    void expiredOrChangedPlaybackMustReturnToTheResolver() {
+        var expired = new Fixture();
+        expired.mode(PlaybackMode.REPEAT_ONE);
+        expired.add(new VideoInfo("player", "old", "https://example.com/old.mp4", "https://example.com/song",
+                1L, true, new String[0], 1_000));
+        expired.listener("old").finish();
+        assertEquals(2, expired.resolutions);
+
+        var changed = new Fixture();
+        changed.mode(PlaybackMode.REPEAT_ALL);
+        changed.add(info("new", "", "https://www.bilibili.com/video/BV1234567890"));
+        changed.screen.metadata.set(ScreenMetadata.KEY_BILIBILI_QUALITY, MetaValue.ofInt(80));
+        changed.listener("new").finish();
+        assertEquals(2, changed.resolutions);
+    }
+
+    @Test
     void repeatQueueRotatesCompletedItems() {
         Fixture fixture = new Fixture();
         VideoInfo first = info("A", "https://example.com/a.mp4", "");
@@ -321,8 +388,13 @@ class PlaybackControllerTest {
         private final RecordingBroadcaster broadcaster;
         private final Map<String, FakeListener> listeners = new HashMap<>();
         private final PlaybackController controller;
+        private int resolutions;
 
         private Fixture() {
+            this((command, delay) -> command.run());
+        }
+
+        private Fixture(PlaybackController.DelayedExecutor delayed) {
             area = new VideoArea(new Vector3f(), new Vector3f(1), "area", "world");
             area.initServer();
             area.addPlayer(UUID.randomUUID());
@@ -335,7 +407,10 @@ class PlaybackControllerTest {
                     screen,
                     queue,
                     broadcaster,
-                    (info, settings) -> "bad-source".equals(info.rawPath()) ? null : info,
+                    (info, settings) -> {
+                        resolutions++;
+                        return "bad-source".equals(info.rawPath()) ? null : info;
+                    },
                     (url, settings) -> null,
                     info -> listeners.computeIfAbsent(info.name(), ignored ->
                             VideoListeners.awaitsClientPlaybackResolution(info)
@@ -343,7 +418,7 @@ class PlaybackControllerTest {
                                     : new FakeListener()),
                     Runnable::run,
                     Runnable::run,
-                    (command, delay) -> command.run()
+                    delayed
             );
         }
 

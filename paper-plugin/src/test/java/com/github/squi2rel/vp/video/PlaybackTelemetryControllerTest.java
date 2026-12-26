@@ -51,6 +51,38 @@ class PlaybackTelemetryControllerTest {
         assertFalse(probe.isPlaying());
     }
 
+    @Test
+    void oldProbeDoesNotSurviveRepeatAndCannotDetachTheNextProbe() {
+        VideoArea area = new VideoArea(new Vector3f(), new Vector3f(1), "area", "world");
+        area.initServer();
+        area.addPlayer(UUID.randomUUID());
+        var screen = new VideoScreen(area, "repeat", new Vector3f(), new Vector3f(1, 0, 0),
+                new Vector3f(1, 1, 0), new Vector3f(0, 1, 0), "");
+        screen.metadata.set(ScreenMetadata.KEY_PLAYBACK_MODE, MetaValue.ofString("REPEAT_ONE"));
+        var queue = new PlaybackQueue(screen);
+        var clocks = new java.util.ArrayList<FakeListener>();
+        var controller = new PlaybackController(screen, queue, new ScreenBroadcaster(screen),
+                (info, settings) -> info, (url, settings) -> null, info -> {
+                    var clock = new FakeListener();
+                    clocks.add(clock);
+                    return new TelemetryVideoListener(clock, null);
+                }, Runnable::run, Runnable::run, (command, delay) -> command.run());
+        queue.add(new VideoInfo("player", "repeat", "https://example.com/repeat.mp4", "",
+                -1, true, new String[0], 1_000L));
+        controller.playNext();
+        var first = new FakeListener();
+        controller.applyTelemetryRequest(true, ignored -> first);
+        assertTrue(first.isPlaying());
+        clocks.getFirst().stoppedCallback.run();
+        assertFalse(first.isPlaying());
+        var next = new FakeListener();
+        controller.applyTelemetryRequest(true, ignored -> next);
+        clocks.getFirst().stoppedCallback.run();
+        assertTrue(next.isPlaying());
+        controller.close();
+        assertFalse(next.isPlaying());
+    }
+
     private static final class FakeListener implements IVideoListener {
         private boolean playing;
         private Consumer<Boolean> playingCallback = ignored -> {

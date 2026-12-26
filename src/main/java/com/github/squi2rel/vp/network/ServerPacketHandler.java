@@ -128,11 +128,15 @@ public class ServerPacketHandler {
                     requestError(player, requestId, VpTranslation.of("error.videoplayer.play_url_invalid_length", "Video URL is invalid"));
                     return;
                 }
-                OrderedPlayAdmissions.Reservation reservation = screen.reservePlayAdmission(result -> {
+                if (screen.containsPlayRequest(url)) {
+                    requestError(player, requestId, OrderedPlayAdmissions.DUPLICATE);
+                    return;
+                }
+                OrderedPlayAdmissions.Reservation reservation = screen.reservePlayAdmission(url, result -> {
                     if (result.success()) {
                         requestOk(player, requestId);
                     } else {
-                        requestError(player, requestId, VpTranslation.of("message.videoplayer.source_unresolved", "Unable to resolve video source"));
+                        requestError(player, requestId, VpTranslations.from(result.error(), "message.videoplayer.source_unresolved", "Unable to resolve video source"));
                     }
                 });
                 if (reservation == null) {

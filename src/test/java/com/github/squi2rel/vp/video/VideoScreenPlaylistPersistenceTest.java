@@ -51,6 +51,36 @@ class VideoScreenPlaylistPersistenceTest {
         assertEquals(List.of(current, second), queue.snapshot());
     }
 
+    @Test
+    void deduplicatesPerScreenBySourceAndPartIncludingRestoredAndRotatedQueues() {
+        var area = new VideoArea(new Vector3f(), new Vector3f(2), "area", "world");
+        var queue = new PlaybackQueue(screen(area));
+        var other = new PlaybackQueue(screen(area));
+        var song = new VideoInfo("first", "A", "https://example.com/signed1", "https://music.163.com/song?id=42",
+                -1L, true, VideoParams.audioOnlyParams());
+        var again = new VideoInfo("second", "B", "https://example.com/signed2", "https://music.163.com/#/song?id=42&share=1",
+                -1L, true, VideoParams.audioOnlyParams());
+        var part = info("one", "BV1234567890");
+        var next = info("two", "BV1234567890?p=2");
+        queue.restore(List.of(song, again, part, info("share", "https://www.bilibili.com/video/BV1234567890/?p=1"), next));
+        assertEquals(List.of(song, part, next), queue.snapshot());
+        assertTrue(other.add(again));
+        assertFalse(queue.add(again));
+        queue.advance(PlaybackMode.REPEAT_ONE, true);
+        assertEquals(List.of(song, part, next), queue.snapshot());
+        queue.advance(PlaybackMode.REPEAT_ALL, true);
+        assertTrue(PlaybackQueue.wasPlayed(queue.revision(), 2));
+        assertTrue(queue.editUpcoming(queue.revision(), 2, true));
+        assertTrue(PlaybackQueue.wasPlayed(queue.revision(), 1));
+        assertFalse(PlaybackQueue.wasPlayed(queue.revision(), 2));
+        assertTrue(queue.editUpcoming(queue.revision(), 1, false));
+        assertTrue(queue.add(again));
+        assertFalse(PlaybackQueue.wasPlayed(queue.revision(), 2));
+        var kg = info("track", "https://www.kugou.com/yy/index.php?r=play/getdata&hash=ABCD0123456789ABCD0123456789ABCD");
+        assertTrue(queue.add(kg));
+        assertFalse(queue.add(info("track", "https://m.kugou.com/song?hash=abcd0123456789abcd0123456789abcd")));
+    }
+
     private static VideoScreen screen(VideoArea area) {
         return new VideoScreen(area, "screen", new Vector3f(), new Vector3f(1, 0, 0),
                 new Vector3f(1, 1, 0), new Vector3f(0, 1, 0), "");

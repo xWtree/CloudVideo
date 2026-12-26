@@ -8,12 +8,12 @@ import net.minecraft.network.chat.Component;
 
 import static com.github.squi2rel.vp.creation.CloudVideoSkin.*;
 
-final class CloudVideoAuthorButton extends CloudVideoButton {
+final class CloudVideoAuthorButton extends CloudVideoListItem {
     private final Author author;
     private final CloudVideoCovers covers;
 
     CloudVideoAuthorButton(int x, int y, int width, Author author, CloudVideoCovers covers, Runnable action) {
-        super(x, y, width, 61, Component.literal(author.name()), false, false, action);
+        super(x, y, width, 61, Component.literal(author.name()), false, action);
         this.author = author;
         this.covers = covers;
     }

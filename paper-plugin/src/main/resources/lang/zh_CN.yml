@@ -91,6 +91,8 @@ error.videoplayer.playback_mode_invalid: "<red>播放模式无效</red>"
 error.videoplayer.playback_stale: "<red>播放控制请求已过期</red>"
 error.videoplayer.player_only: "<red>只有玩家可以使用此命令</red>"
 error.videoplayer.protocol_mismatch: "<red>CloudVideo 客户端版本 <arg:0> 与服务端版本 <arg:1> 不兼容</red>"
+# 同一屏幕正在播放、待播或解析中的相同视频或歌曲，提示文本支持 MiniMessage。
+error.videoplayer.queue_duplicate: "<yellow>此屏幕正在播放或已排入相同内容</yellow>"
 error.videoplayer.queue_full: "<red>播放队列已满，请稍后再试。</red>"
 error.videoplayer.request_failed: "<red>请求失败: <arg:0></red>"
 error.videoplayer.request_incomplete: "<red>请求未完成</red>"

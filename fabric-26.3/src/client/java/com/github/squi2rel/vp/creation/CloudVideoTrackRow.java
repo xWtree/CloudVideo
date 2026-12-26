@@ -7,8 +7,8 @@ import net.minecraft.network.chat.Component;
 
 import static com.github.squi2rel.vp.creation.CloudVideoSkin.*;
 
-final class CloudVideoTrackRow extends CloudVideoButton {
-    static final int HEIGHT = 32;
+final class CloudVideoTrackRow extends CloudVideoListItem {
+    static final int HEIGHT = 38;
     static final int TITLE_X = 45;
     static final int ARTIST_X = 474;
     static final int DURATION_MARGIN = 18;
@@ -17,7 +17,7 @@ final class CloudVideoTrackRow extends CloudVideoButton {
     private final Component artist;
     private final Component duration;
     CloudVideoTrackRow(int x, int y, int width, Video track, boolean selected, Runnable select) {
-        super(x, y, width, HEIGHT - 2, Component.literal(track.title()), false, selected, select);
+        super(x, y, width, HEIGHT - 2, Component.literal(track.title()), selected, select);
         var font = Minecraft.getInstance().font;
         title = fit(font, selected ? semibold(getMessage()) : getMessage(), ARTIST_X - TITLE_X - 18);
         artist = fit(font, Component.literal(track.author()), width - ARTIST_X - 102);

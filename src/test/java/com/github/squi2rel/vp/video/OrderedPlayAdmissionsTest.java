@@ -185,6 +185,26 @@ class OrderedPlayAdmissionsTest {
         assertEquals(0, fixture.admissions.pendingCount());
     }
 
+    @Test
+    void rejectsDuplicatesWhilePendingAndAfterOutOfOrderResolution() {
+        Fixture fixture = new Fixture();
+        var results = new ArrayList<OrderedPlayAdmissions.Result>();
+        var first = fixture.admissions.reserve("BV1234567890", results::add);
+        assertNotNull(first);
+        assertNull(fixture.admissions.reserve("https://www.bilibili.com/video/BV1234567890?p=1", results::add));
+        var second = fixture.admissions.reserve("https://b23.tv/test", results::add);
+        var pending = new CompletableFuture<VideoInfo>();
+        fixture.admissions.attach(first, pending);
+        fixture.admissions.attach(second, CompletableFuture.completedFuture(info("A")));
+        pending.complete(info("A"));
+        assertEquals(1, fixture.screen.accepted.size());
+        assertEquals(2, results.size());
+        assertTrue(results.getFirst().success());
+        assertFalse(results.getLast().success());
+        assertEquals(0, fixture.admissions.pendingCount());
+        assertNotNull(fixture.admissions.reserve("BV1234567890?p=2", results::add));
+    }
+
     private static VideoInfo info(String name) {
         return new VideoInfo("player", name, "https://example.com/" + name + ".mp4", "", -1, true, new String[0], 1_000);
     }

@@ -8,6 +8,7 @@ final class TelemetryVideoListener implements IVideoListener {
     private final Object lock = new Object();
     private volatile IVideoListener telemetry;
     private boolean listening;
+    private boolean finished;
 
     TelemetryVideoListener(IVideoListener playback, IVideoListener telemetry) {
         this.playback = Objects.requireNonNull(playback, "playback");
@@ -38,7 +39,14 @@ final class TelemetryVideoListener implements IVideoListener {
 
     @Override
     public void stopped(Runnable stopped) {
-        playback.stopped(stopped);
+        playback.stopped(() -> {
+            // 播放时钟可能先于采样解码器结束。换轮前先交还旧探针的资源。
+            try {
+                finishTelemetry();
+            } finally {
+                if (stopped != null) stopped.run();
+            }
+        });
     }
 
     @Override
@@ -68,6 +76,7 @@ final class TelemetryVideoListener implements IVideoListener {
         playback.listen();
         IVideoListener current;
         synchronized (lock) {
+            if (finished) return;
             listening = true;
             current = telemetry;
         }
@@ -76,17 +85,23 @@ final class TelemetryVideoListener implements IVideoListener {
 
     @Override
     public void cancel() {
+        try {
+            finishTelemetry();
+        } finally {
+            playback.cancel();
+        }
+    }
+
+    private void finishTelemetry() {
         IVideoListener current;
         synchronized (lock) {
+            if (finished) return;
+            finished = true;
             listening = false;
             current = telemetry;
             telemetry = null;
         }
-        try {
-            playback.cancel();
-        } finally {
-            if (current != null) current.cancel();
-        }
+        if (current != null) current.cancel();
     }
 
     boolean attachTelemetry(IVideoListener next) {
@@ -94,7 +109,7 @@ final class TelemetryVideoListener implements IVideoListener {
         IVideoListener previous;
         boolean start;
         synchronized (lock) {
-            if (telemetry == next) return false;
+            if (finished || telemetry == next) return false;
             previous = telemetry;
             telemetry = next;
             start = listening;
@@ -116,6 +131,9 @@ final class TelemetryVideoListener implements IVideoListener {
     }
 
     private void startTelemetry(IVideoListener target) {
+        synchronized (lock) {
+            if (!listening || telemetry != target) return;
+        }
         target.playing(ignored -> {
         });
         target.stopped(() -> {
@@ -126,6 +144,11 @@ final class TelemetryVideoListener implements IVideoListener {
         if (progress >= 0L) target.setProgress(progress);
         try {
             target.listen();
+            // 原生启动与时钟回调可能并发。锁外取消，避免在持锁状态调用解码器。
+            synchronized (lock) {
+                if (listening && telemetry == target) return;
+            }
+            target.cancel();
         } catch (Throwable error) {
             failTelemetry(target);
         }

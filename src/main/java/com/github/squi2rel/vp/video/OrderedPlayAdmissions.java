@@ -2,10 +2,12 @@ package com.github.squi2rel.vp.video;
 
 import com.github.squi2rel.vp.DataHolder;
 import com.github.squi2rel.vp.provider.VideoInfo;
+import com.github.squi2rel.vp.i18n.TranslatableIllegalArgumentException;
+import com.github.squi2rel.vp.i18n.VpTranslation;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.HashSet;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -50,11 +52,28 @@ public final class OrderedPlayAdmissions {
         this.lifecycleCurrent = lifecycleCurrent;
     }
 
+    public static final VpTranslation DUPLICATE = VpTranslation.of(
+            "error.videoplayer.queue_duplicate", "Already playing or queued on this screen");
+
     public Reservation reserve(Consumer<Result> callback) {
+        return reserve("", callback);
+    }
+
+    boolean contains(String key) {
+        if (key.isEmpty()) return false;
+        for (var pendingItem : pending.values()) {
+            if (key.equals(pendingItem.mediaKey)) return true;
+        }
+        return false;
+    }
+
+    Reservation reserve(String url, Consumer<Result> callback) {
         if (closed || !screen.serverActive() || screen.queueSize() + pending.size() >= PlaybackQueue.MAX_ITEMS) return null;
+        String key = QueueMedia.key(url);
+        if (contains(key) || screen.hasQueuedMedia(key)) return null;
         long sequence = nextSequence++;
         ScreenLifecycleToken token = screen.captureLifecycleToken();
-        pending.put(sequence, new PendingAdmission(sequence, token, callback));
+        pending.put(sequence, new PendingAdmission(sequence, token, key, callback));
         return new Reservation(sequence, token);
     }
 
@@ -121,13 +140,24 @@ public final class OrderedPlayAdmissions {
     private void drain() {
         ArrayList<PendingAdmission> drained = new ArrayList<>();
         ArrayList<VideoInfo> accepted = new ArrayList<>();
+        // 短链和原链接可能指向同一个内容，按预约顺序决定哪条请求入队。
+        var additions = new HashSet<String>();
         while (true) {
             advanceCommitCursor();
             PendingAdmission admission = pending.get(nextCommitSequence);
             if (admission == null || !admission.completed) break;
             pending.remove(nextCommitSequence++);
             drained.add(admission);
-            if (admission.error == null && admission.info != null) accepted.add(admission.info);
+            if (admission.error != null || admission.info == null) continue;
+            String key = QueueMedia.key(admission.info);
+            if (!key.isEmpty() && (screen.hasQueuedMedia(key) || !additions.add(key))) {
+                admission.error = new TranslatableIllegalArgumentException(DUPLICATE);
+            } else if (screen.queueSize() + accepted.size() >= PlaybackQueue.MAX_ITEMS) {
+                admission.error = new TranslatableIllegalArgumentException(
+                        VpTranslation.of("error.videoplayer.queue_full", "Video queue is full"));
+            } else {
+                accepted.add(admission.info);
+            }
         }
         if (!accepted.isEmpty()) screen.addResolvedInfos(accepted);
         for (PendingAdmission admission : drained) {
@@ -178,6 +208,7 @@ public final class OrderedPlayAdmissions {
     private static final class PendingAdmission {
         private final long sequence;
         private final ScreenLifecycleToken token;
+        private final String mediaKey;
         private final Consumer<Result> callback;
         private CompletableFuture<VideoInfo> future;
         private CompletableFuture<VideoInfo> sourceFuture;
@@ -186,9 +217,10 @@ public final class OrderedPlayAdmissions {
         private boolean completed;
         private boolean notified;
 
-        private PendingAdmission(long sequence, ScreenLifecycleToken token, Consumer<Result> callback) {
+        private PendingAdmission(long sequence, ScreenLifecycleToken token, String mediaKey, Consumer<Result> callback) {
             this.sequence = sequence;
             this.token = token;
+            this.mediaKey = mediaKey;
             this.callback = callback;
         }
     }

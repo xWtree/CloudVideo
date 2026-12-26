@@ -385,7 +385,7 @@ class VideoPacketsLimitsTest {
     }
 
     private static VideoInfo info(String name) {
-        return new VideoInfo("player", name, "https://example.com/video", "", -1, true, new String[0], 1_000);
+        return new VideoInfo("player", name, "https://example.com/video/" + name, "", -1, true, new String[0], 1_000);
     }
 
     private static VideoScreen screen() {

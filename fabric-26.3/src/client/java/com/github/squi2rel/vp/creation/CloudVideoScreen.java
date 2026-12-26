@@ -15,6 +15,7 @@ import com.github.squi2rel.vp.video.ClientVideoArea;
 import com.github.squi2rel.vp.video.ClientVideoScreen;
 import com.github.squi2rel.vp.video.MetaValue;
 import com.github.squi2rel.vp.video.PlaybackMode;
+import com.github.squi2rel.vp.video.PlaybackQueue;
 import com.github.squi2rel.vp.video.ScreenMetadata;
 import com.github.squi2rel.vp.ScreenRenderer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -47,7 +48,7 @@ public final class CloudVideoScreen extends Screen {
     private static final int QUEUE_MENU_ROW = 32;
     private static final int QUEUE_MENU_PADDING = 6;
     private static final PlaybackMode[] PLAYBACK_MODES = PlaybackMode.values();
-    private static final int WATCH_GROUP_Y = 220;
+    private static final int WATCH_GROUP_Y = 255;
     private static final int WATCH_ROW_HEIGHT = 33;
     private static final int WATCH_SCREENS_Y = WATCH_GROUP_Y + WATCH_ROW_HEIGHT;
     private static final int WATCH_GROUP_INSET = 30;
@@ -60,13 +61,17 @@ public final class CloudVideoScreen extends Screen {
     private static final int HEADER_TOOL_WIDTH = 106;
     private static final int HEADER_CLOSE_INSET = 42;
     private static final int COVER_WIDTH = 438;
-    private static final int FEATURE_TEXT_X = 657;
-    private static final float FEATURE_TITLE_SCALE = 1.3f;
+    private static final int FEATURE_TEXT_X = CloudVideoPanelGrid.CONTENT_X + COVER_WIDTH + 20;
+    private static final int VIDEO_GRID_Y = 169;
+    private static final int VIDEO_GRID_COLUMNS = 4;
+    private static final int VIDEO_GRID_GAP = 10;
+    private static final int VIDEO_GRID_STEP = CloudVideoGridTile.HEIGHT + VIDEO_GRID_GAP;
+    private static final int LIST_INSET = 10;
+    private static final int AUTHOR_STEP = 70;
     private static final int EPISODES_PER_PAGE = 12;
     private static final int CATALOG_TABS_X = 501;
     private static final int CATALOG_TAB_WIDTH = 82;
     private static final Feed[] FEEDS = Feed.values();
-    private static final int AUTHOR_ROWS = 6;
     private static final int HEADING_CENTER_Y = 137;
     private static final int EPISODE_ROW_Y = 448;
     private static final int EPISODE_ROW_HEIGHT = 43;
@@ -83,6 +88,10 @@ public final class CloudVideoScreen extends Screen {
     private final Screen parent;
     private final CloudVideoPlaybackSettings playbackSettings = new CloudVideoPlaybackSettings();
     private final CloudVideoCovers covers = new CloudVideoCovers();
+    private final CloudVideoFavoriteList favoriteList = new CloudVideoFavoriteList();
+    private CloudVideoFavorites favorites;
+    private Component favoriteChange;
+    private String currentFavoriteUrl = "";
     private final CloudVideoMusicRecord musicRecord = new CloudVideoMusicRecord();
     private Tab tab;
     private Tab advancedReturnTab = Tab.BUILD;
@@ -97,14 +106,15 @@ public final class CloudVideoScreen extends Screen {
     private List<Episode> episodes = List.of();
     private int episodeIndex;
     private int episodeOffset;
-    private boolean episodePanel;
     private boolean bangumi;
     private boolean authorSearch;
     private Feed feed = Feed.RECOMMENDED;
+    private BiliCatalogClient.PageSource pageSource = BiliCatalogClient.PageSource.STANDARD;
     private boolean music;
     private boolean kugou;
     private List<Author> authors = List.of();
     private Author openedAuthor;
+    private AuthorReturnState authorReturnState;
     private List<Video> videos = List.of();
     private Video selected;
     private List<Component> featureTitle = List.of();
@@ -119,14 +129,23 @@ public final class CloudVideoScreen extends Screen {
     private boolean loadAttempted;
     private boolean hasNext;
     private boolean sending;
+    private CloudVideoQueueBatch queueBatch;
     private boolean skipping;
     private boolean editingQueue;
     private int page = 1;
     private int requestedPage = 1;
-    private int offset;
+    private final CloudVideoCatalogView catalog = new CloudVideoCatalogView();
+    private CloudVideoPageWindow<Video> mediaPages;
+    private CloudVideoPageWindow<Author> authorPages;
+    private BiliCatalogClient.Call<BiliCatalogClient.Page> adjacent;
+    private int adjacentPage;
+    private double restoreScroll = -1;
+    private int firstCover = -1;
+    private int lastCover = -1;
+    private CloudVideoButton previousPage;
+    private CloudVideoButton nextPageButton;
     private int queueOffset;
-    private int tileCount;
-    private int featureY, featureH, tileY, tileH, footerY;
+    private int footerY;
     private int left, top, right, bottom, bodyX, bodyW, sidebarW;
     private static final int ADVANCED_TOP = 60;
     private static final int AREA_HEADING_Y = 97;
@@ -186,12 +205,23 @@ public final class CloudVideoScreen extends Screen {
         panelScale = Math.max(0.01f, panelScale);
         panelX = (width - DESIGN_WIDTH * panelScale) / 2f;
         panelY = (height - DESIGN_HEIGHT * panelScale) / 2f;
+        var configDir = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir();
+        favorites = CloudVideoFavorites.forAccount(configDir.resolve("cloudvideo/favorites")
+                .resolve(minecraft.getUser().getProfileId() + ".json"));
         CloudVideoDependencies.checkOnFirstOpen();
         layout();
         if (tab == Tab.VIDEO && !loadAttempted && (!authorSearch || !query.isBlank())) fetch(requestedPage);
     }
 
     void layout() {
+        if (tab != Tab.VIDEO || !music && selected != null) pauseCatalog();
+        catalog.clear();
+        previousPage = null;
+        nextPageButton = null;
+        firstCover = lastCover = -1;
+        if (queueBatch != null) queueBatch.checkCurrent();
+        if (tab != Tab.FAVORITES) favoriteList.close();
+        if (tab != Tab.VIDEO) covers.close();
         if (tab != Tab.BUILD) confirmingDeletion = null;
         if (tab != Tab.VIDEO || !music) musicRecord.close();
         if (tab != Tab.SETTINGS) playbackSettings.flush();
@@ -231,11 +261,15 @@ public final class CloudVideoScreen extends Screen {
         }
         if (usesWatchSelection()) refreshWatchSelection();
         layoutPlaybackNav();
-        if (tab == Tab.VIDEO || tab == Tab.QUEUE) layoutWatchSidebar();
+        if (watchTab()) layoutWatchSidebar();
         switch (tab) {
             case VIDEO -> {
                 if (music) layoutMusic();
                 else layoutVideo();
+            }
+            case FAVORITES -> {
+                footerY = 636;
+                textField = favoriteList.layout(this, favorites, bodyX, bodyW);
             }
             case QUEUE -> layoutQueue();
             case BUILD -> layoutBuild();
@@ -248,8 +282,12 @@ public final class CloudVideoScreen extends Screen {
         }
     }
 
+    private boolean watchTab() {
+        return tab == Tab.VIDEO || tab == Tab.QUEUE || tab == Tab.FAVORITES;
+    }
+
     private boolean usesWatchSelection() {
-        return tab == Tab.VIDEO || tab == Tab.QUEUE
+        return watchTab()
                 || tab == Tab.SETTINGS && playbackSettings.adjustmentsOpen();
     }
 
@@ -271,6 +309,8 @@ public final class CloudVideoScreen extends Screen {
         button(x, 107, width, 30, tr("music_playback", "Music playback"), false, tab == Tab.VIDEO && music,
                 () -> showSource(true)).leadingIcon(Icon.MUSIC);
         nav(Tab.QUEUE, tr("queue", "Queue"), x, SIDEBAR_QUEUE_Y, width, tab == Tab.QUEUE).leadingIcon(Icon.QUEUE);
+        if (watchTab()) nav(Tab.FAVORITES, tr("favorites", "My favorites"), x, SIDEBAR_QUEUE_Y + 35, width,
+                tab == Tab.FAVORITES).leadingIcon(Icon.BOOKMARK);
     }
 
     private void refreshWatchSelection() {
@@ -291,6 +331,7 @@ public final class CloudVideoScreen extends Screen {
             feedback = Component.empty();
         }
         destination = target;
+        if (queueBatch != null) queueBatch.checkCurrent();
         if ((firstRoster || previous != displayedDestination) && displayedDestination != null) {
             for (int i = 0; i < watchRows.size(); i++) {
                 if (watchRows.get(i).screen() == displayedDestination) {
@@ -340,57 +381,215 @@ public final class CloudVideoScreen extends Screen {
 
     private void layoutVideo() {
         footerY = 594;
-        layoutCatalogTabs();
         layoutSearchBar(SEARCH_Y);
-        tileCount = 4;
-        int tileW = (bodyW - (tileCount - 1) * 10) / tileCount;
-        featureY = 169;
-        tileH = 154;
-        tileY = 429;
-        featureH = 248;
-        if (authorSearch && openedAuthor == null && !authors.isEmpty()) {
+        if (selected != null) {
+            layoutVideoDetail();
+            return;
+        }
+        if (openedAuthor != null || authorReturnState != null) {
+            button(bodyX, HEADING_CENTER_Y - 15, 78, 30, tr("back_short", "Back"), false, false, this::closeAuthor)
+                    .leadingIcon(Icon.PREVIOUS);
+            if (openedAuthor != null) {
+                button(bodyX + bodyW - 330, HEADING_CENTER_Y - 15, 115, 30,
+                        tr("author_site", "Open Bilibili"), false, false, () ->
+                                net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this,
+                                        java.net.URI.create("https://space.bilibili.com/" + openedAuthor.id())));
+                button(bodyX + bodyW - 207, HEADING_CENTER_Y - 15, 127, 30,
+                        tr("creator_copy", "Copy profile link"), false, false, () -> {
+                            minecraft.keyboardHandler.setClipboard("https://space.bilibili.com/" + openedAuthor.id());
+                            feedback = tr("link_copied", "Link copied");
+                        });
+            }
+        } else {
+            layoutCatalogTabs();
+        }
+        boolean creators = authorSearch && openedAuthor == null;
+        if (catalogFailed && (!videos.isEmpty() || !authors.isEmpty())) {
+            button(bodyX + bodyW - 92, 64, 92, 27, tr("retry", "Retry"), false, false,
+                    () -> fetch(requestedPage));
+        }
+        if (creators && !authors.isEmpty()) {
             layoutAuthors();
             return;
         }
-        if (catalogFailed && selected == null) {
-            button(bodyX + bodyW - 114, featureY + 17, 98, CONTROL, tr("retry", "Retry"), false, false, () -> fetch(1));
-        }
-        if (openedAuthor != null) {
-            button(938, HEADING_CENTER_Y - 15, 61, 30, tr("back_short", "Back"), false, false, this::closeAuthor);
-        }
-        int detailsX = FEATURE_TEXT_X;
-        if (selected != null) {
-            int actionY = 312;
-            int playW = 56;
-            int queueW = 104;
-            playButton = button(detailsX, actionY, playW, CONTROL, tr("play_now", "Play"), true, false, () -> submitPlayback(false));
-            queueButton = button(detailsX + playW + 5, actionY, queueW, CONTROL, tr("enqueue", "Add to queue"),
-                    false, false, () -> submitPlayback(true));
-            if (selected.hasEpisodes()) button(detailsX + playW + queueW + 13, actionY, 92, CONTROL,
-                    tr("episodes", "Episodes"), false, episodePanel, this::toggleEpisodes);
-            updatePlayButton();
-        }
-        List<Video> displayed = new ArrayList<>();
-        if (selected != null) displayed.add(selected);
-        if (episodePanel) {
-            layoutEpisodePicker();
-            showCovers(displayed);
+        if (videos.isEmpty()) {
+            covers.showImages(List.of());
+            if (catalogFailed) {
+                button(bodyX + bodyW - 114, VIDEO_GRID_Y + 19, 98, CONTROL, tr("retry", "Retry"),
+                        false, false, () -> fetch(requestedPage));
+            }
+            if (page > 1 || hasNext) catalogArrows();
             return;
         }
-        boolean previous = offset > 0 || page > 1;
-        boolean next = offset + tileCount < videos.size() || hasNext;
-        if (openedAuthor == null) catalogArrows(previous, next);
-        int start = openedAuthor == null ? offset : 0;
-        for (int i = start; i < Math.min(videos.size(), start + tileCount); i++) {
+
+        ensureMediaPages();
+        catalog.configure(bodyX, bodyW, VIDEO_GRID_Y, footerY - LIST_INSET,
+                mediaPages.rows(), VIDEO_GRID_STEP, VIDEO_GRID_GAP, 72);
+        int available = bodyW - LIST_INSET;
+        for (int i = 0; i < videos.size(); i++) {
             Video video = videos.get(i);
-            displayed.add(video);
-            addRenderableWidget(new CloudVideoTile(bodyX + (i - start) * (tileW + 10), tileY, tileW, tileH, video, covers,
-                    video.equals(selected), () -> {
-                selectVideo(video);
-                layout();
-            }));
+            int column = mediaPages.columnAt(i);
+            int x = CloudVideoPanelGrid.columnX(bodyX, available, VIDEO_GRID_COLUMNS, column);
+            int width = CloudVideoPanelGrid.columnWidth(available, VIDEO_GRID_COLUMNS, column);
+            addCatalogItem(new CloudVideoGridTile(x, mediaPages.rowAt(i) * VIDEO_GRID_STEP, width, video, covers,
+                    () -> openVideoDetails(video)));
         }
-        showCovers(displayed);
+        catalogArrows();
+        updateVisibleCovers();
+    }
+
+    private void addCatalogItem(CloudVideoListItem item) {
+        item.active = request == null;
+        catalog.add(item);
+        addWidget(item);
+    }
+
+    private void ensureMediaPages() {
+        if (mediaPages == null || mediaPages.items() != videos) {
+            mediaPages = new CloudVideoPageWindow<>(page, videos, hasNext, music ? 1 : VIDEO_GRID_COLUMNS);
+            catalog.reset();
+        }
+    }
+
+    // 预取上下各一行，仅在可见范围发生变化时更新纹理。
+    private void updateVisibleCovers() {
+        if (music || selected != null) return;
+        boolean creators = authorSearch && openedAuthor == null;
+        if (creators ? authors.isEmpty() || authorPages == null : videos.isEmpty() || mediaPages == null) return;
+        int first = Math.max(0, catalog.firstRow() - 1);
+        int last = catalog.lastRow() + 1;
+        if (first == firstCover && last == lastCover) return;
+        firstCover = first;
+        lastCover = last;
+        if (creators) {
+            int end = Math.min(authors.size(), last + 1);
+            covers.showImages(authors.subList(Math.min(first, end), end).stream()
+                    .map(Author::avatar).filter(java.util.Objects::nonNull).toList());
+        } else {
+            int start = 0;
+            while (start < videos.size() && mediaPages.rowAt(start) < first) start++;
+            int end = start;
+            while (end < videos.size() && mediaPages.rowAt(end) <= last) end++;
+            covers.show(videos.subList(start, end), null, 0);
+        }
+    }
+
+    private void closeVideoDetail() {
+        selectVideo(null);
+        feedback = Component.empty();
+        layout();
+    }
+
+    private void layoutVideoDetail() {
+        button(bodyX, HEADING_CENTER_Y - 15, 114, 30, tr("back_to_results", "Back to list"),
+                false, false, this::closeVideoDetail).leadingIcon(Icon.PREVIOUS);
+        int detailX = FEATURE_TEXT_X;
+        int actionY = 360;
+        playButton = button(detailX, actionY, 102, CONTROL, tr("play_now", "Play"), true, false,
+                () -> submitPlayback(false));
+        queueButton = button(detailX + 112, actionY, 142, CONTROL, tr("enqueue", "Add to queue"),
+                false, false, () -> submitPlayback(true));
+        if (openedAuthor == null && (!selected.authorId().isBlank() || !selected.author().isBlank())) {
+            Component authorAction = selected.authorId().isBlank() ? tr("creator_search", "Find creator")
+                    : tr("creator_home", "Creator");
+            button(detailX, 289, 112, 30, authorAction, false, false, this::openSelectedAuthor);
+        }
+        if (selected.season().isEmpty() || !episodes.isEmpty()) {
+            favoriteButton(bodyX + bodyW - 234, HEADING_CENTER_Y - 15, 116, selectedFavorite(), episodeRequest == null);
+            button(bodyX + bodyW - 108, HEADING_CENTER_Y - 15, 108, 30, tr("share_link", "Copy link"), false, false, () -> {
+                minecraft.keyboardHandler.setClipboard(selectedUrl());
+                feedback = tr("link_copied", "Link copied");
+            });
+        }
+        if (selected.supportsEpisodeLookup()) {
+            if (episodeRequest == null && episodes.isEmpty() && !episodesFailed && episodeStatus.getString().isBlank()) {
+                loadEpisodes();
+            }
+            if (episodesFailed || episodes.size() > 1) layoutEpisodePicker();
+        }
+        updatePlayButton();
+        float pixelsPerUnit = panelScale * minecraft.getWindow().getWidth() / width;
+        int index = Math.max(0, videos.indexOf(selected));
+        covers.show(videos.subList(Math.max(0, index - VIDEO_GRID_COLUMNS),
+                Math.min(videos.size(), index + VIDEO_GRID_COLUMNS + 1)), selected, Math.round(COVER_WIDTH * pixelsPerUnit));
+    }
+
+    private CloudVideoFavorites.Entry selectedFavorite() {
+        String title = selected.title();
+        if (episodes.size() > 1) {
+            var part = episodes.get(episodeIndex);
+            title += "  ·  P" + part.number();
+            if (!part.title().isBlank() && !part.title().equals(selected.title())) title += "  " + part.title();
+        }
+        String cover = selected.cover() == null ? "" : selected.cover().toString();
+        return new CloudVideoFavorites.Entry(selectedUrl(), title, selected.author(), cover, selected.duration());
+    }
+
+    private CloudVideoFavorites.Entry currentFavorite() {
+        if (destination == null || destination.infos.isEmpty() || destination.isIdlePlaying()) return null;
+        var info = destination.currentPlaybackInfo();
+        if (info == null || !info.name().equals(destination.infos.peek().name())) return null;
+        String url = CloudVideoFavorites.canonical(info.rawPath());
+        if (url.isBlank()) url = CloudVideoFavorites.canonical(info.path());
+        return url.isBlank() ? null : new CloudVideoFavorites.Entry(url, info.name(), "", "", "");
+    }
+
+    private void favoriteButton(int x, int y, int width, CloudVideoFavorites.Entry item, boolean enabled) {
+        boolean saved = favorites.contains(item.url());
+        var caption = saved ? tr("favorite_saved", "Saved") : tr("favorite_save", "Save");
+        var control = button(x, y, width, 30, caption, false, saved, () -> toggleFavorite(item));
+        control.leadingIcon(Icon.BOOKMARK);
+        control.active = favorites.ready() && enabled && !item.url().isEmpty();
+    }
+
+    void toggleFavorite(CloudVideoFavorites.Entry entry) {
+        if (!favorites.ready()) return;
+        boolean remove = favorites.contains(entry.url());
+        if (!favorites.toggle(entry)) {
+            feedback = tr("favorites_limit", "Favorites limit reached (%s)", CloudVideoFavorites.LIMIT);
+            return;
+        }
+        favoriteChange = remove ? tr("favorites_removed", "Removed from favorites") : tr("favorites_added", "Added to favorites");
+        layout();
+    }
+
+    boolean canEnqueueFavorites() {
+        return !sending && favorites.ready() && hasPlaybackTarget() && destination.infos.size() < PlaybackQueue.MAX_ITEMS;
+    }
+
+    void enqueueFavorites(List<CloudVideoFavorites.Entry> items) {
+        if (tab != Tab.FAVORITES || items.isEmpty() || !canEnqueueFavorites() || favoriteList.dirty()) return;
+        enqueueBatch(items.stream().map(CloudVideoFavorites.Entry::url).toList());
+    }
+
+    private void enqueueBatch(List<String> urls) {
+        if (sending || urls.isEmpty() || !hasPlaybackTarget()) return;
+        var target = destination;
+        var display = displayedDestination;
+        var origin = tab;
+        var video = selected;
+        int firstEpisode = episodeIndex;
+        sending = true;
+        queueBatch = new CloudVideoQueueBatch(target, urls,
+                () -> minecraft.gui.screen() == this && tab == origin
+                        && displayedDestination == display && destination == target && display.getScreen() == target
+                        && (origin != Tab.VIDEO || !music && selected == video && firstEpisode == episodeIndex)
+                        && hasPlaybackTarget(),
+                message -> feedback = message,
+                () -> {
+                    sending = false;
+                    queueBatch = null;
+                    if (minecraft.gui.screen() != this) return;
+                    if (tab == Tab.FAVORITES) favoriteList.updateActions(this);
+                    if (tab == Tab.VIDEO && playButton != null && queueButton != null) updatePlayButton();
+                });
+        if (origin == Tab.FAVORITES) favoriteList.updateActions(this);
+        if (origin == Tab.VIDEO) updatePlayButton();
+        queueBatch.submitNext();
+    }
+
+    private String selectedUrl() {
+        return episodes.isEmpty() ? selected.url() : episodes.get(episodeIndex).url();
     }
 
     private void layoutCatalogTabs() {
@@ -399,7 +598,8 @@ public final class CloudVideoScreen extends Screen {
             Feed choice = FEEDS[index];
             button(CATALOG_TABS_X + 4 + 86 * index, y, CATALOG_TAB_WIDTH, 30, feedLabel(choice), false,
                     !authorSearch && choice == feed, () -> {
-                        if (choice == feed && !authorSearch && query.isBlank()) return;
+                        if (choice == feed && !authorSearch && query.isBlank() && !catalogFailed
+                                && pageSource == BiliCatalogClient.PageSource.STANDARD) return;
                         feed = choice;
                         openCatalog(choice == Feed.ANIMATION);
                     });
@@ -417,19 +617,26 @@ public final class CloudVideoScreen extends Screen {
         if (!query.isBlank()) {
             button(bodyX + bodyW - 183, MUSIC_NAV_Y, 111, 28, tr("music_back_to_chart", "Back to chart"),
                     false, false, () -> openCatalog(false));
-            if (page > 1 || hasNext) {
-                pageButton(bodyX + bodyW - 59, MUSIC_NAV_Y, 26, -1, () -> fetch(page - 1)).active = page > 1 && request == null;
-                pageButton(bodyX + bodyW - 26, MUSIC_NAV_Y, 26, 1, () -> fetch(page + 1)).active = hasNext && request == null;
-            }
+        }
+        if (page > 1 || hasNext || mediaPages != null && mediaPages.last() > 1) {
+            layoutPageButtons(bodyX + bodyW - 59, MUSIC_NAV_Y);
         }
         if (catalogFailed) {
             button(bodyX + bodyW - 114, MUSIC_FEATURE_Y + 31, 98, CONTROL, tr("retry", "Retry"), false, false, () -> fetch(requestedPage));
         }
         if (request != null || catalogFailed) return;
+        if (selected != null && !selected.author().isBlank()) {
+            button(bodyX + bodyW - 306, MUSIC_NAV_Y, 110, 28, tr("artist_tracks", "Search artist"),
+                    false, false, () -> openCatalog(false, false, selected.author()));
+        }
+        ensureMediaPages();
+        catalog.configure(bodyX, bodyW, MUSIC_LIST_Y, footerY - LIST_INSET, mediaPages.rows(),
+                CloudVideoTrackRow.HEIGHT, 2, CloudVideoTrackRow.HEIGHT);
         for (int i = 0; i < videos.size(); i++) {
             Video track = videos.get(i);
-            int rowY = MUSIC_LIST_Y + i * CloudVideoTrackRow.HEIGHT;
-            addRenderableWidget(new CloudVideoTrackRow(bodyX, rowY, bodyW, track, track.equals(selected), () -> {
+            int rowY = i * CloudVideoTrackRow.HEIGHT;
+            addCatalogItem(new CloudVideoTrackRow(bodyX, rowY, bodyW - LIST_INSET, track, track.equals(selected), () -> {
+                catalog.stop();
                 selectVideo(track);
                 feedback = Component.empty();
                 layout();
@@ -437,6 +644,7 @@ public final class CloudVideoScreen extends Screen {
         }
         if (selected == null) return;
         int right = bodyX + bodyW;
+        favoriteButton(right - 346, MUSIC_FEATURE_Y + 31, 110, selectedFavorite(), true);
         playButton = button(right - 226, MUSIC_FEATURE_Y + 31, 83, CONTROL, tr("play_now", "Play"), true, false, () -> submitPlayback(false));
         queueButton = button(right - 133, MUSIC_FEATURE_Y + 31, 114, CONTROL, tr("enqueue", "Add to queue"), false, false, () -> submitPlayback(true));
         updatePlayButton();
@@ -471,20 +679,36 @@ public final class CloudVideoScreen extends Screen {
         openCatalog(false, false, CloudMusicCatalog.isMusicLink(previousSearch) ? "" : previousSearch);
     }
 
-    private void catalogArrows(boolean previous, boolean next) {
-        pageButton(940, HEADING_CENTER_Y - 15, 26, -1, () -> moveTiles(-1)).active = previous && request == null;
-        pageButton(973, HEADING_CENTER_Y - 15, 26, 1, () -> moveTiles(1)).active = next && request == null;
+    private void catalogArrows() {
+        layoutPageButtons(940, HEADING_CENTER_Y - 15);
+    }
+
+    private void layoutPageButtons(int x, int y) {
+        previousPage = pageButton(x, y, 26, -1, () -> fetch(page - 1));
+        nextPageButton = pageButton(x + 33, y, 26, 1, () -> fetch(page + 1));
+        updateArrows();
+    }
+
+    private void updateArrows() {
+        if (previousPage == null) return;
+        previousPage.active = page > 1 && request == null;
+        nextPageButton.active = hasNext && request == null;
     }
 
     private void layoutAuthors() {
-        var visibleAuthors = authors.subList(offset, Math.min(authors.size(), offset + AUTHOR_ROWS));
-        covers.showImages(visibleAuthors.stream().map(Author::avatar).filter(java.util.Objects::nonNull).toList());
-        for (int i = 0; i < visibleAuthors.size(); i++) {
-            var author = visibleAuthors.get(i);
-            addRenderableWidget(new CloudVideoAuthorButton(bodyX, featureY + i * 70, bodyW, author, covers,
+        if (authorPages == null || authorPages.items() != authors) {
+            authorPages = new CloudVideoPageWindow<>(page, authors, hasNext, 1);
+            catalog.reset();
+        }
+        catalog.configure(bodyX, bodyW, VIDEO_GRID_Y, footerY - LIST_INSET,
+                authorPages.rows(), AUTHOR_STEP, 9, AUTHOR_STEP);
+        for (int i = 0; i < authors.size(); i++) {
+            Author author = authors.get(i);
+            addCatalogItem(new CloudVideoAuthorButton(bodyX, i * AUTHOR_STEP, bodyW - LIST_INSET, author, covers,
                     () -> openAuthor(author)));
         }
-        catalogArrows(offset > 0 || page > 1, offset + AUTHOR_ROWS < authors.size() || hasNext);
+        catalogArrows();
+        updateVisibleCovers();
     }
 
     private void openAuthors() {
@@ -498,36 +722,159 @@ public final class CloudVideoScreen extends Screen {
 
     private void openAuthor(Author author) {
         if (request != null) return;
-        openedAuthor = author;
-        videos = author.posts();
-        selectVideo(videos.isEmpty() ? null : videos.getFirst());
-        catalogStatus = videos.isEmpty() ? tr("author_no_posts", "No videos available for this creator") : Component.empty();
-        layout();
+        // 保存进入作者页前的列表和选集，返回时避免重新请求或丢失滚动位置。
+        if (authorReturnState == null) {
+            authorReturnState = new AuthorReturnState(authorSearch, authors, videos, selected, episodes,
+                    episodeIndex, episodeOffset, query, searchText, page, catalog.position(), hasNext, pageSource, mediaPages, authorPages);
+        }
+        selectVideo(null);
+        authorSearch = author.id().isBlank();
+        openedAuthor = authorSearch ? null : author;
+        query = authorSearch ? author.name() : "";
+        searchText = query;
+        authors = List.of();
+        videos = authorSearch ? List.of() : author.posts();
+        resetCatalog();
+        page = 1;
+        hasNext = false;
+        fetch(1);
+    }
+
+    private void openSelectedAuthor() {
+        if (selected == null) return;
+        var name = selected.author().isBlank() ? "UID " + selected.authorId() : selected.author();
+        var matching = videos.stream()
+                .filter(video -> !selected.authorId().isBlank() && selected.authorId().equals(video.authorId()))
+                .toList();
+        openAuthor(new Author(selected.authorId(), name, null, matching));
     }
 
     private void closeAuthor() {
+        cancelCatalogRequest();
+        var state = authorReturnState;
+        authorReturnState = null;
         openedAuthor = null;
-        videos = List.of();
-        selectVideo(null);
-        catalogStatus = Component.empty();
+        if (state == null) {
+            openCatalog(feed == Feed.ANIMATION);
+            return;
+        }
+        authorSearch = state.authorSearch();
+        authors = state.authors();
+        videos = state.videos();
+        selectVideo(state.selected());
+        episodes = state.episodes();
+        episodeIndex = state.episodeIndex();
+        episodeOffset = state.episodeOffset();
+        query = state.query();
+        searchText = state.searchText();
+        page = requestedPage = state.page();
+        mediaPages = state.mediaPages();
+        authorPages = state.authorPages();
+        restoreScroll = state.position();
+        hasNext = state.hasNext();
+        pageSource = state.pageSource();
+        catalogFailed = false;
+        feedback = Component.empty();
+        catalogStatus = sourceNotice();
         layout();
     }
 
-    private void showCovers(List<Video> displayed) {
-        float pixelsPerUnit = panelScale * minecraft.getWindow().getWidth() / width;
-        covers.show(displayed, selected, Math.round(COVER_WIDTH * pixelsPerUnit));
+    private CloudVideoPageWindow<?> currentPages() {
+        return authorSearch && openedAuthor == null ? authorPages : mediaPages;
     }
 
-    private void moveTiles(int direction) {
-        if (request != null || openedAuthor != null) return;
-        int next = offset + direction * (authorSearch ? AUTHOR_ROWS : tileCount);
-        if (next >= 0 && next < (authorSearch ? authors.size() : videos.size())) {
-            offset = next;
-            if (!authorSearch) selectVideo(videos.get(offset));
+    private void resetCatalog() {
+        pauseCatalog();
+        mediaPages = null;
+        authorPages = null;
+        restoreScroll = -1;
+        catalog.reset();
+    }
+
+    private void pauseCatalog() {
+        catalog.stop();
+        cancelAdjacent();
+    }
+
+    private void cancelAdjacent() {
+        var old = adjacent;
+        adjacent = null;
+        if (old != null) old.cancel();
+    }
+
+    private boolean scrollCatalog(double amount) {
+        var pages = currentPages();
+        if (request != null || pages == null) return false;
+        int direction = amount < 0 ? 1 : -1;
+        boolean canExtend = direction > 0 ? pages.hasNext() : pages.first() > 1;
+        boolean changed = catalog.wheel(amount, canExtend);
+        if (adjacent != null && (adjacentPage > pages.last()) != (direction > 0)) cancelAdjacent();
+        if (canExtend && catalog.nearEdge(direction)) requestAdjacent(direction);
+        return changed;
+    }
+
+    private void requestAdjacent(int direction) {
+        var pages = currentPages();
+        if (pages == null || request != null || adjacent != null) return;
+        int number = direction > 0 ? pages.last() + 1 : pages.first() - 1;
+        if (number < 1 || direction > 0 && !pages.hasNext()) return;
+        adjacentPage = number;
+        var call = catalogRequest(number);
+        adjacent = call;
+        call.result().whenComplete((result, error) -> minecraft.execute(() -> {
+            if (adjacent != call) return;
+            adjacent = null;
+            if (minecraft.gui.screen() != this || tab != Tab.VIDEO || currentPages() != pages) return;
+            boolean creators = authorSearch && openedAuthor == null;
+            if (error != null || result == null || (creators ? result.authors().isEmpty() : result.videos().isEmpty())) {
+                catalog.clearPending();
+                feedback = error == null ? tr("catalog_end", "No more results") : tr("catalog_retry", "Scroll again to retry");
+                return;
+            }
+            int shift;
+            if (creators) {
+                shift = authorPages.extend(number, result.authors(), result.hasNext());
+                authors = authorPages.items();
+            } else {
+                shift = mediaPages.extend(number, result.videos(), result.hasNext());
+                videos = mediaPages.items();
+            }
+            if (result.source() != BiliCatalogClient.PageSource.STANDARD) pageSource = result.source();
+            catalog.extend(pages.rows(), music ? 2 : creators ? 9 : VIDEO_GRID_GAP, shift);
+            feedback = Component.empty();
+            catalogStatus = sourceNotice();
+            int cursor = textField != null && textField.isFocused() ? textField.getCursorPosition() : -1;
             layout();
-        } else if (direction < 0 && page > 1 || direction > 0 && hasNext) {
-            fetch(page + direction);
+            if (cursor >= 0 && textField != null) {
+                setInitialFocus(textField);
+                textField.setCursorPosition(cursor);
+                textField.setHighlightPos(cursor);
+            }
+        }));
+    }
+
+    private void advanceCatalog() {
+        var pages = currentPages();
+        if (pages == null || request != null || !music && selected != null) return;
+        if (restoreScroll >= 0) {
+            catalog.jump(restoreScroll);
+            restoreScroll = -1;
         }
+        catalog.advance();
+        int visiblePage = catalog.atEnd() ? pages.last() : pages.pageAt(catalog.centerRow());
+        boolean more = visiblePage < pages.last() || pages.hasNext();
+        if (page != visiblePage || more != hasNext) {
+            page = visiblePage;
+            hasNext = more;
+            updateArrows();
+        }
+        updateVisibleCovers();
+    }
+
+    private void cancelCatalogRequest() {
+        var old = request;
+        request = null;
+        if (old != null) old.cancel();
     }
 
     private void openCatalog(boolean seasons) {
@@ -540,7 +887,9 @@ public final class CloudVideoScreen extends Screen {
 
     private void openCatalog(boolean seasons, boolean creators, String initialQuery) {
         cancelEpisodes();
+        authorReturnState = null;
         tab = Tab.VIDEO;
+        pageSource = BiliCatalogClient.PageSource.STANDARD;
         bangumi = seasons;
         authorSearch = creators;
         openedAuthor = null;
@@ -549,11 +898,10 @@ public final class CloudVideoScreen extends Screen {
         searchText = initialQuery;
         selectVideo(null);
         videos = List.of();
-        offset = 0;
+        resetCatalog();
         page = 1;
         hasNext = false;
-        if (request != null) request.cancel();
-        request = null;
+        cancelCatalogRequest();
         loadAttempted = creators;
         feedback = Component.empty();
         catalogFailed = false;
@@ -567,13 +915,19 @@ public final class CloudVideoScreen extends Screen {
     private void selectVideo(Video video) {
         cancelEpisodes();
         selected = video;
-        featureTitle = video == null || music ? List.of() : wrap(font, semibold(Component.literal(video.title())), 249, 2);
-        episodePanel = false;
+        featureTitle = video == null || music ? List.of() : wrap(font, semibold(Component.literal(video.title())), 252, 2);
         episodesFailed = false;
         episodeStatus = Component.empty();
         episodes = List.of();
         episodeIndex = 0;
         episodeOffset = 0;
+    }
+
+    private void openVideoDetails(Video video) {
+        if (request != null) return;
+        feedback = Component.empty();
+        selectVideo(video);
+        layout();
     }
 
     private void cancelEpisodes() {
@@ -583,12 +937,6 @@ public final class CloudVideoScreen extends Screen {
             previous.cancel();
             episodeStatus = Component.empty();
         }
-    }
-
-    private void toggleEpisodes() {
-        episodePanel = !episodePanel;
-        if (episodePanel && episodes.isEmpty() && episodeRequest == null) loadEpisodes();
-        layout();
     }
 
     private void loadEpisodes() {
@@ -625,7 +973,6 @@ public final class CloudVideoScreen extends Screen {
             });
             return;
         }
-        if (episodes.isEmpty() && episodeStatus.getString().isEmpty() && episodeRequest == null) loadEpisodes();
         int columnWidth = (bodyW - (EPISODES_COLUMNS - 1) * EPISODE_GAP) / EPISODES_COLUMNS;
         for (int i = episodeOffset; i < Math.min(episodes.size(), episodeOffset + EPISODES_PER_PAGE); i++) {
             int index = i;
@@ -664,37 +1011,16 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private void submitFollowing() {
-        if (sending || !canSubmit() || episodes.isEmpty()) return;
-        sending = true;
-        var screen = destination;
-        var batch = episodes.subList(episodeIndex, Math.min(episodes.size(), episodeIndex + EPISODES_PER_PAGE));
-        submitEpisodeBatch(screen, batch, 0);
-    }
-
-    private void submitEpisodeBatch(ClientVideoScreen screen, List<Episode> batch, int accepted) {
-        if (accepted == batch.size() || minecraft.gui.screen() != this || !VideoPlayerClient.screens.contains(screen)
-                || !((ClientVideoArea) screen.area).loaded) {
-            sending = false;
-            feedback = accepted == batch.size() ? tr("episodes_added", "%s episodes added", accepted)
-                    : tr("episodes_interrupted", "Stopped adding episodes. %s added.", accepted);
-            if (minecraft.gui.screen() == this) layout();
-            return;
-        }
-        feedback = tr("episodes_sending", "Adding episodes · %s / %s", accepted, batch.size());
-        ClientPacketHandler.request(screen, batch.get(accepted).url(), result -> {
-            if (ClientPacketHandler.failed(result)) {
-                sending = false;
-                feedback = tr("episodes_partial", "%s added · %s", accepted, VpTexts.text(result.message()).getString());
-                if (minecraft.gui.screen() == this) layout();
-            } else {
-                // 逐集等待服务端确认，权限拒绝或队列已满时保留已成功的集数。
-                minecraft.execute(() -> submitEpisodeBatch(screen, batch, accepted + 1));
-            }
-        });
+        if (tab != Tab.VIDEO || music || sending || !canSubmit() || episodes.isEmpty()) return;
+        // 分集页只控制可见按钮数量。跨页连续入队直到末集或屏幕队列满。
+        enqueueBatch(episodes.subList(episodeIndex, episodes.size()).stream().map(Episode::url).toList());
     }
 
     private void layoutQueue() {
         footerY = bottom - 34;
+        var playing = currentFavorite();
+        currentFavoriteUrl = playing == null ? "" : playing.url();
+        if (playing != null) favoriteButton(bodyX + bodyW - 134, 161, 112, playing, true);
         if (destination == null) {
             modeMenuOpen = false;
             return;
@@ -1099,6 +1425,7 @@ public final class CloudVideoScreen extends Screen {
 
     @Override
     public void onClose() {
+        if (queueBatch != null) queueBatch.close();
         if (confirmingDeletion != null) {
             confirmingDeletion = null;
             feedback = Component.empty();
@@ -1110,10 +1437,23 @@ public final class CloudVideoScreen extends Screen {
 
     @Override
     public void tick() {
+        if (queueBatch != null) queueBatch.checkCurrent();
         long revision = ClientPacketHandler.watchRosterRevision();
         boolean watchChanged = usesWatchSelection() && watchRosterRevision != revision;
         boolean editChanged = tab == Tab.BUILD && editRosterRevision != revision;
-        if (watchChanged || editChanged) {
+        boolean favoritesChanged = favorites.poll();
+        if (favoritesChanged) {
+            if (favorites.failed() && favoriteChange != null) feedback = tr("favorites_write_error", "Unable to save favorites");
+            else if (favoriteChange != null) feedback = favoriteChange;
+            favoriteChange = null;
+        }
+        boolean refreshFavorites = tab == Tab.FAVORITES && favoriteList.dirty()
+                || favoritesChanged && (tab == Tab.FAVORITES || tab == Tab.QUEUE || tab == Tab.VIDEO && selected != null);
+        if (tab == Tab.QUEUE) {
+            var playing = currentFavorite();
+            refreshFavorites |= !currentFavoriteUrl.equals(playing == null ? "" : playing.url());
+        }
+        if (watchChanged || editChanged || refreshFavorites) {
             int cursor = textField != null && textField.isFocused() ? textField.getCursorPosition() : -1;
             layout();
             if (cursor >= 0 && textField != null) {
@@ -1122,6 +1462,7 @@ public final class CloudVideoScreen extends Screen {
                 textField.setHighlightPos(cursor);
             }
         }
+        if (tab == Tab.FAVORITES) favoriteList.updateActions(this);
         if (tab == Tab.SETTINGS) playbackSettings.tick();
         if (tab == Tab.ADVANCED) advancedContent().tick();
         if (tab == Tab.VIDEO && music) musicRecord.update(destination, selected);
@@ -1169,12 +1510,20 @@ public final class CloudVideoScreen extends Screen {
         drawSidebar(graphics);
         int localMouseX = (int) localX(mouseX);
         int localMouseY = (int) localY(mouseY);
-        boolean watch = tab == Tab.VIDEO || tab == Tab.QUEUE;
+        boolean watch = watchTab();
         Component hoveredLabel = watch && !modeMenuOpen ? watchTooltip(localMouseX, localMouseY) : null;
         switch (tab) {
             case VIDEO -> {
+                advanceCatalog();
                 if (music) drawMusic(graphics);
                 else drawVideo(graphics);
+                Component itemTitle = catalog.draw(graphics, localMouseX, localMouseY, delta);
+                if (itemTitle != null) hoveredLabel = itemTitle;
+            }
+            case FAVORITES -> {
+                headingAt(graphics, tr("favorites", "My favorites"), 126, 87);
+                Component tip = favoriteList.draw(graphics, font, favorites, bodyX, bodyW, localMouseX, localMouseY);
+                if (tip != null) hoveredLabel = tip;
             }
             case QUEUE -> {
                 Component queueTooltip = drawQueue(graphics, localMouseX, localMouseY);
@@ -1188,14 +1537,18 @@ public final class CloudVideoScreen extends Screen {
             }
         }
         var dependencyStatus = CloudVideoDependencies.state().message();
-        Component panelStatus = tab == Tab.VIDEO && !music && selected != null && !catalogStatus.getString().isBlank() ? catalogStatus
+        Component panelStatus = tab == Tab.VIDEO && !music && (!videos.isEmpty() || !authors.isEmpty()) && !catalogStatus.getString().isBlank() ? catalogStatus
                 : tab == Tab.VIDEO && !dependencyStatus.key().equals("cloudvideo.dependencies.ready")
                         ? VpTexts.text(dependencyStatus) : Component.empty();
+        if ((tab == Tab.FAVORITES || tab == Tab.VIDEO && followingButton != null)
+                && destination != null && destination.infos.size() >= PlaybackQueue.MAX_ITEMS) {
+            panelStatus = tr("favorites_no_space", "The selected screen’s queue is full");
+        }
         Component status = feedback.getString().isBlank() ? panelStatus : feedback;
         if (tab == Tab.QUEUE && destination != null) {
             label(graphics, font, status.getString().isBlank() ? screenLabel() : status,
                     bodyX, footerY + 17, bodyW, MUTED);
-        } else if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
+        } else if (watchTab()) {
             int targetW = bodyW * 47 / 100;
             int statusY = tab == Tab.VIDEO && music ? 649 : 659;
             label(graphics, font, screenLabel(), bodyX, statusY, targetW, MUTED);
@@ -1227,6 +1580,7 @@ public final class CloudVideoScreen extends Screen {
         return switch (tab) {
             case VIDEO -> music ? tr("music_breadcrumb", "Music / Browse") : authorSearch ? tr("author_breadcrumb", "Bilibili / Creators")
                     : tr("bilibili", "Bilibili");
+            case FAVORITES -> tr("favorites", "My favorites");
             case QUEUE -> tr("queue", "Queue");
             case ADVANCED, BUILD -> area == null ? tr("build", "Edit")
                     : Component.literal(area.menuLabel() + " / ").append(buildTitle());
@@ -1235,9 +1589,10 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private void drawSidebar(GuiGraphicsExtractor graphics) {
-        graphics.fill(20, 183, sidebarW - 20, 184, LINE);
-        if (tab == Tab.VIDEO || tab == Tab.QUEUE) {
-            label(graphics, font, tr("available_watch_areas", "Viewing areas"), 20, 200, sidebarW - 40, MUTED);
+        int divider = watchTab() ? 218 : 183;
+        graphics.fill(20, divider, sidebarW - 20, divider + 1, LINE);
+        if (watchTab()) {
+            label(graphics, font, tr("available_watch_areas", "Viewing areas"), 20, WATCH_GROUP_Y - 20, sidebarW - 40, MUTED);
             if (watchRows.isEmpty()) {
                 label(graphics, font, tr("no_watch_areas", "No viewing areas available"), 20, WATCH_GROUP_Y + 15, sidebarW - 40, MUTED);
             } else {
@@ -1284,40 +1639,55 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private void drawVideo(GuiGraphicsExtractor graphics) {
-        Component title = openedAuthor != null ? tr("author_posts", "%s’s videos", openedAuthor.name())
-                : authorSearch ? tr("author_results", "Creator search")
-                : query.isBlank() ? feedLabel(feed) : tr("results", "Search results");
-        heading(graphics, title, CATALOG_TABS_X - bodyX - 14);
-        CloudVideoSkin.field(graphics, CATALOG_TABS_X, HEADING_CENTER_Y - 19, 933 - CATALOG_TABS_X, 38, BASE, LINE);
-        if (authorSearch && openedAuthor == null && !authors.isEmpty()) return;
-        if (selected == null) {
-            card(graphics, bodyX, featureY, bodyW, 66, SIDEBAR);
-            label(graphics, font, catalogStatus, bodyX + 16, featureY + 32, bodyW - (catalogFailed ? 146 : 32), MUTED);
+        if (selected != null) {
+            drawVideoDetail(graphics);
             return;
         }
-        card(graphics, bodyX, featureY, bodyW, featureH, SIDEBAR);
-        featuredPoster(graphics, covers.texture(selected, true), bodyX + 1, featureY + 1, COVER_WIDTH, featureH - 2);
-        durationBadge(graphics, font, selected.duration(), bodyX + COVER_WIDTH - 8, featureY + featureH - 7);
+        boolean creators = authorSearch && openedAuthor == null;
+        Component title = openedAuthor != null ? tr("author_posts", "Videos by %s", openedAuthor.name())
+                : creators ? tr("author_results", "Creator search")
+                : query.isBlank() ? feedLabel(feed) : tr("results", "Search results");
+        if (authorReturnState != null) {
+            label(graphics, font, semibold(title), bodyX + 92, HEADING_CENTER_Y, bodyW - 436, TEXT);
+        } else {
+            heading(graphics, title, CATALOG_TABS_X - bodyX - 14);
+            CloudVideoSkin.field(graphics, CATALOG_TABS_X, HEADING_CENTER_Y - 19, 933 - CATALOG_TABS_X, 38, BASE, LINE);
+        }
+        if (videos.isEmpty() && authors.isEmpty()) {
+            card(graphics, bodyX, VIDEO_GRID_Y, bodyW, 72, SIDEBAR);
+            label(graphics, font, catalogStatus, bodyX + 18, VIDEO_GRID_Y + 36,
+                    bodyW - (catalogFailed ? 140 : 36), MUTED);
+            return;
+        }
+        var pageLabel = text(tr("catalog_page", "Page %s", page));
+        graphics.text(font, pageLabel, bodyX + bodyW - font.width(pageLabel) - (catalogFailed ? 106 : 0), 76, MUTED, false);
+    }
+
+    private void drawVideoDetail(GuiGraphicsExtractor graphics) {
+        label(graphics, font, semibold(tr("video_details", "Video details")), bodyX + 130, HEADING_CENTER_Y, bodyW - 374, TEXT);
+        card(graphics, bodyX, VIDEO_GRID_Y, bodyW, 248, SIDEBAR);
+        featuredPoster(graphics, covers.texture(selected, true), bodyX + 1, VIDEO_GRID_Y + 1, COVER_WIDTH, 246);
+        durationBadge(graphics, font, selected.duration(), bodyX + COVER_WIDTH - 8, VIDEO_GRID_Y + 238);
+        int textWidth = bodyX + bodyW - FEATURE_TEXT_X - 15;
         var pose = graphics.pose();
         pose.pushMatrix();
-        pose.translate(FEATURE_TEXT_X, featureTitle.size() == 1 ? 242 : 222).scale(FEATURE_TITLE_SCALE);
+        pose.translate(FEATURE_TEXT_X, 202).scale(1.24f);
         for (int i = 0; i < featureTitle.size(); i++) {
-            graphics.text(font, featureTitle.get(i), 0, i * 18, TEXT, false);
+            graphics.text(font, featureTitle.get(i), 0, i * 21, TEXT, false);
         }
         pose.popMatrix();
-        Component detail = episodePanel && !episodes.isEmpty()
-                ? tr("episode_current", "Episode %s · %s", episodes.get(episodeIndex).number(), episodes.get(episodeIndex).title())
-                : Component.literal(selected.author());
-        label(graphics, font, detail, FEATURE_TEXT_X, 281, 326, MUTED);
-        if (episodePanel) {
-            Component summary = episodes.isEmpty() ? episodeStatus : tr("episode_total", "Episodes · %s", episodes.size());
-            label(graphics, font, summary, bodyX, 433, bodyW, MUTED);
-            if (!episodes.isEmpty()) {
-                int first = episodeOffset + 1;
-                int last = Math.min(episodeOffset + EPISODES_PER_PAGE, episodes.size());
-                label(graphics, font, tr("episode_range", "%s–%s of %s", first, last, episodes.size()),
-                        bodyX + 78, 567, 280, MUTED);
-            }
+        label(graphics, font, Component.literal(selected.author()), FEATURE_TEXT_X, 261, textWidth, MUTED);
+        Component status = !selected.supportsEpisodeLookup() ? tr("video_live", "Live")
+                : episodes.size() == 1 ? tr("video_single_episode", "Single video")
+                : episodes.isEmpty() ? episodeStatus : tr("episode_total", "Episodes · %s", episodes.size());
+        label(graphics, font, status, bodyX, 433, bodyW, MUTED);
+        if (episodes.size() > 1) {
+            int last = Math.min(episodeOffset + EPISODES_PER_PAGE, episodes.size());
+            label(graphics, font, tr("episode_range", "%s–%s of %s", episodeOffset + 1, last, episodes.size()),
+                    bodyX + 78, 567, 280, MUTED);
+            Episode episode = episodes.get(episodeIndex);
+            label(graphics, font, tr("episode_current", "Episode %s · %s", episode.number(), episode.title()),
+                    FEATURE_TEXT_X, 340, textWidth, ACCENT);
         }
     }
 
@@ -1327,7 +1697,12 @@ public final class CloudVideoScreen extends Screen {
         Component listTitle = query.isBlank()
                 ? kugou ? tr("kugou_chart", "KuGou TOP500") : tr("netease_chart", "NetEase Top Songs")
                 : tr("results", "Search results");
-        label(graphics, font, semibold(listTitle), bodyX, MUSIC_NAV_Y + 14, bodyW - 206, TEXT);
+        label(graphics, font, semibold(listTitle), bodyX, MUSIC_NAV_Y + 14, bodyW - 418, TEXT);
+        if (page > 1 || hasNext || mediaPages != null && mediaPages.last() > 1) {
+            var pageCaption = text(tr("catalog_page", "Page %s", page));
+            int edge = bodyX + bodyW - 323;
+            graphics.text(font, pageCaption, edge - font.width(pageCaption), MUSIC_NAV_Y + 14, MUTED, false);
+        }
         card(graphics, bodyX, MUSIC_FEATURE_Y, bodyW, 94, SIDEBAR);
         Component playing = musicRecord.playingLabel();
         if (request != null || catalogFailed || videos.isEmpty()) {
@@ -1345,7 +1720,7 @@ public final class CloudVideoScreen extends Screen {
         label(graphics, font, tr("track_title", "Track"), bodyX + CloudVideoTrackRow.TITLE_X, MUSIC_LIST_Y - 17, 150, MUTED);
         label(graphics, font, tr("track_artist", "Artist"), bodyX + CloudVideoTrackRow.ARTIST_X, MUSIC_LIST_Y - 17, 162, MUTED);
         Component duration = text(tr("track_duration", "Duration"));
-        graphics.text(font, duration, bodyX + bodyW - CloudVideoTrackRow.DURATION_MARGIN - font.width(duration), MUSIC_LIST_Y - 17, MUTED, false);
+        graphics.text(font, duration, bodyX + bodyW - LIST_INSET - CloudVideoTrackRow.DURATION_MARGIN - font.width(duration), MUSIC_LIST_Y - 17, MUTED, false);
         graphics.fill(bodyX, MUSIC_LIST_Y - 6, bodyX + bodyW, MUSIC_LIST_Y - 5, LINE);
 
         if (selected != null) {
@@ -1354,11 +1729,11 @@ public final class CloudVideoScreen extends Screen {
             var pose = graphics.pose();
             pose.pushMatrix();
             pose.translate(bodyX + 99, MUSIC_FEATURE_Y + (playbackVisible ? 25 : 35)).scale(1.18f);
-            label(graphics, font, semibold(Component.literal(selected.title())), 0, 0, (int) ((bodyW - 343) / 1.18f), TEXT);
+            label(graphics, font, semibold(Component.literal(selected.title())), 0, 0, (int) ((bodyW - 460) / 1.18f), TEXT);
             pose.popMatrix();
             label(graphics, font, Component.literal(selected.author()), bodyX + 99,
-                    MUSIC_FEATURE_Y + (playbackVisible ? 48 : 61), bodyW - 343, MUTED);
-            if (playbackVisible) label(graphics, font, playing, bodyX + 99, MUSIC_FEATURE_Y + 72, bodyW - 343, ACCENT);
+                    MUSIC_FEATURE_Y + (playbackVisible ? 48 : 61), bodyW - 460, MUTED);
+            if (playbackVisible) label(graphics, font, playing, bodyX + 99, MUSIC_FEATURE_Y + 72, bodyW - 460, ACCENT);
         }
     }
 
@@ -1477,13 +1852,18 @@ public final class CloudVideoScreen extends Screen {
             }
             return super.keyPressed(event);
         }
+        if (tab == Tab.VIDEO && !music && event.isEscape() && (selected != null || authorReturnState != null)) {
+            if (selected != null) closeVideoDetail();
+            else closeAuthor();
+            return true;
+        }
         if (tab == Tab.BUILD && event.isEscape() && confirmingDeletion != null) {
             confirmingDeletion = null;
             feedback = Component.empty();
             layout();
             return true;
         }
-        if (tab == Tab.VIDEO && textField != null && event.key() == InputConstants.KEY_F && event.hasControlDown()) {
+        if ((tab == Tab.VIDEO || tab == Tab.FAVORITES) && textField != null && event.key() == InputConstants.KEY_F && event.hasControlDown()) {
             setInitialFocus(textField);
             textField.setCursorPosition(textField.getValue().length());
             textField.setHighlightPos(0);
@@ -1525,18 +1905,10 @@ public final class CloudVideoScreen extends Screen {
             layout();
             return true;
         }
+        if (tab == Tab.FAVORITES) return favoriteList.scroll(this, y, vertical);
         if (tab == Tab.VIDEO) {
-            if (music) {
-                if (request != null || query.isBlank() || y < MUSIC_LIST_Y || y >= footerY) return false;
-                if (vertical < 0 && hasNext) fetch(page + 1);
-                else if (vertical > 0 && page > 1) fetch(page - 1);
-                else return false;
-                return true;
-            }
-            if (episodePanel) return y >= 429 && y < footerY && moveEpisodes(vertical < 0 ? 1 : -1);
-            if (y < featureY || y >= footerY) return false;
-            moveTiles(vertical < 0 ? 1 : -1);
-            return true;
+            if (!music && selected != null) return y >= 429 && y < footerY && moveEpisodes(vertical < 0 ? 1 : -1);
+            return catalog.contains(x, y) && scrollCatalog(vertical);
         }
         if (tab != Tab.QUEUE || x < bodyX || x >= bodyX + bodyW || y < CloudVideoQueueView.UPCOMING_Y || y >= footerY) return false;
         int max = CloudVideoQueueView.maxOffset(destination, footerY);
@@ -1562,6 +1934,8 @@ public final class CloudVideoScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         var local = localEvent(event);
+        if (tab == Tab.VIDEO && local.buttonInfo().button() == InputConstants.MOUSE_BUTTON_LEFT
+                && catalog.press(local.x(), local.y())) return true;
         if (modeMenuOpen && !modeMenuButton.isMouseOver(local.x(), local.y())
                 && (local.x() < queueModeX() || local.x() >= queueModeX() + QUEUE_MODE_WIDTH
                 || local.y() < queueMenuTop() || local.y() >= queueMenuTop() + queueMenuHeight())) {
@@ -1579,6 +1953,11 @@ public final class CloudVideoScreen extends Screen {
         if (tab == Tab.ADVANCED && local.y() >= ADVANCED_TOP) {
             return advancedContent().mouseClicked(advancedEvent(local), doubleClick);
         }
+        if (tab == Tab.FAVORITES && textField != null && local.y() >= 118 && local.y() < 150
+                && local.x() >= textField.getX() - 11 && local.x() < textField.getRight() + 11) {
+            double x = Math.clamp(local.x(), textField.getX(), textField.getRight() - 1);
+            local = new MouseButtonEvent(x, textField.getY() + 1, local.buttonInfo());
+        }
         int searchY = music ? MUSIC_SEARCH_Y : SEARCH_Y;
         if (tab == Tab.VIDEO && textField != null && local.buttonInfo().button() == InputConstants.MOUSE_BUTTON_LEFT
                 && local.y() >= searchY && local.y() < searchY + SEARCH_HEIGHT
@@ -1592,12 +1971,14 @@ public final class CloudVideoScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         var local = localEvent(event);
+        if (catalog.release()) return true;
         return tab == Tab.ADVANCED && advancedContent().mouseReleased(advancedEvent(local)) || super.mouseReleased(local);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
         var local = localEvent(event);
+        if (tab == Tab.VIDEO && catalog.drag(local.y())) return true;
         if (tab == Tab.ADVANCED && advancedContent().mouseDragged(advancedEvent(local), deltaX / panelScale, deltaY / panelScale)) return true;
         return super.mouseDragged(local, deltaX / panelScale, deltaY / panelScale);
     }
@@ -1618,15 +1999,17 @@ public final class CloudVideoScreen extends Screen {
 
     @Override
     public void removed() {
+        pauseCatalog();
+        if (queueBatch != null) queueBatch.close();
         if (editorTool != null) editorTool.removed();
         playbackSettings.flush();
         if (request != null) {
-            request.cancel();
-            request = null;
+            cancelCatalogRequest();
             loadAttempted = false;
         }
         cancelEpisodes();
         covers.close();
+        favoriteList.close();
         musicRecord.close();
     }
 
@@ -1653,13 +2036,15 @@ public final class CloudVideoScreen extends Screen {
             }
             authorSearch = false;
         }
-        if (!nextQuery.equals(query) || openedAuthor != null || changedSource) {
+        if (!nextQuery.equals(query) || openedAuthor != null || authorReturnState != null || changedSource || !music && selected != null) {
             query = nextQuery;
+            pageSource = BiliCatalogClient.PageSource.STANDARD;
             openedAuthor = null;
+            authorReturnState = null;
             authors = List.of();
             selectVideo(null);
             videos = List.of();
-            offset = 0;
+            resetCatalog();
             page = 1;
             hasNext = false;
         }
@@ -1667,7 +2052,9 @@ public final class CloudVideoScreen extends Screen {
     }
 
     private void fetch(int nextPage) {
-        if (request != null) request.cancel();
+        if (nextPage < 1) return;
+        pauseCatalog();
+        cancelCatalogRequest();
         requestedPage = nextPage;
         loadAttempted = true;
         feedback = Component.empty();
@@ -1681,27 +2068,46 @@ public final class CloudVideoScreen extends Screen {
             request = null;
             if (error == null) {
                 page = nextPage;
-                offset = 0;
+                resetCatalog();
                 videos = result.videos();
                 authors = result.authors();
                 hasNext = result.hasNext();
-                selectVideo(videos.stream().findFirst().orElse(null));
-                catalogStatus = videos.isEmpty() && authors.isEmpty() ? tr("empty", "No matching results") : Component.empty();
-                if (selected != null && (!selected.episodeId().isBlank() || selected.part() > 1)) {
-                    episodePanel = true;
-                    loadEpisodes();
+                pageSource = result.source();
+                Video first = videos.stream().findFirst().orElse(null);
+                if (music || openedAuthor == null && !authorSearch && BiliCatalogClient.isVideoLookup(query)) selectVideo(first);
+                else selectVideo(null);
+                if (pageSource == BiliCatalogClient.PageSource.AUTHOR_PREVIEW && videos.isEmpty()) {
+                    catalogFailed = true;
+                    catalogStatus = tr("author_unavailable", "No verified posts available. Open the creator's profile or retry.");
+                } else {
+                    catalogStatus = videos.isEmpty() && authors.isEmpty()
+                            ? music ? tr("music_empty", "No matching tracks") : tr("empty", "No matching results")
+                            : sourceNotice();
                 }
             } else {
                 catalogFailed = true;
-                catalogStatus = tr("search_error", "Could not load results. Try again.");
+                catalogStatus = openedAuthor != null && !videos.isEmpty()
+                        ? tr("author_partial", "Showing available posts. Full uploads unavailable.")
+                        : tr("search_error", "Could not load results. Try again.");
             }
             layout();
         }));
     }
 
+    private Component sourceNotice() {
+        return switch (pageSource) {
+            case RELATED -> tr("feed_related", "Ranking unavailable. Showing related videos.");
+            case AUTHOR_PREVIEW -> tr("author_partial", "Showing available posts. Full uploads unavailable.");
+            case STANDARD -> Component.empty();
+        };
+    }
+
     private BiliCatalogClient.Call<BiliCatalogClient.Page> catalogRequest(int nextPage) {
         if (music) return CloudMusicCatalog.fetch(query, nextPage, kugou);
+        if (openedAuthor != null) return BiliCatalogClient.authorVideos(openedAuthor, nextPage);
         if (authorSearch) return BiliCatalogClient.fetchAuthors(query, nextPage);
+        if (query.isBlank() && pageSource == BiliCatalogClient.PageSource.RELATED
+                && (feed == Feed.ANIMATION || feed == Feed.FILM)) return BiliCatalogClient.relatedFeed(feed, nextPage);
         if (query.isBlank()) return BiliCatalogClient.feed(feed, nextPage);
         if (feed == Feed.LIVE && !BiliCatalogClient.isVideoLookup(query)) return BiliCatalogClient.live(query, nextPage);
         return BiliCatalogClient.fetch(query, nextPage, bangumi);
@@ -1743,21 +2149,28 @@ public final class CloudVideoScreen extends Screen {
         boolean available = !sending && canSubmit();
         playButton.active = available && destination.infos.isEmpty();
         queueButton.active = available;
-        if (followingButton != null) followingButton.active = available;
+        if (followingButton != null) followingButton.active = available && destination.infos.size() < PlaybackQueue.MAX_ITEMS;
     }
 
     private boolean canSubmit() {
         return request == null && episodeRequest == null && selected != null && (selected.season().isEmpty() || !episodes.isEmpty())
-                && displayedDestination != null && isWatchScreen(displayedDestination)
+                && hasPlaybackTarget();
+    }
+
+    private boolean hasPlaybackTarget() {
+        return displayedDestination != null && isWatchScreen(displayedDestination)
                 && destination != null && VideoPlayerClient.screens.contains(destination)
                 && ((ClientVideoArea) destination.area).loaded && ClientPermissionCache.allowedOrUnknown(VideoPermissionAction.PLAY, destination);
     }
 
     private void submitPlayback(boolean enqueue) {
         if (sending || !canSubmit() || (!enqueue && !destination.infos.isEmpty())) return;
+        sendPlayback(selectedUrl(), enqueue);
+    }
+
+    private void sendPlayback(String url, boolean enqueue) {
         sending = true;
         feedback = tr("sending", "Sending playback request…");
-        String url = episodes.isEmpty() ? selected.url() : episodes.get(episodeIndex).url();
         var target = destination;
         ClientPacketHandler.request(target, url, result -> {
             sending = false;
@@ -1907,7 +2320,7 @@ public final class CloudVideoScreen extends Screen {
         return VpTexts.tr("cloudvideo." + key, fallback, args);
     }
 
-    private enum Tab { VIDEO, QUEUE, BUILD, ADVANCED, SETTINGS }
+    private enum Tab { VIDEO, QUEUE, FAVORITES, BUILD, ADVANCED, SETTINGS }
     private record WatchRow(Component areaTitle, Component title, ClientVideoScreen screen, boolean heading, boolean playable) {}
 
     private record DeletionTarget(ClientVideoArea area, ClientVideoScreen screen) {
@@ -1916,4 +2329,10 @@ public final class CloudVideoScreen extends Screen {
                     : ClientPermissionCache.allowedOrUnknown(VideoPermissionAction.REMOVE_SCREEN, screen);
         }
     }
+
+    private record AuthorReturnState(boolean authorSearch, List<Author> authors, List<Video> videos,
+                                     Video selected, List<Episode> episodes, int episodeIndex, int episodeOffset,
+                                     String query, String searchText, int page, double position, boolean hasNext,
+                                     BiliCatalogClient.PageSource pageSource, CloudVideoPageWindow<Video> mediaPages,
+                                     CloudVideoPageWindow<Author> authorPages) {}
 }

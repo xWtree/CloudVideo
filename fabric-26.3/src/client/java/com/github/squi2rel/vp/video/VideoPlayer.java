@@ -89,6 +89,14 @@ public class VideoPlayer extends AbstractScreenPlayer implements RateAdjustableP
         return videoHeight;
     }
 
+    void setRepeatOne(boolean enabled) {
+        if (backend instanceof MpvVideoBackend mpv) mpv.setRepeatOne(enabled);
+    }
+
+    boolean loopingNatively() {
+        return initialized && backend instanceof MpvVideoBackend && backend.hasActiveMedia() && backend.canSetProgress();
+    }
+
     @Override
     public void play(VideoInfo info) {
         ScreenAudio.update(this, screen, ScreenAudio.Mode.from(config.cloudVideoAudioMode));
