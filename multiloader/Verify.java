@@ -108,7 +108,13 @@ public class Verify {
                         "META-INF/"+(loader.equals("Forge")?"":"neoforge.")+"mods.toml";
                 check(text(jar,descriptor).contains(loader.equals("Fabric")?"\"version\": \""+version+"\"":
                         "version=\""+version+"\""),"mod version");
-                for(String texture:List.of("vinyl-disc.png","vinyl-needle.png","music-backdrop.png","record-lyrics.png")){
+                for(String component:List.of("creation/CloudVideoScroll","creation/CloudVideoPageWindow",
+                        "creation/CloudVideoFavorites","video/MusicControls","video/MusicLayout","video/QueueMedia"))
+                    cls(jar,"com/github/squi2rel/vp/"+component);
+                check(jar.getJarEntry("assets/cloudvideo/shaders/core/music_gradient.fsh")!=null,"music gradient");
+                for(String texture:List.of("vinyl-disc.png","vinyl-needle.png","music-backdrop.png","record-lyrics.png",
+                        "music-art-shadow.png","music-controls.png","music-disc-shadow.png","music-grooves.png",
+                        "music-empty.png","music-reflection.png","music-palette.png")){
                     String asset="assets/cloudvideo/textures/world/"+texture;
                     check(Arrays.equals(read(jar,asset),java.nio.file.Files.readAllBytes(
                             java.nio.file.Path.of("fabric-26.3/src/client/resources",asset))),asset);
@@ -137,6 +143,12 @@ public class Verify {
             context="Server "+api;
             check(read(jar,"com/github/squi2rel/vp/VideoPlayerPaperPlugin.class")[7]==(api.equals("26.4.1")?69:65),"plugin bytecode");
             String yaml=text(jar,"plugin.yml");
+            check(yaml.contains("softdepend: [Residence, Dominion]"),"optional territory integrations");
+            check(text(jar,"com/github/squi2rel/vp/VideoPlayerPaperPlugin.class").contains("DominionPermissionBridge"),
+                    "Dominion connected to plugin lifecycle");
+            for(String name:List.of("permission/ClaimPermissionResolver","permission/DominionPermissionBridge",
+                    "lib/dominion/DominionAdapter","lib/dominion/DominionIndex","video/QueueMedia"))
+                cls(jar,"com/github/squi2rel/vp/"+name);
             check(yaml.contains("  cloudvideo:")&&yaml.contains("adventure-text-minimessage:")
                     &&yaml.contains("adventure-text-serializer-plain:"),"command and language dependencies");
             check(Arrays.equals(read(jar,"lang/zh_CN.yml"),java.nio.file.Files.readAllBytes(

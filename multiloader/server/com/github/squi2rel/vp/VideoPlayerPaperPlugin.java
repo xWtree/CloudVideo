@@ -11,6 +11,8 @@ import com.github.squi2rel.vp.network.ServerPacketHandler;
 import com.github.squi2rel.vp.provider.VideoProviders;
 import com.github.squi2rel.vp.provider.paper.PaperVideoProviders;
 import com.github.squi2rel.vp.provider.paper.PaperBiliBiliConfig;
+import com.github.squi2rel.vp.permission.ClaimPermissionResolver;
+import com.github.squi2rel.vp.permission.DominionPermissionBridge;
 import com.github.squi2rel.vp.permission.ResidencePermissionBridge;
 import com.github.squi2rel.vp.permission.VideoPermissions;
 import com.github.squi2rel.vp.update.ReleaseUpdateChecker;
@@ -50,6 +52,7 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
     private PaperNativeRuntime nativeRuntime;
     private PaperLanguage language;
     private CloudVideoMetrics metrics;
+    private DominionPermissionBridge dominion;
     private ReleaseUpdateChecker updateChecker;
     private final AtomicLong lifecycleEpoch = new AtomicLong();
     private volatile boolean active;
@@ -155,7 +158,9 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
         });
         ServerPacketHandler.initializePermissionRefresh();
         ResidencePermissionBridge.initialize(this);
-        VideoPermissions.setAreaResolver(ResidencePermissionBridge.resolver());
+        dominion = new DominionPermissionBridge(this);
+        dominion.start();
+        VideoPermissions.setAreaResolver(new ClaimPermissionResolver(ResidencePermissionBridge.resolver(), dominion));
         for (Player player : Bukkit.getOnlinePlayers()) {
             DataHolder.runStateForPlayer(player, () -> {
                 ClientVersionTracker.playerJoined(player);
@@ -185,6 +190,10 @@ public final class VideoPlayerPaperPlugin extends JavaPlugin implements Listener
         PaperVideoProviders.shutdown();
         ClientVersionTracker.shutdown();
         ServerPacketHandler.shutdownPermissionRefresh();
+        if (dominion != null) {
+            dominion.close();
+            dominion = null;
+        }
         ResidencePermissionBridge.shutdown();
         if (ytDlpTask != null) {
             ytDlpTask.cancel();

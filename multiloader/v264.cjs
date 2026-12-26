@@ -32,6 +32,7 @@ module.exports=function adapt(file,a){
     .replace(/(void extract(?:Widget)?RenderState\(GuiGraphicsExtractor (\w+)), int mouseX, int mouseY, float delta\) \{/g,'$1) {\n        int mouseX = $2.mouseX(), mouseY = $2.mouseY();\n        float delta = $2.partialTicks();')
     .replace(/\.extractRenderState\((context|graphics), .*?, delta\);/g,'.extractRenderState($1);')
     .replaceAll(/(\w+)\.visible = (.*);/g,'$1.setVisible($2);')
+    .replaceAll('!item.visible)', '!item.isVisible())')
     .replaceAll(/(clipped|lines.get\(i\)|font.substrByWidth\(controls, Math.max\(1, width - 36\)\))\.getString\(\)/g,'$1.getString(Integer.MAX_VALUE)')
     .replaceAll('addRenderableOnly((',api+'Graphics264.add(this, (')
     .replaceAll('import net.minecraft.client.renderer.texture.DynamicTexture;', 'import '+api+'DynamicTexture;')

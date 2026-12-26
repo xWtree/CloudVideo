@@ -86,7 +86,7 @@ function client(mc) {
    delete fabric.entrypoints
    delete fabric.suggests
    fabric.environment='client'
-   fabric.contact.sources='https://github.com/CloudXmc/CloudVideo'
+   fabric.contact.sources='https://github.com/xWtree/CloudVideo'
    fabric.version=version
    fabric.mixins=[config]
    fabric.depends={fabricloader:'>=0.17.3',minecraft:'='+mc,java:'>='+release}
@@ -96,7 +96,8 @@ function client(mc) {
    const mod='net.'+(neo?'neoforged':'minecraftforge')+'.fml.common.Mod'
    const entry=dir+'/'+loader+'Entry.java'
    write(entry,'package com.github.squi2rel.vp;\n@'+mod+'("videoplayer")\npublic final class '+loader+'Entry {}\n')
-   compile(meta,release,[neo?'work/neo13.jar':mc==='26.4.1'?'work/forge2641.jar':'work/fml.jar'],[entry])
+   const neoApi=fs.existsSync('work/neo13.jar')?'work/neo13.jar':'work/lib/neo-loader.jar'
+   compile(meta,release,[neo?neoApi:mc==='26.4.1'?'work/forge2641.jar':'work/fml.jar'],[entry])
    let toml=['modLoader="javafml"','loaderVersion="[1,)"','license="AGPL-3.0-only"','[[mods]]','modId="videoplayer"','version="'+version+'"','displayName="CloudVideo"','authors="squi2rel, cloudfl4re, xiaota888"','description="CloudVideo client"']
    if(!neo)toml.push('displayTest="IGNORE_ALL_VERSION"')
    else toml.push('[[mixins]]','config="'+config+'"')
@@ -119,7 +120,8 @@ function server(api){
  const dedicated=api==='26.4.1'
  const dir=fs.mkdtempSync('work/server-')
  const common=dedicated?['work/paper2641.jar','work/adventure5.jar',...env.common.filter(x=>!x.includes('paper-api'))]:env.common
- compile(dir+'/classes',dedicated?25:21,['work/bs.jar','work/dec.jar',...common],require('./server-sources.cjs'))
+  // Dominion 是软依赖，只参与编译，运行时使用服务端插件提供的 API。
+  compile(dir+'/classes',dedicated?25:21,['work/lib/DominionAPI-4.9.7.jar','work/bs.jar','work/dec.jar',...common],require('./server-sources.cjs'))
  const resources='paper-plugin-26.3/src/main/resources/'
  copy('paper-plugin/src/main/resources/lang',dir+'/classes/lang')
  copy(resources,dir+'/classes')

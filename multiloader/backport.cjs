@@ -38,7 +38,7 @@ exports.adapt=(file,a,mc)=>{
  if(old){
   a=a.replaceAll('net.minecraft.client.renderer.state.gui','net.minecraft.client.gui.render.state')
   .replaceAll('.addGuiElement(','.submitGuiElement(')
-  .replaceAll(/(context|graphics)\.text\(/g,'$1.drawString(').replaceAll('context.outline(', 'context.renderOutline(')
+  .replaceAll(/\b(context|graphics|g)\.text\(/g,'$1.drawString(').replaceAll('context.outline(', 'context.renderOutline(')
   .replace('void setFilter(Predicate<String>', 'public void setFilter(Predicate<String>')
   .replaceAll('CameraRenderer.isRendering()', 'CameraRenderer.rendering')
   .replaceAll(/\.(sendSystemMessage|sendOverlayMessage)\(([^;]*?)\);/g,(_,type,args)=>'.displayClientMessage('+args+', '+(type==='sendOverlayMessage')+');')
@@ -52,6 +52,13 @@ exports.adapt=(file,a,mc)=>{
  if(file.endsWith('/MpvVideoBackend.java')){
   const mpv=require('fs').readFileSync('fabric-26.3/src/client/java/com/github/squi2rel/vp/video/MpvVideoBackend.java','utf8').replaceAll('\r','')
   const method=mpv.match(/    void setScreenAudioFilter\([^]*?\n    \}/)[0]
+  // 旧版渲染后端仍需向 MPV 事件线程交付单条循环指令。
+  if(!a.includes('void setRepeatOne(')){
+   const repeat=mpv.match(/    void setRepeatOne\([^]*?\n    \}/)[0]
+   a=a.replace('    private volatile boolean loaded;', '    private volatile boolean loaded;\n    private volatile boolean repeatOne;')
+      .replace('    @Override\n    public void setVolume', repeat+'\n\n    @Override\n    public void setVolume')
+  }
+  if(!a.includes('void setRepeatOne('))throw Error('MPV 单条循环适配失败 '+mc)
   // 纯音频没有视频帧，音乐界面须使用 MPV 的媒体加载和释放状态。
   const active=mpv.match(/    @Override\n    public boolean hasActiveMedia\(\) \{[^]*?\n    \}/)[0]
   if(!a.includes('boolean hasActiveMedia()'))a=a.replace('    @Override\n    public boolean hasVideoFrame()',active+'\n\n    @Override\n    public boolean hasVideoFrame()')

@@ -1,6 +1,6 @@
 # CloudVideo × Dominion 领地权限
 
-适用于 CloudVideo **2.0.68 开发版**，面向 Minecraft 26.3 的 Paper / Folia 插件。联机验证使用 Shiroha 26.3 和 Dominion 4.9.11。构建时引用 DominionAPI 4.9.7，插件包不内置 Dominion 或其 API。
+适用于 CloudVideo **2.0.68** 的三份服务端插件，选包见 [Minecraft 版本表](../README.md#选择下载包)。联机验证使用 Shiroha 26.3 和 Dominion 4.9.11。构建时引用 DominionAPI 4.9.7，插件包不内置 Dominion 或其 API。
 
 ## 开启与配置
 

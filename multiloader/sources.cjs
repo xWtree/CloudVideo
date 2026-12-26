@@ -26,7 +26,7 @@ function generate(mc,dir) {
   if(a.includes('net.fabricmc.'))a=a.replace(/^import net\.fabricmc\..*;\n/gm,'').replace(/^(package .*;)/m,'$1\nimport com.github.squi2rel.vp.platform.ClientHooks;\nimport com.github.squi2rel.vp.platform.ClientHooks.*;')
   a=a.replace('PlayerLookup.all(current)','current.getPlayerList().getPlayers()')
      .replace('ServerPlayNetworking.send(player, new VideoPayload(bytes))','player.connection.send(new net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket(new VideoPayload(bytes)))')
-     .replaceAll('FabricLoader.getInstance().getConfigDir()', 'java.nio.file.Path.of("config")')
+     .replace(/(?:net\.fabricmc\.loader\.api\.)?FabricLoader\.getInstance\(\)\.getConfigDir\(\)/g, 'java.nio.file.Path.of("config")')
      .replace('FabricLoader.getInstance().isModLoaded("iris");','ClientHooks.present("net.irisshaders.iris.api.v0.IrisApi");')
      .replace('FabricLoader.getInstance().isModLoaded("vivecraft")','ClientHooks.present("org.vivecraft.client_vr.VRState")')
      .replace(/        if \(FabricLoader.getInstance\(\).isModLoaded\("iris"\)\) \{[^]*?\n        \}/,'')

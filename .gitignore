@@ -45,3 +45,6 @@ replay_*.log
 
 # local toolchain
 .tmp-jdk21/
+
+# 多版本构建缓存和本地工具链
+/work/
