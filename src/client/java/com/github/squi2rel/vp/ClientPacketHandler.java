@@ -60,6 +60,16 @@ public class ClientPacketHandler {
     private static final Map<Integer, PendingRequest> pendingRequests = new HashMap<>();
     private static final Map<ReporterGrantKey, PendingReporterGrant> pendingReporterGrants = new HashMap<>();
     private static String serverProtocolToken = "";
+    // 首次权限包可能只是把未知状态变成已知状态，菜单必须因此重建。
+    private static long watchRosterRevision;
+
+    static {
+        ClientPermissionCache.setChangeListener(() -> watchRosterRevision++);
+    }
+
+    public static long watchRosterRevision() {
+        return watchRosterRevision;
+    }
 
     public static void handle(ByteBuf buf) {
         handle(buf, System.currentTimeMillis());
@@ -278,6 +288,7 @@ public class ClientPacketHandler {
         String screenName = VideoPackets.readName(buf);
         long allowedMask = buf.readLong();
         ClientPermissionCache.update(areaName, screenName, allowedMask);
+        watchRosterRevision++;
     }
 
     private static void handleConfig(ByteBuf buf, boolean reset) {

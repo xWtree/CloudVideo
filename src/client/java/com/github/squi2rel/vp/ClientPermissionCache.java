@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class ClientPermissionCache {
+    private static Runnable changeListener = () -> {};
     private static boolean globalKnown;
     private static long globalMask;
     private static final Map<String, Long> areaMasks = new HashMap<>();
@@ -16,11 +17,16 @@ public final class ClientPermissionCache {
     private ClientPermissionCache() {
     }
 
+    public static void setChangeListener(Runnable listener) {
+        changeListener = listener == null ? () -> {} : listener;
+    }
+
     public static void clear() {
         globalKnown = false;
         globalMask = 0L;
         areaMasks.clear();
         screenMasks.clear();
+        changeListener.run();
     }
 
     public static void update(String areaName, String screenName, long allowedMask) {
@@ -29,13 +35,16 @@ public final class ClientPermissionCache {
         if (area.isEmpty()) {
             globalKnown = true;
             globalMask = allowedMask;
+            changeListener.run();
             return;
         }
         if (screen.isEmpty()) {
             areaMasks.put(area, allowedMask);
+            changeListener.run();
             return;
         }
         screenMasks.computeIfAbsent(area, ignored -> new HashMap<>()).put(screen, allowedMask);
+        changeListener.run();
     }
 
     public static void removeArea(String areaName) {

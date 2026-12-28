@@ -65,6 +65,10 @@ public class ClientPacketHandler {
     // 网络包切回客户端线程处理，菜单按版本号刷新，避免每帧排序屏幕。
     private static long watchRosterRevision;
 
+    static {
+        ClientPermissionCache.setChangeListener(() -> watchRosterRevision++);
+    }
+
     public static long watchRosterRevision() {
         return watchRosterRevision;
     }
@@ -306,9 +310,8 @@ public class ClientPacketHandler {
         VideoPermissionAction removal = screenName.isEmpty() ? VideoPermissionAction.REMOVE_AREA : VideoPermissionAction.REMOVE_SCREEN;
         boolean couldRemove = ClientPermissionCache.allowedOrUnknown(removal, areaName, screenName);
         ClientPermissionCache.update(areaName, screenName, allowedMask);
-        if (couldPlay != ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, areaName, screenName)
-                || wasEditable != ClientPermissionCache.appearsInEditor(areaName)
-                || couldRemove != ClientPermissionCache.allowedOrUnknown(removal, areaName, screenName)) watchRosterRevision++;
+        // 首次权限包可能只是把“未知”变成已知，状态表面上没有变化，但菜单仍必须重建。
+        // 26.1.2 的旧界面尤其依赖这个版本号刷新可用观影区和编辑列表。
     }
 
     private static void handleConfig(ByteBuf buf, boolean reset) {
