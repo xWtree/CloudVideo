@@ -201,3 +201,22 @@ CloudVideo 自 **2.0.27** 起采用 GNU AGPLv3（`AGPL-3.0-only`）。如果你�
 squi2rel 和 cloudfl4re 均同意按 AGPLv3 发布他们的上游代码。[squi2rel 的授权](https://github.com/squi2rel/VideoPlayer/issues/7#issuecomment-7838632481) · [cloudfl4re 的授权](https://github.com/squi2rel/VideoPlayer/issues/7#issuecomment-7838790877)
 
 随客户端分发的 Noto Sans SC 字体采用 SIL Open Font License 1.1。[字体许可证](fabric-26.3/src/client/resources/cloudvideo-font-ofl.txt)
+
+
+## 权限与观影区说明
+
+普通玩家可以发现拥有点播权限的观影区和屏幕。创建观影区和创建屏幕默认仅限 OP。管理组可以通过 LuckPerms 授予 `videoplayer.action.create_area` 和 `videoplayer.action.create_screen`。编辑、删除、缩放和待机设置继续按对应权限节点以及 Residence 或 Dominion 领地旗帜判断。
+
+### Residence（RES）
+
+安装 Residence 后，CloudVideo 会按屏幕和观影区的完整边界检查 Residence 领地旗帜。子领地使用最深层领地。普通玩家需要该区域的点播与打开菜单权限，创建和编辑操作需要对应的 CloudVideo 权限和 Residence 旗帜。
+
+### Dominion（DOM）
+
+安装 Dominion 后，CloudVideo 会注册 17 个 `cloudvideo_*` 中文旗帜。普通玩家按 Dominion 的访客、成员和权限组设置发现及点播屏幕，创建观影区和创建屏幕默认由 OP 执行。详细旗帜名称、默认值和边界规则见 [Dominion 配置说明](docs/dominion.md)。
+
+RES 与 DOM 同时安装时，任意一方明确拒绝都会阻止操作。
+
+### Contributors 说明
+
+GitHub Contributors 统计只认能匹配 GitHub 账号的提交邮箱。仓库历史中包含 **squi2rel**、**xiaota888**、**cloudfl4re** 和 **xWtree** 的提交。部分旧提交使用未绑定 GitHub 的邮箱，因此网页统计可能暂时显示不全。贡献者列表可查看[提交历史](https://github.com/xWtree/CloudVideo/graphs/contributors)和[完整日志](https://github.com/xWtree/CloudVideo/commits/main)。
