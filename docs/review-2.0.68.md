@@ -10,8 +10,8 @@
 
 ## 三轮复核
 
-1. **功能与范围**　多版本构建采用 26.3 的列表、收藏、队列与音乐界面。旧版 MPV 同步单条循环，1.21.11 处理收藏页文字绘制，26.4 系列按公开方法读取控件可见性。两份补充插件统一注册 Dominion 与 Residence。保留原有插件主类、指令、权限和通信标识。
-2. **Folia 与性能**　以 Folia 26.3 为基准扫描实际纳入构建的 162 个服务端源文件。传统 Bukkit 调度仅在 FoliaScheduler 的普通分支，FoliaTasks 调用官方调度 API。启动检测使用缓存，区域与实体任务至少延迟 1 tick。玩家表由共享锁保护，权限刷新按 UUID 快照合并，实体状态回到所属线程处理。未发现同步传送、高频物品 getOwner 调用或 PlayerRespawnEvent、PlayerTeleportEvent、PlayerChangedWorldEvent、WorldLoadEvent、WorldUnloadEvent 的监听。
+1. **功能与范围**　多版本构建采用 26.3 的列表、收藏、队列与音乐界面。旧版 MPV 同步单条循环，1.21.11 处理收藏页文字绘制，26.4 系列按公开方法读取控件可见性。两份补充插件统一注册 Dominion 与 Residence。保留原有插件主类、指令、权限和通信标识。Dominion 事件 Future 完成后显式切回 CloudVideo 全局调度器。
+2. **Folia 与性能**　以 Folia 26.3 为基准扫描实际纳入构建的 162 个服务端源文件。传统 Bukkit 调度仅在 FoliaScheduler 的普通分支，FoliaTasks 调用官方调度 API。启动检测使用缓存，区域与实体任务至少延迟 1 tick。玩家表由共享锁保护，权限刷新按 UUID 快照合并，实体状态回到所属线程处理。Dominion 的异步回调只提交全局任务，不直接访问玩家或领地实时对象。未发现同步传送、高频物品 getOwner 调用或 PlayerRespawnEvent、PlayerTeleportEvent、PlayerChangedWorldEvent、WorldLoadEvent、WorldUnloadEvent 的监听。
 3. **生命周期与资源**　Dominion 桥接在停用时关闭并清理引用。监听和初始化回调均检查生命周期，索引按世界存放不可变范围快照。关闭时取消定时任务与权限刷新，注销事件。两种补充包通过清理任务测试，通用包已在 Shiroha 26.3 正常停服。
 
 实机范围、构建依赖和测试次数见[兼容性记录](compatibility.md)。本次 Shiroha 的实测仅对应 26.3-DEV-ver/26.3@2bf4a17。其他版本的核心行为须分别验证。

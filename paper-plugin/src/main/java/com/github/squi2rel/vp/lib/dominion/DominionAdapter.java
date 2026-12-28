@@ -37,7 +37,7 @@ public final class DominionAdapter implements AreaPermissionResolver, AutoClosea
         this.owner = owner;
         this.refresh = refresh;
         this.api = Objects.requireNonNull(DominionAPI.getInstance(), "Dominion API 暂未就绪");
-        this.events = new DominionEvents(this::invalidate, this::refreshPermissions);
+        this.events = new DominionEvents(owner, this::invalidate, this::refreshPermissions);
     }
 
     public synchronized void start() {

@@ -11,14 +11,18 @@ import cn.lunadeer.dominion.events.member.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.plugin.Plugin;
+import com.github.squi2rel.vp.FoliaScheduler;
 import java.util.concurrent.CompletableFuture;
 
 /** 事件可能先于缓存提交。优先等 API 通知写入完成，再合并刷新玩家的权限。 */
 final class DominionEvents implements Listener {
     private final Runnable geometry;
     private final Runnable permissions;
+    private final Plugin owner;
 
-    DominionEvents(Runnable geometry, Runnable permissions) {
+    DominionEvents(Plugin owner, Runnable geometry, Runnable permissions) {
+        this.owner = owner;
         this.geometry = geometry;
         this.permissions = permissions;
     }
@@ -51,7 +55,10 @@ final class DominionEvents implements Listener {
         // 只有边界变化需要重建索引。旗帜或成员更新仅刷新权限，避免其他厅的权限短暂消失。
         Runnable next = event instanceof DominionCreateEvent || event instanceof DominionReSizeEvent ? geometry : permissions;
         committed.thenAccept(updated -> {
-            if (updated != null) next.run();
+            if (updated != null) {
+                // Dominion 的 Future 可能在线程池线程完成。所有后续状态变更统一回到全局调度器。
+                FoliaScheduler.runGlobal(owner, next);
+            }
         });
     }
 }
