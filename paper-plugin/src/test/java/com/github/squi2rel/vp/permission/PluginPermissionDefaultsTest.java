@@ -21,7 +21,7 @@ class PluginPermissionDefaultsTest {
         assertEquals("op", defaults.get("videoplayer.joinmessage"));
         for (VideoPermissionAction action : VideoPermissionAction.values()) {
             String expected = switch (action) {
-                case SEEK, REMOVE_AREA, REMOVE_SCREEN -> "op";
+                case SEEK, REMOVE_AREA, REMOVE_SCREEN, CREATE_AREA, CREATE_SCREEN -> "op";
                 default -> "true";
             };
             assertEquals(expected, defaults.get("videoplayer.action." + action.name().toLowerCase(java.util.Locale.ROOT)));

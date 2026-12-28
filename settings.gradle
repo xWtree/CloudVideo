@@ -16,6 +16,7 @@ plugins {
 rootProject.name = "CloudVideo"
 include "paper-plugin"
 include "paper-plugin-26.2"
+include "paper-plugin-26.1.2"
 include "fabric-1.21.11"
 include "fabric-26.2"
 include "neoforge-1.21.1"

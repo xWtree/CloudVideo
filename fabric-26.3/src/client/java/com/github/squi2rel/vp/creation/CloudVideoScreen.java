@@ -2132,7 +2132,9 @@ public final class CloudVideoScreen extends Screen {
                             screen.interactable && loadedScreens.contains(screen)
                                     && ClientPermissionCache.allowedForScreen(VideoPermissionAction.PLAY, screen)))
                     .toList();
-            if (screens.stream().noneMatch(WatchRow::playable)) continue;
+            // 发现列表不受创建/编辑权限影响。普通玩家只要拥有 PLAY，
+            // 就能看到并点播对应屏幕。编辑权限只用于“编辑”页面。
+            if (screens.isEmpty()) continue;
             rows.add(new WatchRow(areaTitle, areaTitle, null, true, false));
             rows.addAll(screens);
         }
